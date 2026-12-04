@@ -17,6 +17,7 @@ import {
 import WindHubLogo from './WindHubLogo';
 import IconButton from './IconButton';
 import Tooltip from './Tooltip';
+import AnimatedContent from '@/components/ui/AnimatedContent';
 import { PRIMARY_NAV_ITEMS, isNavPathActive } from './navigationConfig';
 
 function NavLinksList({ collapsed = false, onNavigate, layoutId }) {
@@ -25,8 +26,17 @@ function NavLinksList({ collapsed = false, onNavigate, layoutId }) {
   return (
     <nav
       aria-label="Điều hướng chính"
-      className="flex-1 space-y-1 overflow-y-auto overflow-x-hidden custom-scrollbar px-2.5 py-3"
+      className="flex-1 overflow-y-auto overflow-x-hidden custom-scrollbar px-2.5 py-3"
     >
+      <AnimatedContent
+        trigger="mount"
+        direction="horizontal"
+        reverse
+        distance={18}
+        duration={0.48}
+        stagger={0.04}
+        className="space-y-1"
+      >
       {PRIMARY_NAV_ITEMS.map((item) => {
         const active = isNavPathActive(item.path, location.pathname);
         const Icon = item.icon;
@@ -93,6 +103,7 @@ function NavLinksList({ collapsed = false, onNavigate, layoutId }) {
 
         return linkEl;
       })}
+      </AnimatedContent>
     </nav>
   );
 }

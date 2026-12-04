@@ -1,14 +1,17 @@
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Maximize2, Minimize2, Share2, X } from 'lucide-react';
 import { modalBackdropVariants, modalPanelVariants } from '@/design-system/motion';
+import { useGlobalAnimatedElements } from '@/components/ui/AnimatedContent/useGlobalAnimatedElements';
 import IconButton from '@/components/os/IconButton';
 import LoadingState from '@/components/os/LoadingState';
 import { ToolEmblem } from '@/components/studio/StudioPrimitives';
 
 export default function ToolDialog({ tool, onClose, onShare }) {
   const [expanded, setExpanded] = useState(false);
+  const viewportRef = useRef(null);
+  useGlobalAnimatedElements(viewportRef, tool?.id || '');
 
   useEffect(() => {
     if (!tool) return undefined;
@@ -100,7 +103,11 @@ export default function ToolDialog({ tool, onClose, onShare }) {
           </header>
 
           {/* Theme-aware WindOS Studio Viewport */}
-          <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar bg-[var(--os-bg)] p-4 sm:p-6 text-[var(--os-text-primary)]">
+          <div
+            ref={viewportRef}
+            data-animated-scroller="true"
+            className="min-h-0 flex-1 overflow-y-auto custom-scrollbar bg-[var(--os-bg)] p-4 sm:p-6 text-[var(--os-text-primary)]"
+          >
             <Suspense fallback={<LoadingState label={`Đang khởi tạo ${tool.title}...`} />}>
               <Tool />
             </Suspense>

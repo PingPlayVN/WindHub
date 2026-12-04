@@ -94,6 +94,30 @@ export function ToolEmblem({ variant = 'casio', size = 22, className = '' }) {
     );
   }
 
+  if (variant === 'locket-streak') {
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        className={className}
+      >
+        <rect x="3.5" y="3.5" width="17" height="17" rx="5" />
+        <path
+          d="M12.3 7.2c.4 1.9-.6 3.1-1.5 4-.9.9-1.3 1.9-1.1 3 .3 1.5 1.6 2.5 3.1 2.3 1.7-.2 2.8-1.8 2.5-3.6-.2-1.2-.9-2.2-1.6-2.9-.3.9-.8 1.4-1.4 1.6.2-1.4.4-2.8 0-4.4Z"
+          fill="currentColor"
+          fillOpacity="0.24"
+        />
+      </svg>
+    );
+  }
+
   // anime-trace
   return (
     <svg

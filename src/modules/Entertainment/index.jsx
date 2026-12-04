@@ -13,6 +13,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import AnimatedContent from '@/components/ui/AnimatedContent';
 import GameShareModal from './components/GameShareModal';
 import {
   hasWindTankOfflineCache,
@@ -274,6 +275,7 @@ export default function Entertainment() {
       className="mx-auto flex w-full max-w-6xl flex-col gap-8 pb-12"
     >
       {/* CLEAN GAME HUB HEADER */}
+      <AnimatedContent distance={26} duration={0.58} blur={3}>
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[var(--os-border-subtle)] pb-5">
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--os-text-primary)]">
@@ -295,10 +297,12 @@ export default function Entertainment() {
           </div>
         )}
       </header>
+      </AnimatedContent>
 
       {/* =========================================================================
           MỤC 1: TRÒ CHƠI (CÓ THỂ CHƠI OFFLINE)
           ========================================================================= */}
+      <AnimatedContent distance={32} duration={0.62} scale={0.98}>
       <section aria-labelledby="section-offline-games" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -326,7 +330,13 @@ export default function Entertainment() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <AnimatedContent
+          distance={34}
+          duration={0.62}
+          scale={0.97}
+          stagger={0.07}
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"
+        >
           {OFFLINE_GAMES.map((game) => (
             <GameStoreCard
               key={game.id}
@@ -335,12 +345,14 @@ export default function Entertainment() {
               onShare={setShareGame}
             />
           ))}
-        </div>
+        </AnimatedContent>
       </section>
+      </AnimatedContent>
 
       {/* =========================================================================
           MỤC 2: SÒNG BẠC DÂN GIAN (CẦN MẠNG ĐỂ DÙNG)
           ========================================================================= */}
+      <AnimatedContent distance={32} duration={0.62} scale={0.98}>
       <section aria-labelledby="section-folk-casino" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2.5">
@@ -373,7 +385,13 @@ export default function Entertainment() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <AnimatedContent
+          distance={34}
+          duration={0.62}
+          scale={0.97}
+          stagger={0.07}
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"
+        >
           {FOLK_CASINO_GAMES.map((game) => (
             <GameStoreCard
               key={game.id}
@@ -382,8 +400,9 @@ export default function Entertainment() {
               onShare={setShareGame}
             />
           ))}
-        </div>
+        </AnimatedContent>
       </section>
+      </AnimatedContent>
 
       <GameShareModal
         isOpen={!!shareGame}

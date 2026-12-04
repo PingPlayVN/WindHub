@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
 import {
   Activity,
   Check,
@@ -18,7 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { Button, Card, EmptyState, GlassCard } from '@/components/os';
-import { staggerContainerVariants, staggerItemVariants } from '@/design-system/motion';
+import AnimatedContent from '@/components/ui/AnimatedContent';
 import WebRTCCore from './core/WebRTCCore.js';
 import ManualPairingAdapter from './pairing/ManualPairingAdapter.js';
 import { canTransitionPairing } from './pairing/PairingState.js';
@@ -921,14 +920,9 @@ export default function P2P() {
       : 'bg-amber-500 shadow-[0_0_14px_rgba(245,158,11,0.4)]';
 
   return (
-    <motion.div
-      variants={staggerContainerVariants}
-      initial="hidden"
-      animate="visible"
-      className="mx-auto w-full max-w-5xl space-y-5 pb-6"
-    >
+    <div className="mx-auto w-full max-w-5xl space-y-5 pb-6">
       {/* Hero Super-Device Header */}
-      <motion.div variants={staggerItemVariants}>
+      <AnimatedContent trigger="mount" distance={28} duration={0.58} scale={0.985} blur={3}>
         <GlassCard className="relative overflow-hidden p-5 sm:p-6">
           <div className="pointer-events-none absolute -right-16 -top-16 size-56 rounded-full bg-[var(--os-accent)]/10 blur-3xl" />
 
@@ -1031,11 +1025,18 @@ export default function P2P() {
             </div>
           )}
         </GlassCard>
-      </motion.div>
+      </AnimatedContent>
 
       {/* Discovery & Pairing Radar (when not connected) */}
       {!connected && (
-        <motion.div variants={staggerItemVariants} className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <AnimatedContent
+          trigger="mount"
+          distance={30}
+          duration={0.6}
+          scale={0.98}
+          stagger={0.07}
+          className="grid grid-cols-1 gap-4 lg:grid-cols-12"
+        >
           {/* Left Column: Local Device Identity */}
           <Card className="lg:col-span-5 p-5 flex flex-col justify-between gap-4">
             <div>
@@ -1258,12 +1259,12 @@ export default function P2P() {
               />
             )}
           </Card>
-        </motion.div>
+        </AnimatedContent>
       )}
 
       {/* Active Connected Transfer Workspace */}
       {connected && (
-        <motion.section variants={staggerItemVariants} className="space-y-4">
+        <AnimatedContent trigger="mount" distance={26} duration={0.55} className="space-y-4">
           {/* Accessible Segmented Tablist */}
           <div
             role="tablist"
@@ -1546,7 +1547,7 @@ export default function P2P() {
               ))}
             </div>
           )}
-        </motion.section>
+        </AnimatedContent>
       )}
 
       <p className="text-center text-xs leading-relaxed text-[var(--os-text-muted)] px-2">
@@ -1557,6 +1558,6 @@ export default function P2P() {
           <Check />
         </span>
       )}
-    </motion.div>
+    </div>
   );
 }

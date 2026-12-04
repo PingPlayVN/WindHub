@@ -22,6 +22,7 @@ import { useUIStore } from '@/store/useUIStore';
 import useInstallPrompt from '@/hooks/useInstallPrompt';
 import UserAvatar from '@/components/ui/UserAvatar';
 import { Button, IconButton, SettingsGroup, ThemeSelector } from '@/components/os';
+import AnimatedContent from '@/components/ui/AnimatedContent';
 import { pageTransitionVariants } from '@/design-system/motion';
 
 export default function SettingsPage() {
@@ -79,6 +80,7 @@ export default function SettingsPage() {
       className="mx-auto w-full max-w-4xl space-y-6 pb-8"
     >
       {/* OS Settings Hero Header */}
+      <AnimatedContent distance={24} duration={0.55} blur={3}>
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--os-accent)]">
@@ -101,6 +103,7 @@ export default function SettingsPage() {
           Đặt lại giao diện mặc định
         </Button>
       </header>
+      </AnimatedContent>
 
       {/* 1. APPEARANCE ENGINE */}
       <SettingsGroup

@@ -3,9 +3,11 @@ import { createPortal } from 'react-dom';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  ArrowLeft,
   ArrowUpRight,
+  Blocks,
+  ChevronRight,
   Clock3,
+  Flame,
   Layers,
   Maximize2,
   Minimize2,
@@ -13,65 +15,72 @@ import {
   ScanEye,
   Search,
   Share2,
+  ShieldCheck,
+  Sparkles,
   Trash2,
   X,
+  Zap,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button, EmptyState, IconButton, LoadingState } from '@/components/os';
-import { StudioSegmentedBar, ToolEmblem } from '@/components/studio/StudioPrimitives';
+import AnimatedContent from '@/components/ui/AnimatedContent';
+import { useGlobalAnimatedElements } from '@/components/ui/AnimatedContent/useGlobalAnimatedElements';
+import { ToolEmblem } from '@/components/studio/StudioPrimitives';
 import useRecentTools, { formatRelativeVisit, trackRecentToolOpen } from '@/hooks/useRecentTools';
 import {
+  SPRING_OS_SNAPPY,
   modalBackdropVariants,
   modalPanelVariants,
   pageTransitionVariants,
-  staggerContainerVariants,
-  staggerItemVariants,
 } from '@/design-system/motion';
 
 const extensionModules = import.meta.glob('../../modules/Extension/*/index.jsx');
 
 const EXTENSION_CATALOG = {
+  LocketStreakTool: {
+    id: 'locket-streak-auto',
+    folderId: 'LocketStreakTool',
+    order: 1,
+    title: 'Locket Auto Streak',
+    subtitle:
+      'Tự động đăng thẻ giữ chuỗi Locket đúng khung giờ mỗi ngày với két lưu trữ mã hóa AES-256-GCM.',
+    category: 'automation',
+    categoryLabel: 'Tự động hóa',
+    emblem: 'locket-streak',
+    accent: 'amber',
+    statusBadge: 'AES-256-GCM',
+    protocolNote: 'Cloud Worker · Firebase',
+    tags: ['Giữ chuỗi 24/7', 'Thẻ QR riêng', 'Auto Cron'],
+  },
   FacebookProfileTool: {
     id: 'facebook-profile',
     folderId: 'FacebookProfileTool',
-    title: 'Facebook Public Analyzer v4.1',
+    order: 2,
+    title: 'Facebook Analyzer',
     subtitle:
-      'Bóc tách đa luồng mọi định dạng URL Facebook (Profile, Group, Page, Watch, Reel, Story), trích xuất UID và sinh liên kết chuẩn hóa không dùng Cookie.',
+      'Bóc tách mọi định dạng URL Facebook, trích xuất UID và tạo liên kết chuẩn hóa v4.1 không dùng Cookie.',
     category: 'osint',
-    categoryLabel: 'Phân tích OSINT & URL',
+    categoryLabel: 'OSINT & URL',
     emblem: 'fb-osint',
     accent: 'sky',
-    statusBadge: '100% Client-Side',
-    protocolNote: 'Zero-Cookie · Local Parser',
-    tags: ['Trích xuất UID', 'MBasic / Canonical', 'Xuất JSON'],
+    statusBadge: 'Zero-Cookie',
+    protocolNote: '100% Client-Side',
+    tags: ['Trích xuất UID', 'Canonical URL', 'Xuất JSON'],
   },
   AnimeTraceTool: {
     id: 'anime-frame-finder',
     folderId: 'AnimeTraceTool',
+    order: 3,
     title: 'Anime Frame Finder',
     subtitle:
-      'Đối chiếu thị giác khung hình anime qua cơ sở dữ liệu trace.moe & AniList để tìm chính xác tên phim, số tập và mốc thời gian xuất hiện.',
+      'Nhận diện ngược khung hình anime qua trace.moe & AniList để tìm chính xác tên phim, tập và mốc giây.',
     category: 'vision',
-    categoryLabel: 'Nhận diện Thị giác',
+    categoryLabel: 'Thị giác AI',
     emblem: 'anime-trace',
     accent: 'violet',
-    statusBadge: 'trace.moe API',
-    protocolNote: 'HTTPS · Clipboard Ctrl+V',
-    tags: ['Image & URL', 'Mốc thời gian', 'Trích đoạn Video'],
-  },
-  LocketStreakTool: {
-    id: 'locket-streak-auto',
-    folderId: 'LocketStreakTool',
-    title: 'Locket Auto Streak',
-    subtitle:
-      'Đăng nhập tài khoản Locket qua Cloudflare Worker, mã hóa AES-256-GCM và lưu trên Firebase để hẹn giờ giữ chuỗi.',
-    category: 'automation',
-    categoryLabel: 'Tự động hóa & Locket',
-    emblem: 'fb-osint',
-    accent: 'amber',
-    statusBadge: 'AES-256-GCM',
-    protocolNote: 'CF Worker · Firebase',
-    tags: ['Locket Auth', 'Firebase', 'Hẹn giờ giữ chuỗi'],
+    statusBadge: 'trace.moe AI',
+    protocolNote: 'Ctrl+V · Video Preview',
+    tags: ['Dán ảnh nhanh', 'Mốc thời gian', 'AniList'],
   },
 };
 
@@ -81,13 +90,14 @@ const extensionEntries = Object.entries(extensionModules)
     const meta = EXTENSION_CATALOG[folderId] || {
       id: folderId.toLowerCase(),
       folderId,
+      order: 99,
       title: folderId,
-      subtitle: 'Tiện ích mở rộng chuyên biệt trên WindHub.',
+      subtitle: 'Tiện ích mở rộng chuyên biệt trên hệ sinh thái WindHub.',
       category: 'osint',
-      categoryLabel: 'Tiện ích mở rộng',
+      categoryLabel: 'Tiện ích',
       emblem: 'fb-osint',
-      accent: 'sky',
-      statusBadge: 'Ready',
+      accent: 'emerald',
+      statusBadge: 'Sẵn sàng',
       protocolNote: 'Client Module',
       tags: ['Extension'],
     };
@@ -99,212 +109,141 @@ const extensionEntries = Object.entries(extensionModules)
       }),
     };
   })
-  .sort((a, b) => a.title.localeCompare(b.title));
+  .sort((a, b) => (a.order ?? 99) - (b.order ?? 99) || a.title.localeCompare(b.title));
 
 const CATEGORY_DEFS = [
-  { id: 'all', label: 'Tất cả tiện ích', icon: Layers },
-  { id: 'automation', label: 'Tự động hóa & Locket', icon: Clock3 },
-  { id: 'osint', label: 'Phân tích OSINT & URL', icon: Radar },
-  { id: 'vision', label: 'Nhận diện Thị giác', icon: ScanEye },
+  {
+    id: 'all',
+    label: 'Tất cả',
+    icon: Layers,
+    activePill: 'bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white shadow-sm',
+  },
+  {
+    id: 'automation',
+    label: 'Tự động hóa',
+    icon: Flame,
+    activePill: 'bg-gradient-to-r from-amber-500 to-orange-600 text-white shadow-sm',
+  },
+  {
+    id: 'osint',
+    label: 'OSINT & URL',
+    icon: Radar,
+    activePill: 'bg-gradient-to-r from-sky-500 to-blue-600 text-white shadow-sm',
+  },
+  {
+    id: 'vision',
+    label: 'Thị giác AI',
+    icon: ScanEye,
+    activePill: 'bg-gradient-to-r from-violet-500 to-fuchsia-600 text-white shadow-sm',
+  },
 ];
 
-function FbOsintPreviewStage() {
-  return (
-    <div className="flex h-40 w-full flex-col justify-between overflow-hidden rounded-[var(--radius-md)] border border-slate-800/80 bg-[#0b1018] p-3.5 font-mono text-xs select-none">
-      <div className="flex items-center justify-between text-[9px] text-slate-400">
-        <span className="font-bold text-sky-400">INPUT // FACEBOOK URL</span>
-        <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 font-bold text-emerald-300">
-          NO COOKIE
-        </span>
-      </div>
-
-      <div className="rounded-md border border-slate-800 bg-[#111826] px-2.5 py-1.5 text-[10px] text-slate-300 truncate">
-        https://www.facebook.com/profile.php?id=1000...
-      </div>
-
-      <div className="grid grid-cols-3 gap-1.5 text-[9px]">
-        <div className="rounded border border-sky-500/25 bg-sky-500/10 px-2 py-1.5">
-          <span className="block text-slate-400">TYPE</span>
-          <strong className="text-sky-300">Profile</strong>
-        </div>
-        <div className="rounded border border-slate-800 bg-[#111826] px-2 py-1.5">
-          <span className="block text-slate-400">LINKS</span>
-          <strong className="text-white">5 Variants</strong>
-        </div>
-        <div className="rounded border border-slate-800 bg-[#111826] px-2 py-1.5">
-          <span className="block text-slate-400">EXPORT</span>
-          <strong className="text-emerald-300">JSON v4.1</strong>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function AnimeVisionPreviewStage() {
-  return (
-    <div className="relative flex h-40 w-full flex-col justify-between overflow-hidden rounded-[var(--radius-md)] border border-slate-800/80 bg-gradient-to-br from-[#131024] via-[#0d101b] to-[#090b12] p-3.5 font-mono text-xs select-none">
-      <div className="flex items-center justify-between text-[9px]">
-        <span className="font-bold uppercase tracking-wider text-violet-300">
-          FRAME SCAN // TRACE.MOE
-        </span>
-        <span className="rounded bg-violet-500/20 px-1.5 py-0.5 font-bold text-violet-200 border border-violet-400/25">
-          97% MATCH
-        </span>
-      </div>
-
-      <div className="my-auto flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2.5">
-        <div className="min-w-0">
-          <span className="block text-[8px] uppercase tracking-wider text-slate-400">
-            SCENE TIMESTAMP
-          </span>
-          <strong className="mt-0.5 block truncate font-sans text-xs font-bold text-white">
-            Episode 12 · 14:28 – 14:34
-          </strong>
-        </div>
-        <span className="shrink-0 rounded-md bg-emerald-500/15 px-2 py-1 text-[9px] font-bold text-emerald-300">
-          AniList Linked
-        </span>
-      </div>
-
-      <div className="flex items-center justify-between text-[9px] text-slate-400">
-        <span>CTRL+V CLIPBOARD</span>
-        <span>PNG · JPG · URL</span>
-      </div>
-    </div>
-  );
-}
-
-function LocketStreakPreviewStage() {
-  return (
-    <div className="relative flex h-40 w-full flex-col justify-between overflow-hidden rounded-[var(--radius-md)] border border-slate-800/80 bg-gradient-to-br from-[#23180c] via-[#12101a] to-[#0b0d14] p-3.5 font-mono text-xs select-none">
-      <div className="flex items-center justify-between text-[9px]">
-        <span className="font-bold uppercase tracking-wider text-amber-300">
-          LOCKET // AUTO STREAK
-        </span>
-        <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 font-bold text-emerald-300 border border-emerald-400/25">
-          AES-256-GCM
-        </span>
-      </div>
-
-      <div className="my-auto flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2.5">
-        <div className="min-w-0">
-          <span className="block text-[8px] uppercase tracking-wider text-slate-400">
-            FIREBASE VAULT
-          </span>
-          <strong className="mt-0.5 block truncate font-sans text-xs font-bold text-white">
-            Mã hóa Token · Hẹn 20:00
-          </strong>
-        </div>
-        <span className="shrink-0 rounded-md bg-amber-500/20 px-2 py-1 text-[9px] font-bold text-amber-300">
-          CF Worker
-        </span>
-      </div>
-
-      <div className="flex items-center justify-between text-[9px] text-slate-400">
-        <span>LOCKET AUTH</span>
-        <span>FIRESTORE SYNC</span>
-      </div>
-    </div>
-  );
-}
+const RECENT_ACCENT_DOT = {
+  amber: 'text-amber-500 dark:text-amber-400',
+  sky: 'text-sky-500 dark:text-sky-400',
+  violet: 'text-violet-500 dark:text-violet-400',
+  emerald: 'text-emerald-500 dark:text-emerald-400',
+};
 
 function ExtensionCard({ ext, onOpen, onShare }) {
-  const isVision = ext.category === 'vision';
-
   return (
-    <article
-      role="button"
-      tabIndex={0}
-      onClick={() => onOpen(ext)}
-      onKeyDown={(e) => {
-        if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
-          e.preventDefault();
-          onOpen(ext);
-        }
-      }}
-      aria-label={`Mở tiện ích ${ext.title}`}
-      className="os-card os-focus-ring group flex h-full flex-col justify-between p-5 text-left cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--os-accent-border)] hover:shadow-[var(--os-shadow-md)]"
-    >
-      <div>
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span
-              className={`flex size-10 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border transition-transform duration-200 group-hover:scale-105 ${
-                isVision
-                  ? 'border-violet-500/30 bg-violet-500/12 text-violet-600 dark:text-violet-300'
-                  : 'border-[var(--os-info-border)] bg-[var(--os-info-soft)] text-[var(--os-info)]'
-              }`}
-            >
-              <ToolEmblem variant={ext.emblem} size={20} />
-            </span>
-            <div className="min-w-0">
-              <span className="block truncate font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--os-text-muted)]">
-                {ext.categoryLabel}
-              </span>
-              <span className="block truncate text-[11px] font-medium text-[var(--os-text-secondary)]">
-                {ext.protocolNote}
-              </span>
-            </div>
+    <div className="ext-3d-parent h-full" data-theme-variant={ext.accent || 'emerald'}>
+      <article
+        role="button"
+        tabIndex={0}
+        onClick={() => onOpen(ext, false)}
+        onKeyDown={(e) => {
+          if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
+            e.preventDefault();
+            onOpen(ext, false);
+          }
+        }}
+        aria-label={`Mở tiện ích ${ext.title}`}
+        className="ext-3d-card os-focus-ring cursor-pointer text-left select-none"
+      >
+        <div className="ext-3d-logo" aria-hidden="true">
+          <span className="ext-3d-circle ext-3d-circle1" />
+          <span className="ext-3d-circle ext-3d-circle2" />
+          <span className="ext-3d-circle ext-3d-circle3" />
+          <span className="ext-3d-circle ext-3d-circle4" />
+          <span className="ext-3d-circle ext-3d-circle5">
+            <ToolEmblem variant={ext.emblem} size={18} />
+          </span>
+        </div>
+
+        <div className="ext-3d-glass" aria-hidden="true" />
+
+        <div className="ext-3d-content">
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ext-accent-border)] bg-[var(--ext-accent-soft)] px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-[var(--ext-accent)]">
+            <span className="size-1.5 rounded-full bg-current" />
+            <span>{ext.categoryLabel}</span>
+            <span className="opacity-50">·</span>
+            <span className="font-mono">{ext.statusBadge}</span>
           </div>
 
-          <span className="shrink-0 inline-flex items-center gap-1.5 rounded-md border border-[var(--os-success-border)] bg-[var(--os-success-soft)] px-2 py-1 font-mono text-[10px] font-bold text-[var(--os-success)]">
-            <span className="size-1.5 rounded-full bg-[var(--os-success)]" />
-            {ext.statusBadge}
-          </span>
-        </div>
-
-        {ext.id === 'anime-frame-finder' ? (
-          <AnimeVisionPreviewStage />
-        ) : ext.id === 'locket-streak-auto' ? (
-          <LocketStreakPreviewStage />
-        ) : (
-          <FbOsintPreviewStage />
-        )}
-
-        <div className="mt-4">
-          <h2 className="text-base sm:text-lg font-extrabold tracking-tight text-[var(--os-text-primary)] group-hover:text-[var(--os-accent)] transition-colors">
+          <h2 className="mt-2.5 font-display text-[17px] sm:text-lg font-extrabold leading-snug tracking-tight text-[var(--ext-title)]">
             {ext.title}
           </h2>
-          <p className="mt-1.5 line-clamp-2 text-xs sm:text-[13px] leading-relaxed text-[var(--os-text-secondary)]">
+
+          <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[var(--ext-text)]">
             {ext.subtitle}
           </p>
+
+          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+            {ext.tags.slice(0, 3).map((tag) => (
+              <span
+                key={tag}
+                className="rounded-md border border-black/[0.06] dark:border-white/[0.09] bg-black/[0.035] dark:bg-white/[0.05] px-2 py-0.5 text-[10px] font-semibold text-[var(--ext-muted)]"
+              >
+                {tag}
+              </span>
+            ))}
+          </div>
         </div>
-      </div>
 
-      <div className="mt-5 flex items-center justify-between gap-3 border-t border-[var(--os-border-subtle)] pt-3.5">
-        <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-[var(--os-text-muted)]">
-          {ext.tags.join(' · ')}
-        </span>
+        <div className="ext-3d-bottom">
+          <div className="ext-3d-actions">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onShare(ext);
+              }}
+              title="Sao chép liên kết tiện ích"
+              aria-label={`Chia sẻ liên kết ${ext.title}`}
+              className="ext-3d-action-btn os-focus-ring"
+            >
+              <Share2 size={13} />
+            </button>
 
-        <div className="flex shrink-0 items-center gap-1.5">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onShare(ext);
-            }}
-            title="Sao chép liên kết tiện ích"
-            aria-label={`Chia sẻ ${ext.title}`}
-            className="os-focus-ring flex size-8.5 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--os-border-default)] bg-[var(--os-surface-2)] text-[var(--os-text-secondary)] hover:border-[var(--os-border-strong)] hover:text-[var(--os-text-primary)] cursor-pointer transition-colors"
-          >
-            <Share2 size={14} />
-          </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpen(ext, true);
+              }}
+              title="Mở ở chế độ cửa sổ rộng"
+              aria-label={`Mở rộng ${ext.title}`}
+              className="ext-3d-action-btn os-focus-ring hidden sm:grid"
+            >
+              <Maximize2 size={13} />
+            </button>
+          </div>
 
-          <span className="inline-flex h-8.5 items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--os-accent)] px-3 text-xs font-bold text-[var(--os-accent-fg)] transition-colors group-hover:bg-[var(--os-accent-hover)]">
-            <span>Khởi chạy</span>
-            <ArrowUpRight
-              size={14}
-              className="transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
-            />
+          <span className="ext-3d-cta">
+            <span>Mở ngay</span>
+            <ChevronRight size={14} strokeWidth={2.6} />
           </span>
         </div>
-      </div>
-    </article>
+      </article>
+    </div>
   );
 }
 
-function ExtensionDialog({ extension, onClose, onShare }) {
-  const [expanded, setExpanded] = useState(false);
+function ExtensionDialog({ extension, defaultExpanded = false, onClose, onShare }) {
+  const [expanded, setExpanded] = useState(defaultExpanded);
+  const dialogBodyRef = useRef(null);
+  useGlobalAnimatedElements(dialogBodyRef, extension?.id || '');
 
   useEffect(() => {
     if (!extension) return undefined;
@@ -342,8 +281,8 @@ function ExtensionDialog({ extension, onClose, onShare }) {
           exit="exit"
           className={`os-floating-surface relative z-10 flex flex-col overflow-hidden text-[var(--os-text-primary)] transition-[max-width,height] duration-200 ${
             expanded
-              ? 'h-[96dvh] w-full max-w-[97vw] rounded-[var(--radius-xl)]'
-              : 'max-h-[94dvh] sm:max-h-[90vh] w-full max-w-5xl rounded-t-[var(--radius-xl)] sm:rounded-[var(--radius-xl)]'
+              ? 'h-[96dvh] w-full max-w-[97vw] rounded-t-[var(--radius-xl)] sm:rounded-[var(--radius-xl)]'
+              : 'max-h-[92dvh] sm:max-h-[90vh] w-full max-w-5xl rounded-t-[var(--radius-xl)] sm:rounded-[var(--radius-xl)]'
           }`}
         >
           <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--os-border-subtle)] bg-[var(--os-surface-1)]/95 px-4 sm:px-5 py-3">
@@ -352,7 +291,7 @@ function ExtensionDialog({ extension, onClose, onShare }) {
                 <ToolEmblem variant={extension.emblem} size={17} />
               </span>
               <div className="min-w-0">
-                <span className="block font-mono text-[10px] font-bold uppercase tracking-[0.15em] text-[var(--os-text-muted)]">
+                <span className="block truncate font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--os-text-muted)]">
                   {extension.categoryLabel} · {extension.statusBadge}
                 </span>
                 <h2
@@ -388,7 +327,11 @@ function ExtensionDialog({ extension, onClose, onShare }) {
             </div>
           </header>
 
-          <div className="min-h-0 flex-1 overflow-y-auto custom-scrollbar bg-[var(--os-bg)] p-4 sm:p-6 text-[var(--os-text-primary)]">
+          <div
+            ref={dialogBodyRef}
+            data-animated-scroller="true"
+            className="min-h-0 flex-1 overflow-y-auto custom-scrollbar bg-[var(--os-bg)] p-3.5 sm:p-6 pb-[max(1rem,var(--safe-bottom))] text-[var(--os-text-primary)]"
+          >
             <Suspense fallback={<LoadingState label={`Đang mở ${extension.title}...`} />}>
               <ExtComponent embedded />
             </Suspense>
@@ -404,6 +347,7 @@ export default function Tools() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [category, setCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [openExpanded, setOpenExpanded] = useState(false);
   const searchInputRef = useRef(null);
 
   const { recentItems, clearRecent } = useRecentTools('extension');
@@ -442,7 +386,8 @@ export default function Tools() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [activeExtension]);
 
-  const handleOpenExtension = (ext) => {
+  const handleOpenExtension = (ext, expand = false) => {
+    setOpenExpanded(Boolean(expand));
     trackRecentToolOpen(ext.id, 'extension');
     const next = new URLSearchParams(searchParams);
     next.set('ext', ext.id);
@@ -450,6 +395,7 @@ export default function Tools() {
   };
 
   const handleCloseExtension = () => {
+    setOpenExpanded(false);
     const next = new URLSearchParams(searchParams);
     next.delete('ext');
     setSearchParams(next);
@@ -509,189 +455,225 @@ export default function Tools() {
       initial="initial"
       animate="animate"
       exit="exit"
-      className="mx-auto flex min-h-full w-full max-w-7xl flex-col gap-6 pb-10"
+      className="mx-auto flex min-h-full w-full max-w-6xl flex-col gap-4 sm:gap-5 pb-8"
     >
-      {/* 1. EXTENSIONS HUB HERO */}
-      <section className="os-card relative overflow-hidden rounded-[var(--radius-2xl)] p-5 sm:p-7 lg:p-8">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full bg-[var(--os-info-soft)] opacity-60 blur-3xl"
-        />
-
-        <div className="relative z-10 grid gap-6 lg:grid-cols-[1.35fr_0.65fr] lg:items-end">
-          <div className="space-y-4">
-            <div className="inline-flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--os-info)]">
-              <span className="size-1.5 rounded-full bg-[var(--os-info)]" />
-              <span>WINDOS // EXTENSIONS LAB</span>
-            </div>
-
-            <div>
-              <h1 className="font-display text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-[var(--os-text-primary)]">
-                Tiện ích Mở rộng
-              </h1>
-              <p className="mt-2 max-w-2xl text-xs sm:text-sm leading-relaxed text-[var(--os-text-secondary)]">
-                Không gian chuyên biệt cho các mô-đun phân tích tín hiệu URL mạng xã hội (OSINT) và tra cứu ngược khung hình thị giác — tách biệt rõ ràng với bộ công cụ xử lý nội bộ.
-              </p>
-            </div>
-
-            {/* Search Input */}
-            <div className="relative max-w-xl pt-1">
-              <Search
-                size={17}
-                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 mt-0.5 text-[var(--os-text-muted)]"
-              />
-              <input
-                ref={searchInputRef}
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tìm tiện ích theo tên, giao thức (Facebook, UID, OSINT, Anime, trace.moe)..."
-                aria-label="Tìm kiếm tiện ích mở rộng"
-                className="os-focus-ring h-11.5 w-full rounded-[var(--radius-md)] border border-[var(--os-border-default)] bg-[var(--os-surface-2)] pl-10 pr-20 text-xs sm:text-sm font-medium text-[var(--os-text-primary)] placeholder:text-[var(--os-text-muted)] transition-colors focus:border-[var(--os-accent)] focus:bg-[var(--os-surface-1)]"
-              />
-              {searchQuery ? (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  aria-label="Xóa từ khóa"
-                  className="os-focus-ring absolute right-2.5 top-1/2 -translate-y-1/2 mt-0.5 inline-flex items-center gap-1 rounded-[var(--radius-xs)] bg-[var(--os-surface-3)] px-2 py-1 text-[11px] font-semibold text-[var(--os-text-secondary)] hover:text-[var(--os-text-primary)] cursor-pointer"
-                >
-                  <X size={12} />
-                  <span>Xóa</span>
-                </button>
-              ) : (
-                <kbd className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 mt-0.5 hidden sm:inline-flex items-center rounded-[var(--radius-xs)] border border-[var(--os-border-subtle)] bg-[var(--os-surface-1)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--os-text-muted)]">
-                  Nhấn /
-                </kbd>
-              )}
-            </div>
+      {/* 1. SPATIAL 3D FROSTED GLASS DASHBOARD (Matching .ext-3d-card DNA) */}
+      <AnimatedContent distance={28} duration={0.62} scale={0.985} blur={4}>
+        <section className="ext-spatial-dashboard" data-active-cat={category}>
+          {/* Concentric 3D Floating Orbs in Top-Right Corner */}
+          <div className="ext-dash-orbs" aria-hidden="true">
+            <span className="ext-dash-orb ext-dash-orb1" />
+            <span className="ext-dash-orb ext-dash-orb2" />
+            <span className="ext-dash-orb ext-dash-orb3" />
+            <span className="ext-dash-orb ext-dash-orb4">
+              <Blocks size={20} strokeWidth={2.2} />
+            </span>
           </div>
 
-          {/* Telemetry & Back to Tools */}
-          <div className="flex flex-col justify-between gap-4 lg:items-end">
-            <Link
-              to="/tools"
-              className="os-focus-ring inline-flex self-start lg:self-end items-center gap-2 rounded-[var(--radius-md)] border border-[var(--os-border-default)] bg-[var(--os-surface-2)] px-3.5 py-2 text-xs font-bold text-[var(--os-text-primary)] hover:border-[var(--os-accent-border)] hover:text-[var(--os-accent)] transition-colors"
-            >
-              <ArrowLeft size={14} className="text-[var(--os-accent)]" />
-              <span>Về Hệ sinh thái Công cụ</span>
-            </Link>
+          {/* Swept Frosted Glass Surface */}
+          <div className="ext-spatial-dashboard-glass" aria-hidden="true" />
 
-            <div className="grid w-full grid-cols-3 divide-x divide-[var(--os-border-subtle)] rounded-[var(--radius-lg)] border border-[var(--os-border-subtle)] bg-[var(--os-surface-2)]/70 py-3">
-              <div className="px-3 sm:px-4">
-                <p className="font-mono text-lg sm:text-xl font-extrabold tabular-nums text-[var(--os-text-primary)]">
-                  {String(extensionEntries.length).padStart(2, '0')}
-                </p>
-                <p className="mt-0.5 text-[11px] font-medium text-[var(--os-text-muted)]">
-                  Mô-đun hoạt động
+          {/* Foreground Spatial Content */}
+          <div className="relative z-10 flex flex-col gap-4 p-4 sm:p-6 lg:p-7">
+            {/* Top Row: Spatial Store Badge + Switch Link (padded clear of orbs) */}
+            <div className="flex flex-wrap items-center gap-2 pr-24 sm:pr-36">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-amber-500/15 via-sky-500/15 to-violet-500/15 border border-black/[0.08] dark:border-white/[0.14] px-3 py-1 text-[11px] font-extrabold tracking-wide text-[var(--os-text-primary)]">
+                <Sparkles size={12} className="text-amber-500" />
+                <span>Spatial Store</span>
+                <span className="opacity-40">·</span>
+                <span className="font-mono">{extensionEntries.length} Cloud Apps</span>
+              </span>
+
+              <Link
+                to="/tools"
+                className="os-focus-ring inline-flex items-center gap-1 rounded-full border border-black/[0.08] dark:border-white/[0.14] bg-white/80 dark:bg-white/[0.07] px-3 py-1 text-[11px] font-bold text-[var(--os-text-primary)] shadow-2xs hover:scale-[1.02] active:scale-[0.98] transition-all"
+              >
+                <span>Kho Công cụ</span>
+                <ArrowUpRight size={12} />
+              </Link>
+            </div>
+
+            {/* Middle Row: Headline + 3 Tactile Glass Spec Chips */}
+            <div className="flex flex-col gap-3.5 lg:flex-row lg:items-end lg:justify-between pr-4 sm:pr-28 lg:pr-32">
+              <div className="max-w-xl">
+                <h1 className="font-display text-xl sm:text-2xl lg:text-[28px] font-extrabold tracking-tight text-[var(--os-text-primary)]">
+                  Tiện ích Mở rộng Đám mây
+                </h1>
+                <p className="mt-1 text-xs sm:text-[13px] leading-relaxed text-[var(--os-text-secondary)]">
+                  Không gian các mô-đun tự động hóa Locket, phân tích tín hiệu OSINT và nhận diện khung hình AI trên nền kính nổi 3D.
                 </p>
               </div>
-              <div className="px-3 sm:px-4">
-                <p className="font-mono text-lg sm:text-xl font-extrabold tabular-nums text-[var(--os-text-primary)]">
-                  02
-                </p>
-                <p className="mt-0.5 text-[11px] font-medium text-[var(--os-text-muted)]">
-                  Nhóm tín hiệu
-                </p>
-              </div>
-              <div className="px-3 sm:px-4">
-                <p className="font-mono text-lg sm:text-xl font-extrabold tabular-nums text-[var(--os-success)]">
-                  Zero
-                </p>
-                <p className="mt-0.5 text-[11px] font-medium text-[var(--os-text-muted)]">
-                  Cookie lưu trữ
-                </p>
+
+              {/* 3 Tactile Glass Mini-Pods matching card badges */}
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-2xl border border-amber-500/25 bg-amber-500/10 px-3 py-1.5 text-[11px] font-bold text-amber-700 dark:text-amber-300">
+                  <Flame size={13} />
+                  <span>Auto Cron 24/7</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-2xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                  <ShieldCheck size={13} />
+                  <span>AES-256 Vault</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-2xl border border-sky-500/25 bg-sky-500/10 px-3 py-1.5 text-[11px] font-bold text-sky-700 dark:text-sky-300">
+                  <Zap size={13} />
+                  <span>Zero-Cookie</span>
+                </span>
               </div>
             </div>
-          </div>
-        </div>
 
-        {/* Recently Used Extensions */}
-        <AnimatePresence initial={false}>
-          {recentExtensionsResolved.length > 0 && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              className="relative z-10 mt-5 overflow-hidden border-t border-[var(--os-border-subtle)] pt-4"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 pr-1 font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--os-text-muted)]">
-                    <Clock3 size={13} className="text-[var(--os-info)]" />
-                    <span>Vừa sử dụng</span>
-                  </span>
-                  {recentExtensionsResolved.map((item) => (
+            {/* Floating Glass Control Bar: Search Capsule + Chromatic Category Pills */}
+            <div className="flex flex-col gap-2.5 pt-0.5 lg:flex-row lg:items-center lg:justify-between">
+              <div className="relative w-full lg:max-w-xs">
+                <Search
+                  size={15}
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--os-text-muted)]"
+                />
+                <input
+                  ref={searchInputRef}
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Tìm nhanh (Locket, UID, Anime...)"
+                  aria-label="Tìm kiếm tiện ích mở rộng"
+                  className="os-focus-ring h-10 w-full rounded-full border border-black/[0.08] dark:border-white/[0.12] bg-white/85 dark:bg-white/[0.06] pl-9.5 pr-14 text-xs sm:text-[13px] font-medium text-[var(--os-text-primary)] placeholder:text-[var(--os-text-muted)] shadow-[inset_0_1px_0_rgba(255,255,255,0.6)] dark:shadow-none transition-colors focus:border-[var(--os-accent)]"
+                />
+                {searchQuery ? (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Xóa từ khóa"
+                    className="os-focus-ring absolute right-2 top-1/2 -translate-y-1/2 inline-flex items-center gap-1 rounded-full bg-black/[0.07] dark:bg-white/[0.12] px-2.5 py-1 text-[11px] font-semibold text-[var(--os-text-secondary)] hover:text-[var(--os-text-primary)] cursor-pointer"
+                  >
+                    <X size={11} />
+                  </button>
+                ) : (
+                  <kbd className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 hidden sm:inline-flex items-center rounded-full border border-black/[0.08] dark:border-white/[0.12] bg-black/[0.03] dark:bg-white/[0.05] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--os-text-muted)]">
+                    /
+                  </kbd>
+                )}
+              </div>
+
+              {/* Chromatic Spatial Category Switcher */}
+              <div
+                role="tablist"
+                aria-label="Danh mục tiện ích"
+                className="-mx-1 flex items-center gap-1.5 overflow-x-auto no-scrollbar px-1 py-0.5"
+              >
+                {categoriesWithCount.map((cat) => {
+                  const active = cat.id === category;
+                  const Icon = cat.icon;
+                  return (
                     <button
-                      key={item.id}
+                      key={cat.id}
                       type="button"
-                      onClick={() => handleOpenExtension(item)}
-                      className="os-focus-ring inline-flex items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--os-border-default)] bg-[var(--os-surface-2)] px-3 py-1.5 text-xs cursor-pointer transition-colors hover:border-[var(--os-accent-border)]"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setCategory(cat.id)}
+                      className={`os-focus-ring relative inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold cursor-pointer transition-colors ${
+                        active
+                          ? 'text-white'
+                          : 'border border-black/[0.07] dark:border-white/[0.1] bg-white/70 dark:bg-white/[0.05] text-[var(--os-text-secondary)] hover:text-[var(--os-text-primary)]'
+                      }`}
                     >
-                      <ToolEmblem
-                        variant={item.emblem}
-                        size={14}
-                        className="text-[var(--os-info)]"
-                      />
-                      <span className="font-semibold text-[var(--os-text-primary)]">
-                        {item.title}
-                      </span>
-                      <span className="font-mono text-[10px] text-[var(--os-text-muted)]">
-                        · {formatRelativeVisit(item.lastOpenedAt)}
+                      {active && (
+                        <motion.span
+                          layoutId="ext-spatial-cat-pill"
+                          transition={SPRING_OS_SNAPPY}
+                          className={`pointer-events-none absolute inset-0 rounded-full ${cat.activePill}`}
+                        />
+                      )}
+                      <Icon size={13} className="relative z-10" />
+                      <span className="relative z-10">{cat.label}</span>
+                      <span
+                        className={`relative z-10 rounded-full px-1.5 py-0.2 font-mono text-[10px] ${
+                          active
+                            ? 'bg-white/25 text-white'
+                            : 'bg-black/[0.06] dark:bg-white/[0.1] text-[var(--os-text-muted)]'
+                        }`}
+                      >
+                        {cat.count}
                       </span>
                     </button>
-                  ))}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={clearRecent}
-                  className="inline-flex items-center gap-1 rounded-[var(--radius-xs)] px-2 py-1 text-[11px] font-medium text-[var(--os-text-muted)] hover:text-[var(--os-danger)] cursor-pointer"
-                >
-                  <Trash2 size={12} />
-                  <span>Xóa lịch sử</span>
-                </button>
+                  );
+                })}
               </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </section>
+            </div>
 
-      {/* 2. CATEGORY BAR */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="overflow-x-auto no-scrollbar pb-0.5">
-          <StudioSegmentedBar
-            items={categoriesWithCount}
-            activeId={category}
-            onSelect={setCategory}
-            layoutId="extensions-hub-category-pill"
-            ariaLabel="Danh mục tiện ích"
-          />
-        </div>
+            {/* Color-Coded Floating Recent Strip */}
+            <AnimatePresence initial={false}>
+              {recentExtensionsResolved.length > 0 && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  className="overflow-hidden border-t border-black/[0.06] dark:border-white/[0.08] pt-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+                      <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-bold text-[var(--os-text-muted)]">
+                        <Clock3 size={12} />
+                        <span className="hidden sm:inline">Gần đây:</span>
+                      </span>
+                      {recentExtensionsResolved.map((item) => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => handleOpenExtension(item, false)}
+                          className="os-focus-ring inline-flex shrink-0 items-center gap-1.5 rounded-full border border-black/[0.07] dark:border-white/[0.11] bg-white/80 dark:bg-white/[0.06] px-2.5 py-1 text-[11px] shadow-2xs cursor-pointer transition-transform hover:-translate-y-0.5"
+                        >
+                          <ToolEmblem
+                            variant={item.emblem}
+                            size={13}
+                            className={RECENT_ACCENT_DOT[item.accent] || 'text-amber-500'}
+                          />
+                          <span className="font-bold text-[var(--os-text-primary)]">
+                            {item.title}
+                          </span>
+                          <span className="hidden md:inline font-mono text-[10px] text-[var(--os-text-muted)]">
+                            · {formatRelativeVisit(item.lastOpenedAt)}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
 
-        <p className="font-mono text-xs text-[var(--os-text-muted)] px-1">
-          Hiển thị <strong className="text-[var(--os-text-primary)]">{filteredExtensions.length}</strong> / {extensionEntries.length} tiện ích
-        </p>
-      </div>
+                    <button
+                      type="button"
+                      onClick={clearRecent}
+                      aria-label="Xóa lịch sử mở gần đây"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold text-[var(--os-text-muted)] hover:text-[var(--os-danger)] cursor-pointer"
+                    >
+                      <Trash2 size={12} />
+                      <span className="hidden sm:inline">Xóa</span>
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        </section>
+      </AnimatedContent>
 
-      {/* 3. EXTENSIONS GRID */}
+      {/* 2. COMPACT 3D SPATIAL EXTENSIONS GRID */}
       {filteredExtensions.length > 0 ? (
-        <motion.div
-          variants={staggerContainerVariants}
-          initial="hidden"
-          animate="visible"
-          className="grid grid-cols-1 gap-5 lg:grid-cols-2"
+        <AnimatedContent
+          key={`${category}-${searchQuery}`}
+          distance={36}
+          duration={0.65}
+          scale={0.96}
+          tilt={6}
+          stagger={0.07}
+          className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3"
         >
           {filteredExtensions.map((ext) => (
-            <motion.div key={ext.id} variants={staggerItemVariants} layout>
+            <div key={ext.id} className="h-full">
               <ExtensionCard
                 ext={ext}
                 onOpen={handleOpenExtension}
                 onShare={handleShareExtension}
               />
-            </motion.div>
+            </div>
           ))}
-        </motion.div>
+        </AnimatedContent>
       ) : (
         <div className="os-card rounded-[var(--radius-xl)] p-8">
           <EmptyState
@@ -716,7 +698,9 @@ export default function Tools() {
 
       {activeExtension && (
         <ExtensionDialog
+          key={`${activeExtension.id}-${openExpanded}`}
           extension={activeExtension}
+          defaultExpanded={openExpanded}
           onClose={handleCloseExtension}
           onShare={handleShareExtension}
         />

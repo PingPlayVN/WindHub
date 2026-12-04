@@ -24,7 +24,8 @@ import { db } from '@/services/firebase';
 import { useAuthStore } from '@/store/useAuthStore';
 import { getStoredFilesInRoot } from '@/modules/FileManager/utils/fileUtils';
 import { Button, Card, EmptyState, Skeleton } from '@/components/os';
-import { pageTransitionVariants, staggerContainerVariants, staggerItemVariants } from '@/design-system/motion';
+import AnimatedContent from '@/components/ui/AnimatedContent';
+import { pageTransitionVariants } from '@/design-system/motion';
 
 function getGreetingByHour(hour) {
   if (hour >= 5 && hour < 12) return 'Chào buổi sáng';
@@ -209,6 +210,7 @@ export default function Home() {
       className="dashboard-shell mx-auto flex w-full max-w-7xl flex-col gap-5 pb-6"
     >
       {/* 1. HERO OS CONTROL BANNER */}
+      <AnimatedContent distance={32} duration={0.65} scale={0.985} blur={4}>
       <section className="os-card relative overflow-hidden rounded-[var(--radius-2xl)] p-5 sm:p-7 md:p-8">
         <div
           aria-hidden="true"
@@ -270,6 +272,7 @@ export default function Home() {
           </div>
         </div>
       </section>
+      </AnimatedContent>
 
       {/* 2. KPI STORAGE SERVICE WIDGETS */}
       {loading ? (
@@ -294,18 +297,19 @@ export default function Home() {
           </div>
         </Card>
       ) : (
-        <motion.section
+        <AnimatedContent
           aria-label="Thống kê tài nguyên lưu trữ"
-          variants={staggerContainerVariants}
-          initial="hidden"
-          animate="visible"
+          distance={30}
+          duration={0.6}
+          scale={0.97}
+          stagger={0.06}
           className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4"
         >
           {statWidgets.map((widget) => {
             const Icon = widget.icon;
             const ratio = widget.id === 'total' ? 100 : Math.round((widget.value / totalNonZero) * 100);
             return (
-              <motion.div key={widget.id} variants={staggerItemVariants}>
+              <div key={widget.id} className="h-full">
                 <Card
                   interactive
                   padding="md"
@@ -347,10 +351,10 @@ export default function Home() {
                     />
                   </div>
                 </Card>
-              </motion.div>
+              </div>
             );
           })}
-        </motion.section>
+        </AnimatedContent>
       )}
 
       {/* 3. BENTO MAIN WORKSPACE: QUICK APPS + RECENT FILES + ECOSYSTEM */}
@@ -376,7 +380,13 @@ export default function Home() {
               </Link>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+            <AnimatedContent
+              distance={22}
+              duration={0.55}
+              scale={0.975}
+              stagger={0.04}
+              className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3"
+            >
               {QUICK_LAUNCH_APPS.map((app) => {
                 const Icon = app.icon;
                 return (
@@ -399,7 +409,7 @@ export default function Home() {
                   </Link>
                 );
               })}
-            </div>
+            </AnimatedContent>
           </Card>
 
           {/* About WindHub & Official Channels */}

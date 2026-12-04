@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAuthStore } from '@/store/useAuthStore';
+import AnimatedContent from '@/components/ui/AnimatedContent';
 import { pageTransitionVariants } from '@/design-system/motion';
 
 import ContextMenu from './components/ContextMenu';
@@ -220,33 +221,36 @@ export default function FileManager() {
       exit="exit"
       className="file-manager-shell mx-auto flex h-full min-h-0 w-full max-w-7xl flex-col gap-3.5 relative"
     >
-      <FileManagerHeader
-        isAdmin={isAdmin}
-        itemCount={currentFiles.length}
-        currentFolderName={currentFolder.name}
-        hasClipboard={Boolean(clipboard?.itemIds?.length)}
-        onCreateFolder={() => setShowFolderModal(true)}
-        onAddLink={() => setShowLinkModal(true)}
-        onPaste={handlePaste}
-      />
+      <AnimatedContent trigger="mount" distance={22} duration={0.52} stagger={0.05} className="flex shrink-0 flex-col gap-3.5">
+        <FileManagerHeader
+          isAdmin={isAdmin}
+          itemCount={currentFiles.length}
+          currentFolderName={currentFolder.name}
+          hasClipboard={Boolean(clipboard?.itemIds?.length)}
+          onCreateFolder={() => setShowFolderModal(true)}
+          onAddLink={() => setShowLinkModal(true)}
+          onPaste={handlePaste}
+        />
 
-      <FileManagerToolbar
-        TABS={TABS}
-        activeTab={activeTab}
-        handleTabChange={handleTabChangeAndReset}
-        searchTerm={searchTerm}
-        setSearchTerm={setSearchTerm}
-        effectiveSort={effectiveSort}
-        handleLocalSortChange={handleLocalSortChange}
-        viewMode={viewMode}
-        setViewMode={setViewMode}
-        isSelectionMode={isSelectionMode}
-        toggleSelectionMode={toggleSelectionMode}
-      />
+        <FileManagerToolbar
+          TABS={TABS}
+          activeTab={activeTab}
+          handleTabChange={handleTabChangeAndReset}
+          searchTerm={searchTerm}
+          setSearchTerm={setSearchTerm}
+          effectiveSort={effectiveSort}
+          handleLocalSortChange={handleLocalSortChange}
+          viewMode={viewMode}
+          setViewMode={setViewMode}
+          isSelectionMode={isSelectionMode}
+          toggleSelectionMode={toggleSelectionMode}
+        />
 
-      <Breadcrumb path={path} handleNavigateTo={handleNavigateTo} />
+        <Breadcrumb path={path} handleNavigateTo={handleNavigateTo} />
+      </AnimatedContent>
 
-      <FileGrid
+      <AnimatedContent trigger="mount" distance={26} duration={0.58} delay={0.06} className="flex min-h-0 flex-1 flex-col">
+        <FileGrid
         loadError={loadError}
         currentFiles={currentFiles}
         viewMode={viewMode}
@@ -275,6 +279,7 @@ export default function FileManager() {
         onAddLink={() => setShowLinkModal(true)}
         onRetry={() => window.location.reload()}
       />
+      </AnimatedContent>
 
       <ContextMenu
         contextMenu={contextMenu}

@@ -438,6 +438,529 @@
   font-weight: 600;
 }
 
+/* ============================================================================
+   COMMERCIAL 3D SPATIAL EXTENSION CARDS (Uiverse 3D Glass Inspired, Compact)
+   ============================================================================ */
+.ext-3d-parent {
+  --ext-grad: linear-gradient(135deg, #38bdf8 0%, #2563eb 55%, #1d4ed8 100%);
+  --ext-orb-bg: rgba(56, 189, 248, 0.24);
+  --ext-shadow-rest: rgba(29, 78, 216, 0.16);
+  --ext-shadow-hover: rgba(29, 78, 216, 0.28);
+  --ext-accent: #0284c7;
+  --ext-accent-soft: rgba(2, 132, 199, 0.11);
+  --ext-accent-border: rgba(2, 132, 199, 0.24);
+  --ext-title: #0f172a;
+  --ext-text: #334155;
+  --ext-muted: #526075;
+
+  width: 100%;
+  min-height: 224px;
+  perspective: 1000px;
+}
+
+.ext-3d-parent[data-theme-variant="sky"] {
+  --ext-grad: linear-gradient(135deg, #38bdf8 0%, #2563eb 56%, #1e40af 100%);
+  --ext-orb-bg: rgba(125, 211, 252, 0.26);
+  --ext-shadow-rest: rgba(37, 99, 235, 0.16);
+  --ext-shadow-hover: rgba(37, 99, 235, 0.3);
+  --ext-accent: #0369a1;
+  --ext-accent-soft: rgba(2, 132, 199, 0.11);
+  --ext-accent-border: rgba(2, 132, 199, 0.24);
+}
+
+.ext-3d-parent[data-theme-variant="violet"] {
+  --ext-grad: linear-gradient(135deg, #c084fc 0%, #8b5cf6 52%, #db2777 100%);
+  --ext-orb-bg: rgba(216, 180, 254, 0.26);
+  --ext-shadow-rest: rgba(124, 58, 237, 0.16);
+  --ext-shadow-hover: rgba(124, 58, 237, 0.3);
+  --ext-accent: #6d28d9;
+  --ext-accent-soft: rgba(124, 58, 237, 0.11);
+  --ext-accent-border: rgba(124, 58, 237, 0.24);
+}
+
+.ext-3d-parent[data-theme-variant="amber"] {
+  --ext-grad: linear-gradient(135deg, #fbbf24 0%, #f97316 54%, #ea580c 100%);
+  --ext-orb-bg: rgba(253, 224, 71, 0.26);
+  --ext-shadow-rest: rgba(234, 88, 12, 0.17);
+  --ext-shadow-hover: rgba(234, 88, 12, 0.32);
+  --ext-accent: #b45309;
+  --ext-accent-soft: rgba(234, 88, 12, 0.11);
+  --ext-accent-border: rgba(234, 88, 12, 0.25);
+}
+
+.ext-3d-parent[data-theme-variant="emerald"] {
+  --ext-grad: linear-gradient(135deg, #2dd4bf 0%, #10b981 55%, #059669 100%);
+  --ext-orb-bg: rgba(94, 234, 212, 0.26);
+  --ext-shadow-rest: rgba(5, 150, 105, 0.16);
+  --ext-shadow-hover: rgba(5, 150, 105, 0.3);
+  --ext-accent: #047857;
+  --ext-accent-soft: rgba(5, 150, 105, 0.11);
+  --ext-accent-border: rgba(5, 150, 105, 0.24);
+}
+
+.dark .ext-3d-parent,
+[data-theme="dark"] .ext-3d-parent {
+  --ext-title: #f8fafc;
+  --ext-text: rgba(226, 232, 240, 0.84);
+  --ext-muted: rgba(148, 163, 184, 0.92);
+}
+
+.dark .ext-3d-parent[data-theme-variant="sky"],
+[data-theme="dark"] .ext-3d-parent[data-theme-variant="sky"] {
+  --ext-accent: #38bdf8;
+  --ext-accent-soft: rgba(56, 189, 248, 0.14);
+  --ext-accent-border: rgba(56, 189, 248, 0.3);
+}
+
+.dark .ext-3d-parent[data-theme-variant="violet"],
+[data-theme="dark"] .ext-3d-parent[data-theme-variant="violet"] {
+  --ext-accent: #c084fc;
+  --ext-accent-soft: rgba(192, 132, 252, 0.15);
+  --ext-accent-border: rgba(192, 132, 252, 0.3);
+}
+
+.dark .ext-3d-parent[data-theme-variant="amber"],
+[data-theme="dark"] .ext-3d-parent[data-theme-variant="amber"] {
+  --ext-accent: #fbbf24;
+  --ext-accent-soft: rgba(251, 191, 36, 0.15);
+  --ext-accent-border: rgba(251, 191, 36, 0.32);
+}
+
+.dark .ext-3d-parent[data-theme-variant="emerald"],
+[data-theme="dark"] .ext-3d-parent[data-theme-variant="emerald"] {
+  --ext-accent: #34d399;
+  --ext-accent-soft: rgba(52, 211, 153, 0.15);
+  --ext-accent-border: rgba(52, 211, 153, 0.3);
+}
+
+.ext-3d-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+  min-height: 224px;
+  border-radius: 30px;
+  background: var(--ext-grad);
+  transform-style: preserve-3d;
+  transition: transform 0.42s var(--ease-os-out), box-shadow 0.42s var(--ease-os-out);
+  box-shadow:
+    0 18px 30px -12px var(--ext-shadow-rest),
+    0 4px 12px -2px rgba(15, 23, 42, 0.08);
+}
+
+.ext-3d-card:active {
+  transform: scale(0.986);
+}
+
+.ext-3d-glass {
+  pointer-events: none;
+  transform-style: preserve-3d;
+  position: absolute;
+  inset: 6px;
+  border-radius: 25px;
+  border-top-right-radius: 90%;
+  background: linear-gradient(15deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.95) 78%);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  transform: translate3d(0, 0, 18px);
+  border-left: 1px solid rgba(255, 255, 255, 0.95);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.92);
+  transition: transform 0.42s var(--ease-os-out), background 0.3s ease;
+}
+
+.dark .ext-3d-glass,
+[data-theme="dark"] .ext-3d-glass {
+  background: linear-gradient(15deg, rgba(10, 13, 20, 0.82) 0%, rgba(16, 20, 30, 0.94) 80%);
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.ext-3d-logo {
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+  top: 0;
+  transform-style: preserve-3d;
+}
+
+.ext-3d-circle {
+  display: block;
+  position: absolute;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  top: 0;
+  right: 0;
+  box-shadow: rgba(15, 23, 42, 0.16) -8px 8px 18px 0px;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  background: var(--ext-orb-bg);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  transition: transform 0.45s var(--ease-os-out);
+}
+
+.ext-3d-circle1 {
+  width: 118px;
+  top: 6px;
+  right: 6px;
+  transform: translate3d(0, 0, 14px);
+}
+
+.ext-3d-circle2 {
+  width: 94px;
+  top: 11px;
+  right: 11px;
+  transform: translate3d(0, 0, 26px);
+  transition-delay: 0.04s;
+}
+
+.ext-3d-circle3 {
+  width: 72px;
+  top: 17px;
+  right: 17px;
+  transform: translate3d(0, 0, 38px);
+  transition-delay: 0.08s;
+}
+
+.ext-3d-circle4 {
+  width: 54px;
+  top: 23px;
+  right: 23px;
+  transform: translate3d(0, 0, 50px);
+  transition-delay: 0.12s;
+}
+
+.ext-3d-circle5 {
+  width: 38px;
+  top: 29px;
+  right: 29px;
+  transform: translate3d(0, 0, 64px);
+  display: grid;
+  place-content: center;
+  background: rgba(255, 255, 255, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  color: #ffffff;
+  transition-delay: 0.16s;
+}
+
+.ext-3d-content {
+  position: relative;
+  z-index: 2;
+  padding: 22px 92px 0 22px;
+  transform: translate3d(0, 0, 24px);
+  transform-style: preserve-3d;
+}
+
+.ext-3d-bottom {
+  position: relative;
+  z-index: 2;
+  padding: 14px 20px 18px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  transform: translate3d(0, 0, 26px);
+  transform-style: preserve-3d;
+}
+
+.ext-3d-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transform-style: preserve-3d;
+}
+
+.ext-3d-action-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 9999px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: #ffffff;
+  color: var(--ext-accent);
+  display: grid;
+  place-content: center;
+  cursor: pointer;
+  box-shadow: 0 6px 10px -4px var(--ext-shadow-rest);
+  transition:
+    transform 0.24s var(--ease-os-out),
+    box-shadow 0.24s var(--ease-os-out),
+    background-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.dark .ext-3d-action-btn,
+[data-theme="dark"] .ext-3d-action-btn {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.ext-3d-action-btn:nth-child(1) {
+  transition-delay: 0.04s;
+}
+
+.ext-3d-action-btn:nth-child(2) {
+  transition-delay: 0.09s;
+}
+
+.ext-3d-action-btn:hover {
+  background: #0f172a;
+  color: #ffffff;
+}
+
+.dark .ext-3d-action-btn:hover,
+[data-theme="dark"] .ext-3d-action-btn:hover {
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.ext-3d-action-btn:active {
+  transform: scale(0.92);
+}
+
+.ext-3d-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 11px;
+  border-radius: 9999px;
+  background: var(--ext-accent-soft);
+  border: 1px solid var(--ext-accent-border);
+  color: var(--ext-accent);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  transition: transform 0.22s var(--ease-os-out), background-color 0.2s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ext-3d-parent:hover .ext-3d-card {
+    transform: rotate3d(1, 1, 0, 16deg) translateY(-2px);
+    box-shadow:
+      20px 32px 28px -22px var(--ext-shadow-hover),
+      0 20px 28px -8px var(--ext-shadow-rest);
+  }
+
+  .ext-3d-parent:hover .ext-3d-action-btn {
+    transform: translate3d(0, 0, 34px);
+    box-shadow: -4px 14px 12px -4px var(--ext-shadow-rest);
+  }
+
+  .ext-3d-parent:hover .ext-3d-cta {
+    transform: translate3d(0, 0, 18px);
+  }
+
+  .ext-3d-parent:hover .ext-3d-circle2 {
+    transform: translate3d(0, 0, 38px);
+  }
+
+  .ext-3d-parent:hover .ext-3d-circle3 {
+    transform: translate3d(0, 0, 56px);
+  }
+
+  .ext-3d-parent:hover .ext-3d-circle4 {
+    transform: translate3d(0, 0, 74px);
+  }
+
+  .ext-3d-parent:hover .ext-3d-circle5 {
+    transform: translate3d(0, 0, 92px);
+  }
+}
+
+@media (max-width: 639px) {
+  .ext-3d-parent,
+  .ext-3d-card {
+    min-height: 204px;
+    border-radius: 26px;
+  }
+
+  .ext-3d-glass {
+    inset: 5px;
+    border-radius: 22px;
+    border-top-right-radius: 88%;
+  }
+
+  .ext-3d-circle1 {
+    width: 104px;
+  }
+
+  .ext-3d-circle2 {
+    width: 82px;
+  }
+
+  .ext-3d-circle3 {
+    width: 62px;
+  }
+
+  .ext-3d-circle4 {
+    width: 46px;
+  }
+
+  .ext-3d-circle5 {
+    width: 34px;
+    top: 25px;
+    right: 25px;
+  }
+
+  .ext-3d-content {
+    padding: 18px 80px 0 18px;
+  }
+
+  .ext-3d-bottom {
+    padding: 12px 16px 15px 16px;
+  }
+}
+
+/* ============================================================================
+   EXTENSIONS SPATIAL 3D GLASS DASHBOARD (Matches .ext-3d-card DNA)
+   ============================================================================ */
+.ext-spatial-dashboard {
+  --dash-grad: linear-gradient(126deg, #fbbf24 0%, #f97316 32%, #0ea5e9 68%, #8b5cf6 100%);
+  --dash-orb: rgba(255, 255, 255, 0.22);
+  --dash-shadow: rgba(234, 88, 12, 0.14);
+
+  position: relative;
+  border-radius: 32px;
+  background: var(--dash-grad);
+  overflow: hidden;
+  box-shadow:
+    0 20px 38px -18px var(--dash-shadow),
+    0 4px 14px -4px rgba(15, 23, 42, 0.08);
+  transition: box-shadow 0.4s var(--ease-os-out);
+}
+
+.ext-spatial-dashboard[data-active-cat="automation"] {
+  --dash-grad: linear-gradient(135deg, #fbbf24 0%, #f97316 54%, #ea580c 100%);
+  --dash-shadow: rgba(234, 88, 12, 0.2);
+}
+
+.ext-spatial-dashboard[data-active-cat="osint"] {
+  --dash-grad: linear-gradient(135deg, #38bdf8 0%, #2563eb 56%, #1e40af 100%);
+  --dash-shadow: rgba(37, 99, 235, 0.2);
+}
+
+.ext-spatial-dashboard[data-active-cat="vision"] {
+  --dash-grad: linear-gradient(135deg, #c084fc 0%, #8b5cf6 52%, #db2777 100%);
+  --dash-shadow: rgba(139, 92, 246, 0.2);
+}
+
+.ext-spatial-dashboard-glass {
+  pointer-events: none;
+  position: absolute;
+  inset: 4px;
+  border-radius: 28px;
+  border-top-right-radius: 176px;
+  background: linear-gradient(16deg, rgba(255, 255, 255, 0.86) 0%, rgba(255, 255, 255, 0.97) 74%);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border-left: 1px solid rgba(255, 255, 255, 0.96);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.92);
+}
+
+.dark .ext-spatial-dashboard-glass,
+[data-theme="dark"] .ext-spatial-dashboard-glass {
+  background: linear-gradient(16deg, rgba(9, 12, 19, 0.86) 0%, rgba(14, 18, 28, 0.96) 76%);
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.11);
+}
+
+.ext-dash-orbs {
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+}
+
+.ext-dash-orb {
+  position: absolute;
+  top: 0;
+  right: 0;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--dash-orb);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  box-shadow: rgba(15, 23, 42, 0.14) -8px 8px 20px 0px;
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+  transition: transform 0.5s var(--ease-os-out);
+}
+
+.ext-dash-orb1 {
+  width: 148px;
+  top: -12px;
+  right: -12px;
+}
+
+.ext-dash-orb2 {
+  width: 112px;
+  top: 4px;
+  right: 4px;
+  transition-delay: 0.04s;
+}
+
+.ext-dash-orb3 {
+  width: 78px;
+  top: 18px;
+  right: 18px;
+  transition-delay: 0.08s;
+}
+
+.ext-dash-orb4 {
+  width: 46px;
+  top: 32px;
+  right: 32px;
+  display: grid;
+  place-content: center;
+  background: rgba(255, 255, 255, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.62);
+  color: #ffffff;
+  transition-delay: 0.12s;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ext-spatial-dashboard:hover .ext-dash-orb2 {
+    transform: translate(-3px, 3px) scale(1.03);
+  }
+  .ext-spatial-dashboard:hover .ext-dash-orb3 {
+    transform: translate(-6px, 6px) scale(1.05);
+  }
+  .ext-spatial-dashboard:hover .ext-dash-orb4 {
+    transform: translate(-8px, 8px) scale(1.08);
+  }
+}
+
+@media (max-width: 639px) {
+  .ext-spatial-dashboard {
+    border-radius: 26px;
+  }
+  .ext-spatial-dashboard-glass {
+    inset: 3px;
+    border-radius: 23px;
+    border-top-right-radius: 112px;
+  }
+  .ext-dash-orb1 {
+    width: 108px;
+    top: -10px;
+    right: -10px;
+  }
+  .ext-dash-orb2 {
+    width: 82px;
+    top: 2px;
+    right: 2px;
+  }
+  .ext-dash-orb3 {
+    width: 58px;
+    top: 13px;
+    right: 13px;
+  }
+  .ext-dash-orb4 {
+    width: 36px;
+    top: 23px;
+    right: 23px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tool-modal,
   .tool-modal-panel,
@@ -450,7 +973,17 @@
 
   .nhost-card,
   .os-card,
-  .tool-analyze-button {
+  .tool-analyze-button,
+  .ext-3d-card,
+  .ext-3d-glass,
+  .ext-3d-circle,
+  .ext-3d-action-btn,
+  .ext-3d-cta,
+  .ext-dash-orb {
     transition: none;
+  }
+
+  .ext-3d-parent:hover .ext-3d-card {
+    transform: none;
   }
 }

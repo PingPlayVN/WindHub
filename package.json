@@ -18,6 +18,7 @@
     "@uploadcare/react-uploader": "^1.17.0",
     "firebase": "^12.17.1",
     "framer-motion": "^13.1.0",
+    "gsap": "^3.15.1",
     "html-to-image": "^1.11.13",
     "i18next": "^26.3.6",
     "jszip": "^3.10.1",
@@ -48,5 +49,22 @@
     "postcss": "^8.5.26",
     "tailwindcss": "^4.3.3",
     "vite": "^8.2.0"
-  }
+  },
+  "description": "> **Nền tảng Web Workspace đa tiện ích & Trung tâm công cụ hiện đại (All-in-one Web Workspace & Tools Hub)**  \r > Tích hợp quản lý file phong cách Desktop Explorer, truyền tệp P2P WebRTC siêu tốc, bộ công cụ tính toán & đồ họa độc đáo, cùng các tiện ích mạng thời gian thực.",
+  "main": "eslint.config.js",
+  "directories": {
+    "doc": "docs",
+    "test": "tests"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PingPlayVN/WindHub.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/PingPlayVN/WindHub/issues"
+  },
+  "homepage": "https://github.com/PingPlayVN/WindHub#readme"
 }
