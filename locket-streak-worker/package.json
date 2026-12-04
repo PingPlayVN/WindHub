@@ -1,0 +1,22 @@
+{
+  "name": "locket-streak-worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Worker backend for WindHub Locket Streak Extension (Locket Auth + AES-256-GCM Firebase Storage)",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev:node": "node --watch src/server.js",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node --test tests/*.test.js"
+  },
+  "devDependencies": {
+    "wrangler": "^3.109.0"
+  },
+  "dependencies": {
+    "@resvg/resvg-js": "^2.6.2",
+    "qrcode": "^1.5.4",
+    "sharp": "^0.35.6"
+  }
+}

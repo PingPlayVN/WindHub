@@ -1,0 +1,17 @@
+name = "locket-streak-worker"
+main = "src/index.js"
+compatibility_date = "2024-09-23"
+workers_dev = true
+
+[vars]
+ALLOWED_ORIGIN = "*"
+WINDHUB_FIREBASE_PROJECT_ID = "windhub1407"
+LOCKET_FIREBASE_PROJECT_ID = "locket-4252a"
+PUBLIC_SITE_URL = "https://windhub.vercel.app/extensions"
+LOCKET_AUTH_API_BASE = "https://www.googleapis.com/identitytoolkit/v3/relyingparty"
+LOCKET_FIRESTORE_BASE = "https://firestore.googleapis.com/v1/projects/locket-4252a/databases"
+
+# Cấu hình secrets khi chạy local trong .dev.vars hoặc trên Cloudflare bằng `wrangler secret put`:
+# - ENCRYPTION_SECRET: Chuỗi bí mật dùng để mã hóa AES-256-GCM thông tin Locket trước khi lưu vào Firestore
+# - LOCKET_FIREBASE_API_KEY: Firebase Web/iOS API Key của Locket (locket-4252a)
+# - FIREBASE_SERVICE_ACCOUNT_JSON: (Khuyến nghị cho production) JSON Service Account của project windhub1407

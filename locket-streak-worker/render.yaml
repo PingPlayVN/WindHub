@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: windhub-locket-auth
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ALLOWED_ORIGIN
+        value: "*"
+      - key: WINDHUB_FIREBASE_PROJECT_ID
+        value: windhub1407
+      - key: ENCRYPTION_SECRET
+        sync: false
+      - key: LOCKET_FIREBASE_API_KEY
+        sync: false
+      - key: FIREBASE_SERVICE_ACCOUNT_JSON
+        sync: false
+      - key: CRON_SECRET
+        sync: false

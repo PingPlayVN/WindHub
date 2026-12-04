@@ -1,0 +1,9 @@
+# Copy file này thành .dev.vars khi chạy `npm run dev` (wrangler dev)
+ENCRYPTION_SECRET=change-this-to-a-long-random-32-char-secret
+# Optional: đã có sẵn Public Client API Key mặc định của Locket, chỉ điền nếu muốn ghi đè
+LOCKET_FIREBASE_API_KEY=
+# Optional: nếu để trống, Worker sẽ dùng chính Firebase ID Token của user WindHub để ghi Firestore.
+# Khi deploy production, nên tạo Service Account cho windhub1407 và khóa Firestore rules lại.
+FIREBASE_SERVICE_ACCOUNT_JSON=
+# Secret bảo vệ endpoint POST /api/locket/streak/cron (dùng cho cron ngoài đánh thức Render)
+CRON_SECRET=change-this-cron-secret

@@ -59,6 +59,20 @@ const EXTENSION_CATALOG = {
     protocolNote: 'HTTPS · Clipboard Ctrl+V',
     tags: ['Image & URL', 'Mốc thời gian', 'Trích đoạn Video'],
   },
+  LocketStreakTool: {
+    id: 'locket-streak-auto',
+    folderId: 'LocketStreakTool',
+    title: 'Locket Auto Streak',
+    subtitle:
+      'Đăng nhập tài khoản Locket qua Cloudflare Worker, mã hóa AES-256-GCM và lưu trên Firebase để hẹn giờ giữ chuỗi.',
+    category: 'automation',
+    categoryLabel: 'Tự động hóa & Locket',
+    emblem: 'fb-osint',
+    accent: 'amber',
+    statusBadge: 'AES-256-GCM',
+    protocolNote: 'CF Worker · Firebase',
+    tags: ['Locket Auth', 'Firebase', 'Hẹn giờ giữ chuỗi'],
+  },
 };
 
 const extensionEntries = Object.entries(extensionModules)
@@ -89,6 +103,7 @@ const extensionEntries = Object.entries(extensionModules)
 
 const CATEGORY_DEFS = [
   { id: 'all', label: 'Tất cả tiện ích', icon: Layers },
+  { id: 'automation', label: 'Tự động hóa & Locket', icon: Clock3 },
   { id: 'osint', label: 'Phân tích OSINT & URL', icon: Radar },
   { id: 'vision', label: 'Nhận diện Thị giác', icon: ScanEye },
 ];
@@ -159,6 +174,40 @@ function AnimeVisionPreviewStage() {
   );
 }
 
+function LocketStreakPreviewStage() {
+  return (
+    <div className="relative flex h-40 w-full flex-col justify-between overflow-hidden rounded-[var(--radius-md)] border border-slate-800/80 bg-gradient-to-br from-[#23180c] via-[#12101a] to-[#0b0d14] p-3.5 font-mono text-xs select-none">
+      <div className="flex items-center justify-between text-[9px]">
+        <span className="font-bold uppercase tracking-wider text-amber-300">
+          LOCKET // AUTO STREAK
+        </span>
+        <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 font-bold text-emerald-300 border border-emerald-400/25">
+          AES-256-GCM
+        </span>
+      </div>
+
+      <div className="my-auto flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2.5">
+        <div className="min-w-0">
+          <span className="block text-[8px] uppercase tracking-wider text-slate-400">
+            FIREBASE VAULT
+          </span>
+          <strong className="mt-0.5 block truncate font-sans text-xs font-bold text-white">
+            Mã hóa Token · Hẹn 20:00
+          </strong>
+        </div>
+        <span className="shrink-0 rounded-md bg-amber-500/20 px-2 py-1 text-[9px] font-bold text-amber-300">
+          CF Worker
+        </span>
+      </div>
+
+      <div className="flex items-center justify-between text-[9px] text-slate-400">
+        <span>LOCKET AUTH</span>
+        <span>FIRESTORE SYNC</span>
+      </div>
+    </div>
+  );
+}
+
 function ExtensionCard({ ext, onOpen, onShare }) {
   const isVision = ext.category === 'vision';
 
@@ -206,6 +255,8 @@ function ExtensionCard({ ext, onOpen, onShare }) {
 
         {ext.id === 'anime-frame-finder' ? (
           <AnimeVisionPreviewStage />
+        ) : ext.id === 'locket-streak-auto' ? (
+          <LocketStreakPreviewStage />
         ) : (
           <FbOsintPreviewStage />
         )}
