@@ -369,7 +369,7 @@ export default function LocketCelebrityTool() {
       setLoadingDirectory(true);
       setErrorMessage('');
       try {
-        const { headers, body } = await getAuthHeadersAndBody({ limit: 80, forceRefresh });
+        const { headers, body } = await getAuthHeadersAndBody({ limit: 112, forceRefresh });
         const res = await fetch(`${getWorkerBaseUrl()}/api/locket/celebrities/directory`, {
           method: 'POST',
           headers,

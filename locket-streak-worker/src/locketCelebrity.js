@@ -1,6 +1,7 @@
 // locket-streak-worker/src/locketCelebrity.js
-// Quét tài khoản Celebrity của tài khoản Locket, danh bạ Celebrity công khai, tra cứu & gửi kết bạn.
+// Quét tài khoản Celebrity của tài khoản Locket, danh bạ Celebrity nội bộ 100% tự chủ, tra cứu & gửi kết bạn trực tiếp tới Locket chính chủ.
 
+import { CELEBRITY_CATALOG } from './celebrityCatalog.js';
 import { decryptJsonPayload } from './crypto.js';
 import { verifyWindHubFirebaseToken } from './firebaseAuth.js';
 import { getLocketAccountDoc } from './firestore.js';
@@ -21,54 +22,6 @@ const LOCKET_API_HEADERS = {
   'X-Ios-Bundle-Identifier': 'com.locket.Locket',
   'X-Firebase-GMPID': '1:641029076083:ios:cc8eb46290d69b234fa606',
   'X-Firebase-AppCheck': LOCKET_APP_CHECK_TOKEN,
-};
-
-const LOCKETDIO_PUBLIC_HEADERS = {
-  Accept: 'application/json',
-  'x-api-key': 'LKD-LOCKETDIO-AB02F55KYM55DD02MM03YY25-LKD',
-  'x-app-author': 'dio',
-  'x-app-name': 'locketdio',
-  'x-app-client': 'Beta2.5.5.2.4',
-  'x-app-api': 'v2.2.1',
-  'x-app-env': 'production',
-};
-
-const FALLBACK_PUBLIC_CELEBRITIES = [
-  {
-    uid: 'anKKVJEp64ZscP2dXFuHH8xAxPi1',
-    username: 'nsnguyenvanchung',
-    note: 'Nguyễn Văn Chung',
-    token: 'anKKVJEp64ZscP2dXFuHH8xAxPi1b63b0dab82123cfa',
-  },
-  {
-    uid: 'Tjg998DBzUgz1JKAiuPWhE22zr23',
-    username: 'riohaydoi',
-    note: 'Rio',
-    token: 'Tjg998DBzUgz1JKAiuPWhE22zr2332bbe86edcb3c1ac',
-  },
-  {
-    uid: 's65dba3GLoS7syJZZrznXbruATf2',
-    username: 'vucattuongofficial',
-    note: 'Vũ Cát Tường',
-    token: 's65dba3GLoS7syJZZrznXbruATf2651ef992fa460732',
-  },
-  {
-    uid: 'iHEdDkeXZnfWVxCB5SzfFCYJloS2',
-    username: 'danmy.btd',
-    note: 'Đan Mỹ',
-    token: 'iHEdDkeXZnfWVxCB5SzfFCYJloS286d77fd63b908067',
-  },
-  {
-    uid: 'PhcUCkmYPxNObR0DfMvFK16NuUL2',
-    username: 'low.ggg',
-    note: 'Low G',
-    token: 'PhcUCkmYPxNObR0DfMvFK16NuUL2958095c4682b4df2',
-  },
-];
-
-let directoryCache = {
-  items: null,
-  fetchedAt: 0,
 };
 
 function decodeJwtUserId(token) {
@@ -141,11 +94,12 @@ export function normalizeCelebrityUser(raw, extra = {}) {
 
 /**
  * Xác thực phiên Locket linh hoạt:
- * 1) Dùng session trực tiếp trong body (`refreshToken` hoặc `email` + `password`)
+ * 1) Dùng session trực tiếp trong body (`locketRefreshToken` hoặc `email` + `password`)
  * 2) Hoặc đọc tài khoản Locket đã mã hóa gắn với tài khoản WindHub (`Authorization: Bearer ...`)
  */
 export async function resolveLocketSession({ body = {}, windhubIdToken = '', env = {} }, fetchFn = fetch) {
-  const directRefresh = typeof body?.locketRefreshToken === 'string' ? body.locketRefreshToken.trim() : '';
+  const directRefresh =
+    typeof body?.locketRefreshToken === 'string' ? body.locketRefreshToken.trim() : '';
   const directEmail = typeof body?.email === 'string' ? body.email.trim() : '';
   const directPassword = typeof body?.password === 'string' ? body.password : '';
 
@@ -194,7 +148,9 @@ export async function resolveLocketSession({ body = {}, windhubIdToken = '', env
   const windhubUser = await verifyWindHubFirebaseToken(windhubIdToken, env, fetchFn);
   const doc = await getLocketAccountDoc(windhubUser.uid, windhubIdToken, env, fetchFn);
   if (!doc || !doc.encryptedCredentials) {
-    const err = new Error('Tài khoản WindHub chưa liên kết Locket. Hãy nhập Email & Mật khẩu Locket bên dưới.');
+    const err = new Error(
+      'Tài khoản WindHub chưa liên kết Locket. Hãy nhập Email & Mật khẩu Locket bên dưới.',
+    );
     err.status = 404;
     throw err;
   }
@@ -212,7 +168,11 @@ export async function resolveLocketSession({ body = {}, windhubIdToken = '', env
     return {
       idToken: refreshed.idToken,
       refreshToken: refreshed.refreshToken,
-      localId: creds.localId || doc.locketUid || refreshed.localId || decodeJwtUserId(refreshed.idToken),
+      localId:
+        creds.localId ||
+        doc.locketUid ||
+        refreshed.localId ||
+        decodeJwtUserId(refreshed.idToken),
       source: 'windhub-vault',
     };
   } catch (refreshErr) {
@@ -263,7 +223,7 @@ export async function fetchLocketUserByUid({ idToken, targetUid, locketApiBase }
   }
 }
 
-async function batchFetchUsersByUid(entries, idToken, env, fetchFn = fetch, batchSize = 22) {
+async function batchFetchUsersByUid(entries, idToken, env, fetchFn = fetch, batchSize = 25) {
   const results = [];
   for (let i = 0; i < entries.length; i += batchSize) {
     const slice = entries.slice(i, i + batchSize);
@@ -335,7 +295,8 @@ async function queryLocketUserSubcollection(
 }
 
 /**
- * Quét toàn bộ tài khoản Celebrity mà tài khoản Locket đang kết bạn hoặc đang xếp hàng.
+ * Quét toàn bộ tài khoản Celebrity mà tài khoản Locket đang kết bạn hoặc đang xếp hàng
+ * (100% trực tiếp tới Firestore locket-4252a & api.locketcamera.com).
  */
 export async function scanAccountCelebrities({ idToken, localId, env = {} }, fetchFn = fetch) {
   const [ownerProfile, friendDocs, outgoingDocs] = await Promise.all([
@@ -401,7 +362,6 @@ export async function scanAccountCelebrities({ idToken, localId, env = {} }, fet
     }
   }
 
-  // Luôn quét tất cả các doc gắn cờ celebrity + tối đa 180 bạn bè thường để không sót celeb đời cũ
   const inspectQueue = [...flaggedMap.values(), ...unflaggedFriends.slice(0, 180)];
   const detailed = await batchFetchUsersByUid(inspectQueue, idToken, env, fetchFn, 25);
 
@@ -429,51 +389,16 @@ export async function scanAccountCelebrities({ idToken, localId, env = {} }, fet
 }
 
 /**
- * Tải danh bạ Celebrity công khai (từ LocketDio Public Data API kèm cache 30 phút & dữ liệu dự phòng)
- * và làm giàu thông tin slot + trạng thái bạn bè thời gian thực của tài khoản hiện tại.
+ * Đọc danh bạ 112 Celebrity lưu nội bộ trong `celebrityCatalog.js` và kiểm tra trực tiếp
+ * tình trạng slot + mối quan hệ bạn bè thời gian thực trên `api.locketcamera.com/fetchUserV2`.
  */
 export async function fetchPublicCelebrityDirectory(
-  { idToken, limit = 60, forceRefresh = false, env = {} },
+  { idToken, limit = 112, env = {} },
   fetchFn = fetch,
 ) {
-  const now = Date.now();
-  let seedList = directoryCache.items;
-
-  if (!seedList || forceRefresh || now - directoryCache.fetchedAt > 30 * 60 * 1000) {
-    const dataUrl = (
-      env.LOCKETDIO_CELEBRATE_URL || 'https://data.locket-dio.com/v1/public/getAllCelebrate'
-    ).trim();
-    try {
-      const res = await fetchFn(dataUrl, {
-        method: 'GET',
-        headers: LOCKETDIO_PUBLIC_HEADERS,
-      });
-      if (res.ok) {
-        const json = await res.json().catch(() => []);
-        if (Array.isArray(json) && json.length > 0) {
-          seedList = json
-            .filter((item) => item && item.uid && item.active !== false)
-            .map((item) => ({
-              uid: item.uid,
-              username: item.username || '',
-              note: item.note || '',
-              token: item.token || '',
-              isCelebrity: true,
-            }));
-          directoryCache = { items: seedList, fetchedAt: now };
-        }
-      }
-    } catch {
-      // Fallback sang danh sách dự phòng nếu dịch vụ ngoài gián đoạn
-    }
-  }
-
-  if (!seedList || seedList.length === 0) {
-    seedList = FALLBACK_PUBLIC_CELEBRITIES.map((item) => ({ ...item, isCelebrity: true }));
-  }
-
-  const capped = seedList.slice(0, Math.min(Math.max(Number(limit) || 60, 1), 120));
-  const detailed = await batchFetchUsersByUid(capped, idToken, env, fetchFn, 25);
+  const seedList = CELEBRITY_CATALOG.map((item) => ({ ...item, isCelebrity: true }));
+  const capped = seedList.slice(0, Math.min(Math.max(Number(limit) || 112, 1), 150));
+  const detailed = await batchFetchUsersByUid(capped, idToken, env, fetchFn, 28);
 
   return {
     totalCatalog: seedList.length,
@@ -515,7 +440,7 @@ export async function scrapeLocketInviteFromWeb(username, fetchFn = fetch) {
 }
 
 /**
- * Tra cứu bất kỳ người dùng / Celebrity nào trên Locket qua @username, link locket.cam, hoặc UID.
+ * Tra cứu trực tiếp người dùng / Celebrity trên Locket chính chủ qua @username, link locket.cam, hoặc UID.
  */
 export async function lookupLocketCelebrityOrUser({ idToken, query, env = {} }, fetchFn = fetch) {
   const rawInput = String(query || '').trim();
@@ -542,7 +467,6 @@ export async function lookupLocketCelebrityOrUser({ idToken, query, env = {} }, 
 
   const base = (env.LOCKET_API_BASE || 'https://api.locketcamera.com').replace(/\/+$/, '');
 
-  // Nếu là UID 28 ký tự chuẩn Firebase
   if (/^[A-Za-z0-9]{28}$/.test(cleanQuery) && !cleanQuery.includes('.')) {
     const byUid = await fetchLocketUserByUid(
       { idToken, targetUid: cleanQuery, locketApiBase: base },
@@ -553,7 +477,6 @@ export async function lookupLocketCelebrityOrUser({ idToken, query, env = {} }, 
     }
   }
 
-  // Gọi getUserByUsername chính thức của Locket
   try {
     const res = await fetchFn(`${base}/getUserByUsername`, {
       method: 'POST',
@@ -582,7 +505,7 @@ export async function lookupLocketCelebrityOrUser({ idToken, query, env = {} }, 
       }
     }
   } catch {
-    // Chuyển sang bước cào locket.cam dự phòng
+    // Fallback sang bóc tách trực tiếp từ locket.cam chính chủ
   }
 
   const scraped = await scrapeLocketInviteFromWeb(cleanQuery, fetchFn);
@@ -602,7 +525,8 @@ export async function lookupLocketCelebrityOrUser({ idToken, query, env = {} }, 
 }
 
 /**
- * Gửi lời mời kết bạn / xếp hàng theo dõi Celebrity trên Locket.
+ * Gửi lời mời kết bạn / xếp hàng trực tiếp tới máy chủ Locket chính thức (`api.locketcamera.com`),
+ * tuyệt đối không chuyển tiếp token qua bất kỳ proxy bên thứ 3 nào.
  */
 export async function sendLocketFriendOrCelebrityRequest(
   { idToken, targetUid, username = '', inviteToken = '', env = {} },
@@ -615,7 +539,8 @@ export async function sendLocketFriendOrCelebrityRequest(
     throw err;
   }
 
-  let resolvedToken = String(inviteToken || '').trim();
+  const catalogMatch = CELEBRITY_CATALOG.find((c) => c.uid === uid);
+  let resolvedToken = String(inviteToken || catalogMatch?.token || '').trim();
   if (!resolvedToken && username) {
     const scraped = await scrapeLocketInviteFromWeb(username, fetchFn);
     if (scraped?.inviteToken) resolvedToken = scraped.inviteToken;
@@ -625,7 +550,6 @@ export async function sendLocketFriendOrCelebrityRequest(
   const nowMs = String(Date.now());
   let apiAccepted = false;
 
-  // 1. Gọi trực tiếp sendFriendRequest lên Locket API
   try {
     const res = await fetchFn(`${base}/sendFriendRequest`, {
       method: 'POST',
@@ -659,45 +583,9 @@ export async function sendLocketFriendOrCelebrityRequest(
       }
     }
   } catch {
-    // Thử tiếp cổng dự phòng LocketDio Beta nếu có
+    // Nếu API trực tiếp yêu cầu xác nhận trên ứng dụng, trả về link mời chính thức của Locket
   }
 
-  // 2. Fallback qua cổng sendCelebrityRequestV2 của LocketDio nếu Locket chặn AppCheck trực tiếp
-  if (!apiAccepted) {
-    const betaBase = (env.LOCKETDIO_BETA_BASE || 'https://api-beta.locket-dio.com').replace(
-      /\/+$/,
-      '',
-    );
-    for (const endpoint of [
-      { path: '/locket/sendCelebrityRequestV2', body: { friendUid: uid } },
-      { path: '/locket/sendFriendRequestV2', body: { data: { friendUid: uid } } },
-    ]) {
-      try {
-        const res = await fetchFn(`${betaBase}${endpoint.path}`, {
-          method: 'POST',
-          headers: {
-            ...LOCKETDIO_PUBLIC_HEADERS,
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${idToken}`,
-            Origin: 'https://locket-dio.com',
-            Referer: 'https://locket-dio.com/',
-          },
-          body: JSON.stringify(endpoint.body),
-        });
-        if (res.ok) {
-          const json = await res.json().catch(() => ({}));
-          if (json?.success === true || json?.result?.status === 200) {
-            apiAccepted = true;
-            break;
-          }
-        }
-      } catch {
-        // Bỏ qua lỗi mạng từ proxy phụ
-      }
-    }
-  }
-
-  // 3. Đối chiếu lại trạng thái thực tế qua fetchUserV2
   const refreshedRaw = await fetchLocketUserByUid(
     { idToken, targetUid: uid, locketApiBase: base },
     fetchFn,
@@ -705,6 +593,7 @@ export async function sendLocketFriendOrCelebrityRequest(
   const user = normalizeCelebrityUser(refreshedRaw || { uid, username }, {
     uid,
     username,
+    note: catalogMatch?.note || '',
     inviteToken: resolvedToken,
   });
 
