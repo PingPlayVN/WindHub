@@ -118,6 +118,30 @@ export function ToolEmblem({ variant = 'casio', size = 22, className = '' }) {
     );
   }
 
+  if (variant === 'locket-celeb') {
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+        className={className}
+      >
+        <path
+          d="M12 3.2l2.45 4.96 5.47.8-3.96 3.86.94 5.45L12 15.7l-4.9 2.57.94-5.45L4.08 8.96l5.47-.8L12 3.2Z"
+          fill="currentColor"
+          fillOpacity="0.22"
+        />
+        <circle cx="18.5" cy="18.5" r="2.5" />
+      </svg>
+    );
+  }
+
   // anime-trace
   return (
     <svg

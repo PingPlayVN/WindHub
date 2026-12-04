@@ -52,10 +52,25 @@ const EXTENSION_CATALOG = {
     protocolNote: 'Cloud Worker · Firebase',
     tags: ['Giữ chuỗi 24/7', 'Thẻ QR riêng', 'Auto Cron'],
   },
+  LocketCelebrityTool: {
+    id: 'locket-celebrity-hub',
+    folderId: 'LocketCelebrityTool',
+    order: 2,
+    title: 'Locket Celebrity Hub',
+    subtitle:
+      'Trích xuất toàn bộ tài khoản Celebrity đang kết bạn, kiểm tra slot trống từ kho 112+ ngôi sao và gửi kết bạn nhanh.',
+    category: 'automation',
+    categoryLabel: 'Tự động hóa',
+    emblem: 'locket-celeb',
+    accent: 'emerald',
+    statusBadge: '112+ Celebs',
+    protocolNote: 'Slot Scanner · Add Friend',
+    tags: ['Quét Celeb bạn bè', 'Lọc còn slot', 'Gửi kết bạn'],
+  },
   FacebookProfileTool: {
     id: 'facebook-profile',
     folderId: 'FacebookProfileTool',
-    order: 2,
+    order: 3,
     title: 'Facebook Analyzer',
     subtitle:
       'Bóc tách mọi định dạng URL Facebook, trích xuất UID và tạo liên kết chuẩn hóa v4.1 không dùng Cookie.',
@@ -70,7 +85,7 @@ const EXTENSION_CATALOG = {
   AnimeTraceTool: {
     id: 'anime-frame-finder',
     folderId: 'AnimeTraceTool',
-    order: 3,
+    order: 4,
     title: 'Anime Frame Finder',
     subtitle:
       'Nhận diện ngược khung hình anime qua trace.moe & AniList để tìm chính xác tên phim, tập và mốc giây.',

@@ -380,3 +380,209 @@ test('Black-image streak poster: valid RIFF WEBP, MD5 parity, config update & po
   );
   assert.equal(badCron.status, 401);
 });
+
+test('Celebrity endpoints: scan account celebrities, lookup by username & add-friend flow', async () => {
+  let sentFriendUid = '';
+  const mockFetch = async (url, options = {}) => {
+    const u = String(url);
+    if (u.includes('verifyPassword')) {
+      return new Response(
+        JSON.stringify({
+          localId: 'owner_uid_123',
+          email: 'owner@locket.cam',
+          idToken: 'fresh_locket_id_token',
+          refreshToken: 'fresh_locket_refresh_token',
+        }),
+        { status: 200 },
+      );
+    }
+    if (u.endsWith('/documents/users/owner_uid_123')) {
+      return new Response(
+        JSON.stringify({
+          fields: {
+            username: { stringValue: 'phongwindhub' },
+            first_name: { stringValue: 'Gia' },
+            last_name: { stringValue: 'Phong' },
+          },
+        }),
+        { status: 200 },
+      );
+    }
+    if (u.includes('users/owner_uid_123:runQuery')) {
+      const parsed = JSON.parse(options.body);
+      const col = parsed.structuredQuery.from[0].collectionId;
+      if (col === 'friends') {
+        return new Response(
+          JSON.stringify([
+            {
+              document: {
+                name: 'projects/locket-4252a/databases/(default)/documents/users/owner_uid_123/friends/celeb_uid_01',
+                fields: {
+                  user: { stringValue: 'celeb_uid_01' },
+                  celebrity: { booleanValue: true },
+                },
+                createTime: '2026-10-01T10:00:00Z',
+              },
+            },
+            {
+              document: {
+                name: 'projects/locket-4252a/databases/(default)/documents/users/owner_uid_123/friends/normal_uid_02',
+                fields: {
+                  user: { stringValue: 'normal_uid_02' },
+                  celebrity: { booleanValue: false },
+                },
+                createTime: '2026-10-02T10:00:00Z',
+              },
+            },
+          ]),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    }
+    if (u.endsWith('/fetchUserV2')) {
+      const parsed = JSON.parse(options.body);
+      const target = parsed.data.user_uid;
+      if (target === 'celeb_uid_01') {
+        return new Response(
+          JSON.stringify({
+            result: {
+              status: 200,
+              data: {
+                uid: 'celeb_uid_01',
+                username: 'vucattuongofficial',
+                first_name: 'Vũ Cát',
+                last_name: 'Tường',
+                profile_picture_url: 'https://firebasestorage.googleapis.com/v0/b/locket-img/o/avatar.webp',
+                celebrity: true,
+                badge: 'locket_gold',
+                friendship_status: 'friends',
+                celebrity_data: { friend_count: 4200, max_friends: 5000 },
+              },
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      if (target === 'celeb_uid_99') {
+        return new Response(
+          JSON.stringify({
+            result: {
+              status: 200,
+              data: {
+                uid: 'celeb_uid_99',
+                username: 'low.ggg',
+                first_name: 'Low',
+                last_name: 'G',
+                celebrity: true,
+                friendship_status: sentFriendUid === 'celeb_uid_99' ? 'follower-waitlist' : 'none',
+                celebrity_data: { friend_count: 4990, max_friends: 5000 },
+              },
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          result: {
+            status: 200,
+            data: {
+              uid: target,
+              username: 'normalfriend',
+              first_name: 'Bạn',
+              last_name: 'Thường',
+              celebrity: false,
+            },
+          },
+        }),
+        { status: 200 },
+      );
+    }
+    if (u.endsWith('/getUserByUsername')) {
+      return new Response(
+        JSON.stringify({
+          result: {
+            status: 200,
+            data: {
+              uid: 'celeb_uid_99',
+              username: 'low.ggg',
+              first_name: 'Low',
+              last_name: 'G',
+              celebrity: true,
+              friendship_status: 'none',
+              celebrity_data: { friend_count: 4990, max_friends: 5000 },
+            },
+          },
+        }),
+        { status: 200 },
+      );
+    }
+    if (u.includes('locket.cam/low.ggg')) {
+      return new Response(
+        '<a href="https://locket.page.link/?link=https%3A%2F%2Flocket.camera%2Finvites%2Fceleb_uid_990000000000000000abcdef123456">Open</a>',
+        { status: 200 },
+      );
+    }
+    if (u.endsWith('/sendFriendRequest')) {
+      const parsed = JSON.parse(options.body);
+      sentFriendUid = parsed.data.user_uid;
+      return new Response(JSON.stringify({ result: { status: 200 } }), { status: 200 });
+    }
+    return new Response('Unhandled URL: ' + u, { status: 500 });
+  };
+
+  const handler = createWorkerHandler(mockFetch);
+
+  // 1. Scan account celebrities using direct email/password
+  const scanRes = await handler(
+    new Request('https://worker.test/api/locket/celebrities/scan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'owner@locket.cam', password: 'secret' }),
+    }),
+    {},
+  );
+  assert.equal(scanRes.status, 200);
+  const scanJson = await scanRes.json();
+  assert.equal(scanJson.ok, true);
+  assert.equal(scanJson.owner.totalFriends, 2);
+  assert.equal(scanJson.owner.celebrityCount, 1);
+  assert.equal(scanJson.celebrities.length, 1);
+  assert.equal(scanJson.celebrities[0].username, 'vucattuongofficial');
+  assert.ok(scanJson.celebrities[0].avatarUrl.startsWith('https://cdn.locketcamera.com/'));
+  assert.equal(scanJson.locketRefreshToken, 'fresh_locket_refresh_token');
+
+  // 2. Lookup celebrity by @username
+  const lookupRes = await handler(
+    new Request('https://worker.test/api/locket/celebrities/lookup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'owner@locket.cam', password: 'secret', query: '@low.ggg' }),
+    }),
+    {},
+  );
+  assert.equal(lookupRes.status, 200);
+  const lookupJson = await lookupRes.json();
+  assert.equal(lookupJson.user.uid, 'celeb_uid_99');
+  assert.equal(lookupJson.user.hasSlot, true);
+
+  // 3. Send friend/follow request to celebrity
+  const addRes = await handler(
+    new Request('https://worker.test/api/locket/celebrities/add-friend', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'owner@locket.cam',
+        password: 'secret',
+        targetUid: 'celeb_uid_99',
+        username: 'low.ggg',
+      }),
+    }),
+    {},
+  );
+  assert.equal(addRes.status, 200);
+  const addJson = await addRes.json();
+  assert.equal(addJson.requestSent, true);
+  assert.equal(addJson.friendshipStatus, 'follower-waitlist');
+});
