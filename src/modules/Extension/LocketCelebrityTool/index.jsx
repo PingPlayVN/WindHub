@@ -339,7 +339,25 @@ export default function LocketCelebrityTool() {
     [getAuthHeadersAndBody]
   );
 
-  // Check linked WindHub Locket status on mount
+  // Check linked WindHub Locket status on mount & load Firestore catalog
+  const loadFirestoreCatalogSnapshot = useCallback(async (forceRefresh = false) => {
+    setLoadingDirectory(true);
+    try {
+      const qs = forceRefresh ? '?refresh=1' : '';
+      const res = await fetch(`${getWorkerBaseUrl()}/api/locket/celebrities/catalog${qs}`);
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.ok && Array.isArray(json.items)) {
+        setDirectoryItems(json.items);
+        setTotalCatalog(Number(json.totalCatalog || json.items.length || 0));
+        setDirectoryFromFirestore(Boolean(json.fromFirestore));
+      }
+    } catch {
+      // Silent fallback until manual refresh
+    } finally {
+      setLoadingDirectory(false);
+    }
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     async function checkInitialConnection() {
@@ -358,7 +376,12 @@ export default function LocketCelebrityTool() {
           if (!cancelled && json?.connected && json?.account) {
             setLinkedAccount(json.account);
             await runAccountScan();
+            return;
           }
+        }
+        if (!cancelled) {
+          setMode('directory');
+          await loadFirestoreCatalogSnapshot(false);
         }
       } catch {
         // Ignore silent status check errors
@@ -370,10 +393,15 @@ export default function LocketCelebrityTool() {
     return () => {
       cancelled = true;
     };
-  }, [windhubUser?.uid, directSession?.locketRefreshToken, runAccountScan]);
+  }, [windhubUser?.uid, directSession?.locketRefreshToken, runAccountScan, loadFirestoreCatalogSnapshot]);
 
   const loadDirectory = useCallback(
     async (forceRefresh = false) => {
+      const hasSession = Boolean(directSession?.locketRefreshToken || linkedAccount);
+      if (!hasSession) {
+        await loadFirestoreCatalogSnapshot(forceRefresh);
+        return;
+      }
       setLoadingDirectory(true);
       setErrorMessage('');
       try {
@@ -396,18 +424,18 @@ export default function LocketCelebrityTool() {
         setLoadingDirectory(false);
       }
     },
-    [getAuthHeadersAndBody]
+    [directSession?.locketRefreshToken, linkedAccount, getAuthHeadersAndBody, loadFirestoreCatalogSnapshot]
   );
 
   const handleSyncFirestore = async () => {
     setSyncingFirestore(true);
     setErrorMessage('');
     try {
-      const { headers, body } = await getAuthHeadersAndBody();
+      const { headers } = await getAuthHeadersAndBody();
       const res = await fetch(`${getWorkerBaseUrl()}/api/locket/celebrities/sync-firestore`, {
         method: 'POST',
         headers,
-        body: JSON.stringify(body),
+        body: JSON.stringify({ force: true }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.ok) {
@@ -415,9 +443,7 @@ export default function LocketCelebrityTool() {
       }
       if (json.fromFirestore) {
         toast.success(
-          json.syncedCount > 0
-            ? `Đã đồng bộ ${json.syncedCount} bản ghi lên Firestore (tổng ${json.totalCatalog} Celebrity).`
-            : `Kho Firestore đã đầy đủ (${json.totalCatalog} Celebrity).`
+          `Đã đẩy ${json.syncedCount || json.totalCatalog} Celebrity lên Firestore (${json.projectId || 'windhub1407'}/${json.collection || 'locket_celebrities'}).`
         );
       } else {
         toast.info('Máy chủ chưa bật Service Account, đang sử dụng danh bạ dự phòng nội bộ.');
@@ -432,8 +458,7 @@ export default function LocketCelebrityTool() {
 
   const handleSwitchMode = (nextMode) => {
     setMode(nextMode);
-    const hasSession = Boolean(directSession?.locketRefreshToken || linkedAccount);
-    if (nextMode === 'directory' && directoryItems.length === 0 && hasSession && !loadingDirectory) {
+    if (nextMode === 'directory' && directoryItems.length === 0 && !loadingDirectory) {
       loadDirectory(false);
     }
   };
@@ -483,6 +508,14 @@ export default function LocketCelebrityTool() {
 
   const handleAddFriend = async (celeb) => {
     if (!celeb?.uid) return;
+    const hasSession = Boolean(directSession?.locketRefreshToken || linkedAccount);
+    if (!hasSession) {
+      toast.info(
+        'Đang mở liên kết mời Locket trực tiếp. Đăng nhập Locket phía trên nếu muốn gửi kết bạn 1 chạm!'
+      );
+      window.open(celeb.inviteUrl || celeb.profileUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
     setBusyUid(celeb.uid);
     try {
       const { headers, body } = await getAuthHeadersAndBody({
@@ -761,7 +794,7 @@ export default function LocketCelebrityTool() {
       )}
 
       {/* 3. MODE TABS */}
-      {hasActiveSession && (
+      {(hasActiveSession || directoryItems.length > 0 || mode === 'directory') && (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div

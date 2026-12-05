@@ -123,7 +123,8 @@ export async function verifyWindHubFirebaseToken(idToken, env = {}, fetchFn = fe
 }
 
 function pemToArrayBuffer(pem) {
-  const b64 = pem
+  const b64 = String(pem || '')
+    .replace(/\\n/g, '\n')
     .replace(/-----BEGIN PRIVATE KEY-----/g, '')
     .replace(/-----END PRIVATE KEY-----/g, '')
     .replace(/\s+/g, '');

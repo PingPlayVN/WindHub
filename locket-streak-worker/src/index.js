@@ -9,6 +9,7 @@ import {
 import { fetchLocketUserProfile, loginLocketWithEmail } from './locketAuth.js';
 import {
   fetchPublicCelebrityDirectory,
+  getFirestoreCelebrityCatalogSnapshot,
   lookupLocketCelebrityOrUser,
   resolveLocketSession,
   scanAccountCelebrities,
@@ -155,6 +156,26 @@ export function createWorkerHandler(fetchFn = fetch) {
         return jsonResponse({ ok: true, ...summary }, 200, corsHeaders);
       }
 
+      if (request.method === 'GET' && path === '/api/locket/celebrities/catalog') {
+        const windhubIdToken = extractBearerToken(request);
+        const forceRefresh = url.searchParams.get('refresh') === '1';
+        const snapshot = await getFirestoreCelebrityCatalogSnapshot(
+          { env, windhubIdToken, forceRefresh },
+          fetchFn,
+        );
+        return jsonResponse({ ok: true, ...snapshot }, 200, corsHeaders);
+      }
+
+      if (request.method === 'POST' && path === '/api/locket/celebrities/sync-firestore') {
+        const body = await request.json().catch(() => ({}));
+        const windhubIdToken = extractBearerToken(request);
+        const synced = await syncSeedCelebritiesToFirestore(
+          { env, windhubIdToken, force: Boolean(body?.force) },
+          fetchFn,
+        );
+        return jsonResponse({ ok: true, ...synced }, 200, corsHeaders);
+      }
+
       if (request.method === 'POST' && path.startsWith('/api/locket/celebrities/')) {
         const body = await request.json().catch(() => ({}));
         const windhubIdToken = extractBearerToken(request);
@@ -184,11 +205,6 @@ export function createWorkerHandler(fetchFn = fetch) {
             fetchFn,
           );
           return jsonResponse({ ok: true, ...directory, ...sessionTokenField }, 200, corsHeaders);
-        }
-
-        if (path === '/api/locket/celebrities/sync-firestore') {
-          const synced = await syncSeedCelebritiesToFirestore({ env, windhubIdToken }, fetchFn);
-          return jsonResponse({ ok: true, ...synced, ...sessionTokenField }, 200, corsHeaders);
         }
 
         if (path === '/api/locket/celebrities/lookup') {

@@ -41,8 +41,26 @@ export function fromFirestoreFields(fields) {
   return out;
 }
 
+export function resolveFirestoreProjectId(env = {}) {
+  if (env.WINDHUB_FIREBASE_PROJECT_ID && String(env.WINDHUB_FIREBASE_PROJECT_ID).trim()) {
+    return String(env.WINDHUB_FIREBASE_PROJECT_ID).trim();
+  }
+  if (env.FIREBASE_SERVICE_ACCOUNT_JSON) {
+    try {
+      const sa =
+        typeof env.FIREBASE_SERVICE_ACCOUNT_JSON === 'string'
+          ? JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON)
+          : env.FIREBASE_SERVICE_ACCOUNT_JSON;
+      if (sa?.project_id) return String(sa.project_id).trim();
+    } catch {
+      // Fallback sang windhub1407
+    }
+  }
+  return 'windhub1407';
+}
+
 function getDocumentsBaseUrl(env = {}) {
-  const projectId = (env.WINDHUB_FIREBASE_PROJECT_ID || 'windhub1407').trim();
+  const projectId = resolveFirestoreProjectId(env);
   return (
     env.WINDHUB_FIRESTORE_BASE ||
     `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents`
@@ -230,7 +248,7 @@ export async function upsertCelebrityCatalogDocs(
   const bearer = await resolveBearer(env, userIdToken, fetchFn);
   if (!bearer) return 0;
 
-  const projectId = (env.WINDHUB_FIREBASE_PROJECT_ID || 'windhub1407').trim();
+  const projectId = resolveFirestoreProjectId(env);
   const commitUrl = `${getDocumentsBaseUrl(env)}:commit`;
   const nowIso = new Date().toISOString();
   let written = 0;

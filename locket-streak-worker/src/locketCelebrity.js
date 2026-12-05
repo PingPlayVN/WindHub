@@ -5,9 +5,11 @@ import { CELEBRITY_CATALOG } from './celebrityCatalog.js';
 import { decryptJsonPayload } from './crypto.js';
 import { verifyWindHubFirebaseToken } from './firebaseAuth.js';
 import {
+  CELEBRITY_COLLECTION,
   ensureCelebrityCatalogSeeded,
   getLocketAccountDoc,
   listCelebrityCatalogDocs,
+  resolveFirestoreProjectId,
   upsertCelebrityCatalogDocs,
 } from './firestore.js';
 import {
@@ -88,12 +90,15 @@ export async function loadCelebrityCatalog(
  * giữ nguyên các bản ghi tùy chỉnh hoặc Celebrity mới phát hiện đã có trên Firestore.
  */
 export async function syncSeedCelebritiesToFirestore(
-  { env = {}, windhubIdToken = '' } = {},
+  { env = {}, windhubIdToken = '', force = false } = {},
   fetchFn = fetch,
 ) {
+  const projectId = resolveFirestoreProjectId(env);
   const existing = await listCelebrityCatalogDocs(env, windhubIdToken, fetchFn);
   if (existing === null) {
     return {
+      projectId,
+      collection: CELEBRITY_COLLECTION,
       syncedCount: 0,
       totalCatalog: CELEBRITY_CATALOG.length,
       fromFirestore: false,
@@ -102,15 +107,20 @@ export async function syncSeedCelebritiesToFirestore(
 
   const existingMap = new Map(existing.map((item) => [item.uid, item]));
   const missingOrIncomplete = [];
+  const nowIso = new Date().toISOString();
 
   for (const seed of CELEBRITY_CATALOG) {
     const cur = existingMap.get(seed.uid);
-    if (!cur) {
+    if (!cur || force) {
       const nextItem = {
-        ...seed,
-        active: true,
-        source: 'seed',
-        updatedAt: new Date().toISOString(),
+        uid: seed.uid,
+        username: cur?.username || seed.username || '',
+        note: cur?.note || seed.note || '',
+        token: cur?.token || seed.token || '',
+        countryCode: cur?.countryCode || seed.countryCode || 'VN',
+        active: cur ? cur.active !== false : true,
+        source: cur?.source || 'seed',
+        updatedAt: nowIso,
       };
       missingOrIncomplete.push(nextItem);
       existingMap.set(seed.uid, nextItem);
@@ -122,7 +132,7 @@ export async function syncSeedCelebritiesToFirestore(
         token: cur.token || seed.token || '',
         countryCode: cur.countryCode || seed.countryCode || 'VN',
         active: cur.active !== false,
-        updatedAt: new Date().toISOString(),
+        updatedAt: nowIso,
       };
       missingOrIncomplete.push(merged);
       existingMap.set(seed.uid, merged);
@@ -148,9 +158,48 @@ export async function syncSeedCelebritiesToFirestore(
   };
 
   return {
+    projectId,
+    collection: CELEBRITY_COLLECTION,
     syncedCount,
     totalCatalog: mergedItems.filter((item) => item.active !== false).length,
     fromFirestore: true,
+  };
+}
+
+/**
+ * Đọc danh sách Celebrity trực tiếp từ Firestore của WindHub (`locket_celebrities`) mà không cần đăng nhập Locket.
+ */
+export async function getFirestoreCelebrityCatalogSnapshot(
+  { env = {}, windhubIdToken = '', forceRefresh = false } = {},
+  fetchFn = fetch,
+) {
+  const projectId = resolveFirestoreProjectId(env);
+  const catalog = await loadCelebrityCatalog({ env, windhubIdToken, forceRefresh }, fetchFn);
+  const items = (catalog.items || [])
+    .filter((item) => item && item.uid && item.active !== false)
+    .map((item) =>
+      normalizeCelebrityUser(
+        {
+          uid: item.uid,
+          username: item.username || '',
+          celebrity: true,
+        },
+        {
+          ...item,
+          isCelebrity: true,
+        },
+      ),
+    )
+    .filter(Boolean);
+
+  return {
+    projectId,
+    collection: CELEBRITY_COLLECTION,
+    fromFirestore: catalog.fromFirestore,
+    seeded: catalog.seeded,
+    cachedCatalog: catalog.cached,
+    totalCatalog: items.length,
+    items,
   };
 }
 

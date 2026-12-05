@@ -747,7 +747,7 @@ test('Firestore Celebrity Catalog: batch auto-seed 112 items, RAM cache & auto-s
   assert.equal(savedNewDoc.source, 'auto-discovered');
   assert.equal(savedNewDoc.token, 'brand_new_celeb_uid_2026abcd99999999');
 
-  // 4. Explicit /sync-firestore endpoint verifies totalCatalog = 113 without duplicating
+  // 4. Explicit /sync-firestore endpoint & public GET /catalog without Locket session
   const syncRes = await handler(
     new Request('https://worker.test/api/locket/celebrities/sync-firestore', {
       method: 'POST',
@@ -755,13 +755,28 @@ test('Firestore Celebrity Catalog: batch auto-seed 112 items, RAM cache & auto-s
         Authorization: `Bearer ${windhubJwt}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ locketRefreshToken: 'locket_rt_1' }),
+      body: JSON.stringify({}),
     }),
     env,
   );
   assert.equal(syncRes.status, 200);
   const syncJson = await syncRes.json();
   assert.equal(syncJson.fromFirestore, true);
+  assert.equal(syncJson.projectId, 'windhub1407');
+  assert.equal(syncJson.collection, 'locket_celebrities');
   assert.equal(syncJson.totalCatalog, 113);
   assert.equal(syncJson.syncedCount, 0);
+
+  const catRes = await handler(
+    new Request('https://worker.test/api/locket/celebrities/catalog', {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${windhubJwt}` },
+    }),
+    env,
+  );
+  assert.equal(catRes.status, 200);
+  const catJson = await catRes.json();
+  assert.equal(catJson.fromFirestore, true);
+  assert.equal(catJson.totalCatalog, 113);
+  assert.equal(catJson.items.length, 113);
 });
