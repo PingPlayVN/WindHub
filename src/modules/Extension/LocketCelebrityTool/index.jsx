@@ -4,6 +4,7 @@ import {
   Clock3,
   Copy,
   Crown,
+  Database,
   Download,
   ExternalLink,
   Eye,
@@ -250,7 +251,9 @@ export default function LocketCelebrityTool() {
   // Public Directory State
   const [directoryItems, setDirectoryItems] = useState([]);
   const [totalCatalog, setTotalCatalog] = useState(0);
+  const [directoryFromFirestore, setDirectoryFromFirestore] = useState(false);
   const [loadingDirectory, setLoadingDirectory] = useState(false);
+  const [syncingFirestore, setSyncingFirestore] = useState(false);
   const [dirFilter, setDirFilter] = useState('all');
   const [dirSearch, setDirSearch] = useState('');
 
@@ -267,15 +270,15 @@ export default function LocketCelebrityTool() {
       const headers = { 'Content-Type': 'application/json' };
       const body = { ...extraBody };
 
-      if (directSession?.locketRefreshToken) {
-        body.locketRefreshToken = directSession.locketRefreshToken;
-        return { headers, body };
-      }
-
       if (auth?.currentUser) {
         const token = await auth.currentUser.getIdToken();
         headers.Authorization = `Bearer ${token}`;
       }
+
+      if (directSession?.locketRefreshToken) {
+        body.locketRefreshToken = directSession.locketRefreshToken;
+      }
+
       return { headers, body };
     },
     [directSession]
@@ -322,6 +325,11 @@ export default function LocketCelebrityTool() {
 
         setOwnerSummary(json.owner || null);
         setMyCelebrities(Array.isArray(json.celebrities) ? json.celebrities : []);
+        if (Number(json.autoSavedToFirestore) > 0) {
+          toast.success(
+            `Đã tự động lưu thêm ${json.autoSavedToFirestore} Celebrity mới vào Firestore!`
+          );
+        }
       } catch (err) {
         setErrorMessage(err?.message || 'Lỗi kết nối máy chủ Locket.');
       } finally {
@@ -381,6 +389,7 @@ export default function LocketCelebrityTool() {
         }
         setDirectoryItems(Array.isArray(json.items) ? json.items : []);
         setTotalCatalog(Number(json.totalCatalog || json.items?.length || 0));
+        setDirectoryFromFirestore(Boolean(json.fromFirestore));
       } catch (err) {
         setErrorMessage(err?.message || 'Không thể tải danh bạ Celebrity.');
       } finally {
@@ -389,6 +398,37 @@ export default function LocketCelebrityTool() {
     },
     [getAuthHeadersAndBody]
   );
+
+  const handleSyncFirestore = async () => {
+    setSyncingFirestore(true);
+    setErrorMessage('');
+    try {
+      const { headers, body } = await getAuthHeadersAndBody();
+      const res = await fetch(`${getWorkerBaseUrl()}/api/locket/celebrities/sync-firestore`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(body),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || 'Không thể đồng bộ lên Firestore.');
+      }
+      if (json.fromFirestore) {
+        toast.success(
+          json.syncedCount > 0
+            ? `Đã đồng bộ ${json.syncedCount} bản ghi lên Firestore (tổng ${json.totalCatalog} Celebrity).`
+            : `Kho Firestore đã đầy đủ (${json.totalCatalog} Celebrity).`
+        );
+      } else {
+        toast.info('Máy chủ chưa bật Service Account, đang sử dụng danh bạ dự phòng nội bộ.');
+      }
+      await loadDirectory(true);
+    } catch (err) {
+      toast.error(err?.message || 'Đồng bộ Firestore thất bại.');
+    } finally {
+      setSyncingFirestore(false);
+    }
+  };
 
   const handleSwitchMode = (nextMode) => {
     setMode(nextMode);
@@ -872,8 +912,14 @@ export default function LocketCelebrityTool() {
                   })}
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <div className="relative flex-1 sm:w-56">
+                <div className="flex flex-wrap items-center gap-2">
+                  {directoryFromFirestore && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                      <Database size={12} />
+                      <span>Firestore Cloud</span>
+                    </span>
+                  )}
+                  <div className="relative flex-1 sm:w-52">
                     <Search
                       size={14}
                       className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--os-text-muted)]"
@@ -886,6 +932,15 @@ export default function LocketCelebrityTool() {
                       className="os-focus-ring h-9 w-full rounded-full border border-[var(--os-border-default)] bg-[var(--os-surface-1)] pl-8.5 pr-3 text-xs text-[var(--os-text-primary)]"
                     />
                   </div>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={syncingFirestore || loadingDirectory}
+                    icon={<Database size={13} className={syncingFirestore ? 'animate-pulse' : ''} />}
+                    onClick={handleSyncFirestore}
+                  >
+                    {syncingFirestore ? 'Đang lưu…' : 'Đồng bộ Firestore'}
+                  </Button>
                   <Button
                     variant="secondary"
                     size="sm"

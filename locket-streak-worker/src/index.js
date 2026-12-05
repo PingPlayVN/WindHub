@@ -13,6 +13,7 @@ import {
   resolveLocketSession,
   scanAccountCelebrities,
   sendLocketFriendOrCelebrityRequest,
+  syncSeedCelebritiesToFirestore,
 } from './locketCelebrity.js';
 import { executeBlackStreakPostForDoc, runDueStreakPosts } from './locketStreak.js';
 import { checkCardRendererHealth } from './streakCardRenderer.js';
@@ -165,7 +166,7 @@ export function createWorkerHandler(fetchFn = fetch) {
 
         if (path === '/api/locket/celebrities/scan') {
           const result = await scanAccountCelebrities(
-            { idToken: session.idToken, localId: session.localId, env },
+            { idToken: session.idToken, localId: session.localId, windhubIdToken, env },
             fetchFn,
           );
           return jsonResponse({ ok: true, ...result, ...sessionTokenField }, 200, corsHeaders);
@@ -175,6 +176,7 @@ export function createWorkerHandler(fetchFn = fetch) {
           const directory = await fetchPublicCelebrityDirectory(
             {
               idToken: session.idToken,
+              windhubIdToken,
               limit: body?.limit,
               forceRefresh: Boolean(body?.forceRefresh),
               env,
@@ -184,9 +186,14 @@ export function createWorkerHandler(fetchFn = fetch) {
           return jsonResponse({ ok: true, ...directory, ...sessionTokenField }, 200, corsHeaders);
         }
 
+        if (path === '/api/locket/celebrities/sync-firestore') {
+          const synced = await syncSeedCelebritiesToFirestore({ env, windhubIdToken }, fetchFn);
+          return jsonResponse({ ok: true, ...synced, ...sessionTokenField }, 200, corsHeaders);
+        }
+
         if (path === '/api/locket/celebrities/lookup') {
           const found = await lookupLocketCelebrityOrUser(
-            { idToken: session.idToken, query: body?.query, env },
+            { idToken: session.idToken, windhubIdToken, query: body?.query, env },
             fetchFn,
           );
           return jsonResponse({ ok: true, user: found, ...sessionTokenField }, 200, corsHeaders);

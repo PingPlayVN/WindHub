@@ -1,15 +1,224 @@
 // locket-streak-worker/src/locketCelebrity.js
-// Quét tài khoản Celebrity của tài khoản Locket, danh bạ Celebrity nội bộ 100% tự chủ, tra cứu & gửi kết bạn trực tiếp tới Locket chính chủ.
+// Quét tài khoản Celebrity của tài khoản Locket, đồng bộ danh bạ Celebrity lên Firestore WindHub (100% tự chủ), tra cứu & gửi kết bạn trực tiếp tới Locket chính chủ.
 
 import { CELEBRITY_CATALOG } from './celebrityCatalog.js';
 import { decryptJsonPayload } from './crypto.js';
 import { verifyWindHubFirebaseToken } from './firebaseAuth.js';
-import { getLocketAccountDoc } from './firestore.js';
+import {
+  ensureCelebrityCatalogSeeded,
+  getLocketAccountDoc,
+  listCelebrityCatalogDocs,
+  upsertCelebrityCatalogDocs,
+} from './firestore.js';
 import {
   fetchLocketUserProfile,
   loginLocketWithEmail,
   refreshLocketIdToken,
 } from './locketAuth.js';
+
+const CATALOG_CACHE_TTL_MS = 30 * 60 * 1000;
+
+let catalogMemCache = {
+  items: null,
+  fromFirestore: false,
+  seeded: false,
+  fetchedAt: 0,
+};
+
+export function clearCelebrityCatalogCache() {
+  catalogMemCache = {
+    items: null,
+    fromFirestore: false,
+    seeded: false,
+    fetchedAt: 0,
+  };
+}
+
+function getKnownCatalogList() {
+  return Array.isArray(catalogMemCache.items) && catalogMemCache.items.length > 0
+    ? catalogMemCache.items
+    : CELEBRITY_CATALOG;
+}
+
+export async function loadCelebrityCatalog(
+  { env = {}, windhubIdToken = '', forceRefresh = false } = {},
+  fetchFn = fetch,
+) {
+  const now = Date.now();
+  if (
+    !forceRefresh &&
+    catalogMemCache.items &&
+    catalogMemCache.fromFirestore &&
+    now - catalogMemCache.fetchedAt < CATALOG_CACHE_TTL_MS
+  ) {
+    return {
+      items: catalogMemCache.items,
+      fromFirestore: true,
+      seeded: false,
+      cached: true,
+    };
+  }
+
+  const loaded = await ensureCelebrityCatalogSeeded(
+    CELEBRITY_CATALOG,
+    env,
+    windhubIdToken,
+    fetchFn,
+  );
+
+  if (loaded.fromFirestore) {
+    catalogMemCache = {
+      items: loaded.items,
+      fromFirestore: true,
+      seeded: Boolean(loaded.seeded),
+      fetchedAt: now,
+    };
+  }
+
+  return {
+    items: loaded.items,
+    fromFirestore: Boolean(loaded.fromFirestore),
+    seeded: Boolean(loaded.seeded),
+    cached: false,
+  };
+}
+
+/**
+ * Đồng bộ chủ động danh sách gốc (112 Celebrity) lên collection `locket_celebrities` của Firestore,
+ * giữ nguyên các bản ghi tùy chỉnh hoặc Celebrity mới phát hiện đã có trên Firestore.
+ */
+export async function syncSeedCelebritiesToFirestore(
+  { env = {}, windhubIdToken = '' } = {},
+  fetchFn = fetch,
+) {
+  const existing = await listCelebrityCatalogDocs(env, windhubIdToken, fetchFn);
+  if (existing === null) {
+    return {
+      syncedCount: 0,
+      totalCatalog: CELEBRITY_CATALOG.length,
+      fromFirestore: false,
+    };
+  }
+
+  const existingMap = new Map(existing.map((item) => [item.uid, item]));
+  const missingOrIncomplete = [];
+
+  for (const seed of CELEBRITY_CATALOG) {
+    const cur = existingMap.get(seed.uid);
+    if (!cur) {
+      const nextItem = {
+        ...seed,
+        active: true,
+        source: 'seed',
+        updatedAt: new Date().toISOString(),
+      };
+      missingOrIncomplete.push(nextItem);
+      existingMap.set(seed.uid, nextItem);
+    } else if ((!cur.token && seed.token) || (!cur.note && seed.note)) {
+      const merged = {
+        ...cur,
+        username: cur.username || seed.username || '',
+        note: cur.note || seed.note || '',
+        token: cur.token || seed.token || '',
+        countryCode: cur.countryCode || seed.countryCode || 'VN',
+        active: cur.active !== false,
+        updatedAt: new Date().toISOString(),
+      };
+      missingOrIncomplete.push(merged);
+      existingMap.set(seed.uid, merged);
+    }
+  }
+
+  let syncedCount = 0;
+  if (missingOrIncomplete.length > 0) {
+    syncedCount = await upsertCelebrityCatalogDocs(
+      missingOrIncomplete,
+      env,
+      windhubIdToken,
+      fetchFn,
+    );
+  }
+
+  const mergedItems = Array.from(existingMap.values());
+  catalogMemCache = {
+    items: mergedItems,
+    fromFirestore: true,
+    seeded: existing.length === 0 && syncedCount > 0,
+    fetchedAt: Date.now(),
+  };
+
+  return {
+    syncedCount,
+    totalCatalog: mergedItems.filter((item) => item.active !== false).length,
+    fromFirestore: true,
+  };
+}
+
+/**
+ * Tự động lưu các tài khoản Celebrity mới phát hiện (khi quét bạn bè hoặc tra cứu) lên Firestore `locket_celebrities`.
+ */
+export async function syncDiscoveredCelebritiesToFirestore(
+  celebrityUsers = [],
+  { env = {}, windhubIdToken = '' } = {},
+  fetchFn = fetch,
+) {
+  const candidates = (Array.isArray(celebrityUsers) ? celebrityUsers : []).filter(
+    (u) => u && u.uid && u.isCelebrity,
+  );
+  if (candidates.length === 0) return 0;
+
+  if (!env.FIREBASE_SERVICE_ACCOUNT_JSON && !windhubIdToken) return 0;
+
+  const catalog = await loadCelebrityCatalog({ env, windhubIdToken }, fetchFn);
+  if (!catalog.fromFirestore) return 0;
+
+  const knownMap = new Map((catalog.items || []).map((item) => [item.uid, item]));
+  const toUpsert = [];
+  const nowIso = new Date().toISOString();
+
+  for (const u of candidates) {
+    const existing = knownMap.get(u.uid);
+    const nextToken = u.inviteToken || existing?.token || '';
+    const nextUsername = u.username || existing?.username || '';
+    const nextNote = existing?.note || u.displayName || u.username || '';
+
+    if (
+      !existing ||
+      (!existing.username && nextUsername) ||
+      (!existing.token && nextToken)
+    ) {
+      const record = {
+        uid: u.uid,
+        username: nextUsername,
+        note: nextNote,
+        token: nextToken,
+        countryCode: existing?.countryCode || 'VN',
+        active: existing ? existing.active !== false : true,
+        source: existing?.source || 'auto-discovered',
+        updatedAt: nowIso,
+      };
+      toUpsert.push(record);
+      knownMap.set(u.uid, record);
+    }
+  }
+
+  if (toUpsert.length === 0) return 0;
+
+  try {
+    const written = await upsertCelebrityCatalogDocs(toUpsert, env, windhubIdToken, fetchFn);
+    if (written > 0) {
+      catalogMemCache = {
+        items: Array.from(knownMap.values()),
+        fromFirestore: true,
+        seeded: false,
+        fetchedAt: Date.now(),
+      };
+    }
+    return written;
+  } catch {
+    return 0;
+  }
+}
 
 const LOCKET_APP_CHECK_TOKEN =
   'eyJraWQiOiJrMnhhbUEiLCJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIxOjY0MTAyOTA3NjA4Mzppb3M6Y2M4ZWI0NjI5MGQ2OWIyMzRmYTYwNiIsImF1ZCI6WyJwcm9qZWN0cy82NDEwMjkwNzYwODMiLCJwcm9qZWN0cy9sb2NrZXQtNDI1MmEiXSwicHJvdmlkZXIiOiJkZXZpY2VfY2hlY2tfZGV2aWNlX2lkZW50aWZpY2F0aW9uIiwiaXNzIjoiaHR0cHM6Ly9maXJlYmFzZWFwcGNoZWNrLmdvb2dsZWFwaXMuY29tLzY0MTAyOTA3NjA4MyIsImV4cCI6MTc3OTE2MTE0MSwiaWF0IjoxNzc5MTU3NTQxLCJqdGkiOiJpMXU5N0xfTk9YQ3pDQlctQjlzN1pfaXpscXVVa2tETWwyWjVDNUZVdjc0In0.R5q0nFXsxYSC1oJqjzOVYmzExqejhV3MqrKBnsl2FekfCwtXWJJzy99W359D82pfUpzdOi7JqGuG8_yoXt0GBsCxmmtMyJMKEzDAjmzxO3j27p0AfvAcphVOFnKYLRwSFrmSgDvPBPlKJKCXl6ba2wcSFgI4cd8R9sCqI6lbTERwPeS9olsiEeAbbrtz2hi4HLr5hr0LiR-QhXkZuULFm0IKPbu-EheLMArL41kLx3luJJDBgM8LUTGOBhn0kuhGignkr1QzOjPLAPcJTafCPhehJ3kstruN4UnhBPDE1dliBPmyR8ZG_wIInQGV3hi-GDl_3uKaFJ8Cl2ibSG38qydngYdchzvlVnQzKQn9Fcj5683NQbftkZ_KnzT4heew25nz2zT9sBNcxwzYuvVuEcBO2Uek4Xkyev5SZnDdkdDuaC7EGnAirjfwBhNc7Ac9SOuk064orHDJQwhj3RYLSSHjOKuxLSX2-yMHYEtSR9VgdqvDzcV26C46zU8lUk83';
@@ -298,7 +507,10 @@ async function queryLocketUserSubcollection(
  * Quét toàn bộ tài khoản Celebrity mà tài khoản Locket đang kết bạn hoặc đang xếp hàng
  * (100% trực tiếp tới Firestore locket-4252a & api.locketcamera.com).
  */
-export async function scanAccountCelebrities({ idToken, localId, env = {} }, fetchFn = fetch) {
+export async function scanAccountCelebrities(
+  { idToken, localId, windhubIdToken = '', env = {} },
+  fetchFn = fetch,
+) {
   const [ownerProfile, friendDocs, outgoingDocs] = await Promise.all([
     fetchLocketUserProfile(
       {
@@ -328,18 +540,23 @@ export async function scanAccountCelebrities({ idToken, localId, env = {} }, fet
     ),
   ]);
 
+  const knownByUid = new Map(getKnownCatalogList().map((item) => [item.uid, item]));
   const flaggedMap = new Map();
   const unflaggedFriends = [];
 
   for (const f of friendDocs) {
+    const known = knownByUid.get(f.uid);
+    const isKnownCeleb = f.isCelebrityFlag || Boolean(known);
     const entry = {
       uid: f.uid,
-      isCelebrity: f.isCelebrityFlag,
+      isCelebrity: isKnownCeleb,
+      note: known?.note || '',
+      token: known?.token || '',
       hidden: f.hidden,
       addedAt: f.addedAt,
       friendshipStatus: 'friends',
     };
-    if (f.isCelebrityFlag) {
+    if (isKnownCeleb) {
       flaggedMap.set(f.uid, entry);
     } else {
       unflaggedFriends.push(entry);
@@ -348,13 +565,17 @@ export async function scanAccountCelebrities({ idToken, localId, env = {} }, fet
 
   for (const req of outgoingDocs) {
     if (!flaggedMap.has(req.uid)) {
+      const known = knownByUid.get(req.uid);
+      const isKnownCeleb = req.isCelebrityFlag || Boolean(known);
       const entry = {
         uid: req.uid,
-        isCelebrity: req.isCelebrityFlag,
+        isCelebrity: isKnownCeleb,
+        note: known?.note || '',
+        token: known?.token || '',
         addedAt: req.addedAt,
         friendshipStatus: 'outgoing-follow-request',
       };
-      if (req.isCelebrityFlag) {
+      if (isKnownCeleb) {
         flaggedMap.set(req.uid, entry);
       } else {
         unflaggedFriends.push(entry);
@@ -373,6 +594,12 @@ export async function scanAccountCelebrities({ idToken, localId, env = {} }, fet
       return b.friendCount - a.friendCount;
     });
 
+  const autoSavedCount = await syncDiscoveredCelebritiesToFirestore(
+    celebrities,
+    { env, windhubIdToken },
+    fetchFn,
+  );
+
   return {
     owner: {
       uid: localId,
@@ -384,24 +611,31 @@ export async function scanAccountCelebrities({ idToken, localId, env = {} }, fet
       celebrityCount: celebrities.filter((c) => c.friendshipStatus === 'friends').length,
       pendingCelebrityCount: celebrities.filter((c) => c.friendshipStatus !== 'friends').length,
     },
+    autoSavedToFirestore: autoSavedCount,
     celebrities,
   };
 }
 
 /**
- * Đọc danh bạ 112 Celebrity lưu nội bộ trong `celebrityCatalog.js` và kiểm tra trực tiếp
- * tình trạng slot + mối quan hệ bạn bè thời gian thực trên `api.locketcamera.com/fetchUserV2`.
+ * Đọc danh bạ Celebrity từ Firestore `locket_celebrities` (tự động seed 112 bản ghi gốc nếu rỗng,
+ * kèm RAM cache 30 phút & fallback an toàn sang `celebrityCatalog.js`) và kiểm tra slot thời gian thực trên Locket.
  */
 export async function fetchPublicCelebrityDirectory(
-  { idToken, limit = 112, env = {} },
+  { idToken, windhubIdToken = '', limit = 112, forceRefresh = false, env = {} },
   fetchFn = fetch,
 ) {
-  const seedList = CELEBRITY_CATALOG.map((item) => ({ ...item, isCelebrity: true }));
-  const capped = seedList.slice(0, Math.min(Math.max(Number(limit) || 112, 1), 150));
+  const catalog = await loadCelebrityCatalog({ env, windhubIdToken, forceRefresh }, fetchFn);
+  const activeList = (catalog.items || [])
+    .filter((item) => item && item.uid && item.active !== false)
+    .map((item) => ({ ...item, isCelebrity: true }));
+  const capped = activeList.slice(0, Math.min(Math.max(Number(limit) || 112, 1), 200));
   const detailed = await batchFetchUsersByUid(capped, idToken, env, fetchFn, 28);
 
   return {
-    totalCatalog: seedList.length,
+    totalCatalog: activeList.length,
+    fromFirestore: catalog.fromFirestore,
+    seeded: catalog.seeded,
+    cachedCatalog: catalog.cached,
     items: detailed.sort((a, b) => {
       if (a.friendshipStatus === 'friends' && b.friendshipStatus !== 'friends') return -1;
       if (a.friendshipStatus !== 'friends' && b.friendshipStatus === 'friends') return 1;
@@ -442,7 +676,10 @@ export async function scrapeLocketInviteFromWeb(username, fetchFn = fetch) {
 /**
  * Tra cứu trực tiếp người dùng / Celebrity trên Locket chính chủ qua @username, link locket.cam, hoặc UID.
  */
-export async function lookupLocketCelebrityOrUser({ idToken, query, env = {} }, fetchFn = fetch) {
+export async function lookupLocketCelebrityOrUser(
+  { idToken, windhubIdToken = '', query, env = {} },
+  fetchFn = fetch,
+) {
   const rawInput = String(query || '').trim();
   if (!rawInput) {
     const err = new Error('Vui lòng nhập @username, liên kết locket.cam hoặc UID.');
@@ -467,13 +704,30 @@ export async function lookupLocketCelebrityOrUser({ idToken, query, env = {} }, 
 
   const base = (env.LOCKET_API_BASE || 'https://api.locketcamera.com').replace(/\/+$/, '');
 
+  const finalizeFoundUser = async (normalized) => {
+    if (normalized?.isCelebrity) {
+      await syncDiscoveredCelebritiesToFirestore(
+        [normalized],
+        { env, windhubIdToken },
+        fetchFn,
+      );
+    }
+    return normalized;
+  };
+
   if (/^[A-Za-z0-9]{28}$/.test(cleanQuery) && !cleanQuery.includes('.')) {
     const byUid = await fetchLocketUserByUid(
       { idToken, targetUid: cleanQuery, locketApiBase: base },
       fetchFn,
     );
     if (byUid) {
-      return normalizeCelebrityUser(byUid, { inviteToken: extractedInviteToken });
+      const known = getKnownCatalogList().find((c) => c.uid === cleanQuery);
+      return finalizeFoundUser(
+        normalizeCelebrityUser(byUid, {
+          note: known?.note || '',
+          inviteToken: extractedInviteToken || known?.token || '',
+        }),
+      );
     }
   }
 
@@ -498,10 +752,14 @@ export async function lookupLocketCelebrityOrUser({ idToken, query, env = {} }, 
       const json = await res.json().catch(() => null);
       const userData = json?.result?.data;
       if (userData?.uid) {
+        const known = getKnownCatalogList().find((c) => c.uid === userData.uid);
         const scraped = await scrapeLocketInviteFromWeb(userData.username || cleanQuery, fetchFn);
-        return normalizeCelebrityUser(userData, {
-          inviteToken: scraped?.inviteToken || extractedInviteToken,
-        });
+        return finalizeFoundUser(
+          normalizeCelebrityUser(userData, {
+            note: known?.note || '',
+            inviteToken: scraped?.inviteToken || extractedInviteToken || known?.token || '',
+          }),
+        );
       }
     }
   } catch {
@@ -515,7 +773,13 @@ export async function lookupLocketCelebrityOrUser({ idToken, query, env = {} }, 
       fetchFn,
     );
     if (byUid) {
-      return normalizeCelebrityUser(byUid, { inviteToken: scraped.inviteToken });
+      const known = getKnownCatalogList().find((c) => c.uid === scraped.uid);
+      return finalizeFoundUser(
+        normalizeCelebrityUser(byUid, {
+          note: known?.note || '',
+          inviteToken: scraped.inviteToken || known?.token || '',
+        }),
+      );
     }
   }
 
@@ -539,7 +803,9 @@ export async function sendLocketFriendOrCelebrityRequest(
     throw err;
   }
 
-  const catalogMatch = CELEBRITY_CATALOG.find((c) => c.uid === uid);
+  const catalogMatch =
+    getKnownCatalogList().find((c) => c.uid === uid) ||
+    CELEBRITY_CATALOG.find((c) => c.uid === uid);
   let resolvedToken = String(inviteToken || catalogMatch?.token || '').trim();
   if (!resolvedToken && username) {
     const scraped = await scrapeLocketInviteFromWeb(username, fetchFn);

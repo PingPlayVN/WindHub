@@ -5,6 +5,7 @@ import test from 'node:test';
 import { bytesToBase64Url, decryptJsonPayload, encryptJsonPayload, maskEmail } from '../src/crypto.js';
 import { fromFirestoreFields, toFirestoreFields } from '../src/firestore.js';
 import { createWorkerHandler } from '../src/index.js';
+import { clearCelebrityCatalogCache } from '../src/locketCelebrity.js';
 import { getBlackSquareWebpBytes, md5Hex } from '../src/locketStreak.js';
 import { createNodeHttpServer } from '../src/server.js';
 import { buildStreakTicketSvg, renderWindHubStreakTicketWebp } from '../src/streakCardRenderer.js';
@@ -585,4 +586,182 @@ test('Celebrity endpoints: scan account celebrities, lookup by username & add-fr
   const addJson = await addRes.json();
   assert.equal(addJson.requestSent, true);
   assert.equal(addJson.friendshipStatus, 'follower-waitlist');
+});
+
+test('Firestore Celebrity Catalog: batch auto-seed 112 items, RAM cache & auto-save discovered celebrity', async () => {
+  clearCelebrityCatalogCache();
+
+  const firestoreCelebDocs = new Map();
+  let commitBatchCount = 0;
+  let listQueryCount = 0;
+
+  const windhubJwt = makeMockFirebaseJwt({ sub: 'wh_celeb_admin' });
+  const env = {
+    ALLOW_MOCK_AUTH: 'true',
+    WINDHUB_FIREBASE_PROJECT_ID: 'windhub1407',
+  };
+
+  const mockFetch = async (url, options = {}) => {
+    const u = String(url);
+
+    if (u.includes('securetoken.googleapis.com/v1/token')) {
+      return new Response(
+        JSON.stringify({
+          id_token: 'locket_id_tok_1',
+          refresh_token: 'locket_rt_1',
+          user_id: 'owner_uid_777',
+        }),
+        { status: 200 },
+      );
+    }
+
+    if (u.includes('/documents/locket_celebrities?')) {
+      listQueryCount += 1;
+      const documents = Array.from(firestoreCelebDocs.entries()).map(([uid, fields]) => ({
+        name: `projects/windhub1407/databases/(default)/documents/locket_celebrities/${uid}`,
+        fields,
+      }));
+      return new Response(JSON.stringify({ documents }), { status: 200 });
+    }
+
+    if (u.endsWith('/documents:commit')) {
+      commitBatchCount += 1;
+      const parsed = JSON.parse(options.body);
+      for (const w of parsed.writes || []) {
+        const docName = w.update.name;
+        const uid = docName.split('/').pop();
+        firestoreCelebDocs.set(uid, w.update.fields);
+      }
+      return new Response(JSON.stringify({ writeResults: [] }), { status: 200 });
+    }
+
+    if (u.endsWith('/fetchUserV2')) {
+      const parsed = JSON.parse(options.body);
+      const target = parsed.data.user_uid;
+      return new Response(
+        JSON.stringify({
+          result: {
+            status: 200,
+            data: {
+              uid: target,
+              username: `star_${target.slice(0, 5)}`,
+              first_name: 'Star',
+              last_name: target.slice(0, 4),
+              celebrity: true,
+              friendship_status: 'none',
+              celebrity_data: { friend_count: 1500, max_friends: 5000 },
+            },
+          },
+        }),
+        { status: 200 },
+      );
+    }
+
+    if (u.endsWith('/getUserByUsername')) {
+      return new Response(
+        JSON.stringify({
+          result: {
+            status: 200,
+            data: {
+              uid: 'brand_new_celeb_uid_2026abcd',
+              username: 'sontungmtp',
+              first_name: 'Sơn Tùng',
+              last_name: 'M-TP',
+              celebrity: true,
+              friendship_status: 'none',
+              celebrity_data: { friend_count: 4500, max_friends: 5000 },
+            },
+          },
+        }),
+        { status: 200 },
+      );
+    }
+
+    if (u.includes('locket.cam/sontungmtp')) {
+      return new Response(
+        '<a href="https://locket.page.link/?link=https%3A%2F%2Flocket.camera%2Finvites%2Fbrand_new_celeb_uid_2026abcd99999999">Invite</a>',
+        { status: 200 },
+      );
+    }
+
+    return new Response('Unhandled URL: ' + u, { status: 500 });
+  };
+
+  const handler = createWorkerHandler(mockFetch);
+
+  // 1. First directory fetch on empty Firestore -> auto-seeds all 112 records in 1 batch commit
+  const dirRes1 = await handler(
+    new Request('https://worker.test/api/locket/celebrities/directory', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${windhubJwt}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ locketRefreshToken: 'locket_rt_1', limit: 5 }),
+    }),
+    env,
+  );
+  assert.equal(dirRes1.status, 200);
+  const dirJson1 = await dirRes1.json();
+  assert.equal(dirJson1.ok, true);
+  assert.equal(dirJson1.fromFirestore, true);
+  assert.equal(dirJson1.seeded, true);
+  assert.equal(dirJson1.totalCatalog, 112);
+  assert.equal(dirJson1.items.length, 5);
+  assert.equal(firestoreCelebDocs.size, 112);
+  assert.equal(commitBatchCount, 1, 'All 112 seed items must commit in 1 single batch request');
+  assert.equal(listQueryCount, 1);
+
+  // 2. Second directory fetch -> hits RAM cache (0 extra Firestore reads)
+  const dirRes2 = await handler(
+    new Request('https://worker.test/api/locket/celebrities/directory', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${windhubJwt}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ locketRefreshToken: 'locket_rt_1', limit: 3 }),
+    }),
+    env,
+  );
+  const dirJson2 = await dirRes2.json();
+  assert.equal(dirJson2.cachedCatalog, true);
+  assert.equal(listQueryCount, 1, 'RAM cache should prevent redundant Firestore reads');
+
+  // 3. Lookup a brand-new Celebrity -> auto-saves to Firestore collection `locket_celebrities`
+  const lookupRes = await handler(
+    new Request('https://worker.test/api/locket/celebrities/lookup', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${windhubJwt}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ locketRefreshToken: 'locket_rt_1', query: '@sontungmtp' }),
+    }),
+    env,
+  );
+  assert.equal(lookupRes.status, 200);
+  assert.equal(firestoreCelebDocs.size, 113);
+  const savedNewDoc = fromFirestoreFields(firestoreCelebDocs.get('brand_new_celeb_uid_2026abcd'));
+  assert.equal(savedNewDoc.username, 'sontungmtp');
+  assert.equal(savedNewDoc.source, 'auto-discovered');
+  assert.equal(savedNewDoc.token, 'brand_new_celeb_uid_2026abcd99999999');
+
+  // 4. Explicit /sync-firestore endpoint verifies totalCatalog = 113 without duplicating
+  const syncRes = await handler(
+    new Request('https://worker.test/api/locket/celebrities/sync-firestore', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${windhubJwt}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ locketRefreshToken: 'locket_rt_1' }),
+    }),
+    env,
+  );
+  assert.equal(syncRes.status, 200);
+  const syncJson = await syncRes.json();
+  assert.equal(syncJson.fromFirestore, true);
+  assert.equal(syncJson.totalCatalog, 113);
+  assert.equal(syncJson.syncedCount, 0);
 });
