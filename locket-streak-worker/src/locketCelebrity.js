@@ -865,40 +865,46 @@ export async function sendLocketFriendOrCelebrityRequest(
   const nowMs = String(Date.now());
   let apiAccepted = false;
 
-  try {
-    const res = await fetchFn(`${base}/sendFriendRequest`, {
-      method: 'POST',
-      headers: {
-        ...LOCKET_API_HEADERS,
-        Authorization: `Bearer ${idToken}`,
-      },
-      body: JSON.stringify({
-        data: {
-          user_uid: uid,
-          ...(resolvedToken ? { invite_token: resolvedToken } : {}),
-          source: 'UsernameLink',
-          analytics: {
-            platform: 'ios',
-            ios_version: '2.54.0.1',
-            amplitude: {
-              device_id: 'B71F3184-49D7-4AD9-BCCD-CF9AF216BCE5',
-              session_id: {
-                '@type': 'type.googleapis.com/google.protobuf.Int64Value',
-                value: nowMs,
-              },
-            },
+  const requestBody = JSON.stringify({
+    data: {
+      user_uid: uid,
+      ...(resolvedToken ? { invite_token: resolvedToken } : {}),
+      source: 'UsernameLink',
+      analytics: {
+        platform: 'ios',
+        ios_version: '2.54.0.1',
+        amplitude: {
+          device_id: 'B71F3184-49D7-4AD9-BCCD-CF9AF216BCE5',
+          session_id: {
+            '@type': 'type.googleapis.com/google.protobuf.Int64Value',
+            value: nowMs,
           },
         },
-      }),
-    });
-    if (res.ok) {
-      const json = await res.json().catch(() => ({}));
-      if (!json?.result?.errors && !json?.error) {
-        apiAccepted = true;
+      },
+    },
+  });
+
+  for (const endpoint of ['sendFriendRequestV2', 'sendFriendRequest']) {
+    try {
+      const res = await fetchFn(`${base}/${endpoint}`, {
+        method: 'POST',
+        headers: {
+          ...LOCKET_API_HEADERS,
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: requestBody,
+      });
+      if (res.ok) {
+        const json = await res.json().catch(() => ({}));
+        const innerStatus = Number(json?.result?.status ?? 200);
+        if (!json?.result?.errors && !json?.error && innerStatus < 400) {
+          apiAccepted = true;
+          break;
+        }
       }
+    } catch {
+      // Thử endpoint kế tiếp hoặc fallback sang link mời chính thức của Locket
     }
-  } catch {
-    // Nếu API trực tiếp yêu cầu xác nhận trên ứng dụng, trả về link mời chính thức của Locket
   }
 
   const refreshedRaw = await fetchLocketUserByUid(

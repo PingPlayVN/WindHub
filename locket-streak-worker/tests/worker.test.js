@@ -525,7 +525,7 @@ test('Celebrity endpoints: scan account celebrities, lookup by username & add-fr
         { status: 200 },
       );
     }
-    if (u.endsWith('/sendFriendRequest')) {
+    if (u.endsWith('/sendFriendRequestV2') || u.endsWith('/sendFriendRequest')) {
       const parsed = JSON.parse(options.body);
       sentFriendUid = parsed.data.user_uid;
       return new Response(JSON.stringify({ result: { status: 200 } }), { status: 200 });
