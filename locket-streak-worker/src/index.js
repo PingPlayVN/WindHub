@@ -7,15 +7,6 @@ import {
   upsertLocketAccountDoc,
 } from './firestore.js';
 import { fetchLocketUserProfile, loginLocketWithEmail } from './locketAuth.js';
-import {
-  fetchPublicCelebrityDirectory,
-  getFirestoreCelebrityCatalogSnapshot,
-  lookupLocketCelebrityOrUser,
-  resolveLocketSession,
-  scanAccountCelebrities,
-  sendLocketFriendOrCelebrityRequest,
-  syncSeedCelebritiesToFirestore,
-} from './locketCelebrity.js';
 import { executeBlackStreakPostForDoc, runDueStreakPosts } from './locketStreak.js';
 import { checkCardRendererHealth } from './streakCardRenderer.js';
 
@@ -154,82 +145,6 @@ export function createWorkerHandler(fetchFn = fetch) {
         }
         const summary = await runDueStreakPosts(env, fetchFn);
         return jsonResponse({ ok: true, ...summary }, 200, corsHeaders);
-      }
-
-      if (request.method === 'GET' && path === '/api/locket/celebrities/catalog') {
-        const windhubIdToken = extractBearerToken(request);
-        const forceRefresh = url.searchParams.get('refresh') === '1';
-        const snapshot = await getFirestoreCelebrityCatalogSnapshot(
-          { env, windhubIdToken, forceRefresh },
-          fetchFn,
-        );
-        return jsonResponse({ ok: true, ...snapshot }, 200, corsHeaders);
-      }
-
-      if (request.method === 'POST' && path === '/api/locket/celebrities/sync-firestore') {
-        const body = await request.json().catch(() => ({}));
-        const windhubIdToken = extractBearerToken(request);
-        const synced = await syncSeedCelebritiesToFirestore(
-          { env, windhubIdToken, force: Boolean(body?.force) },
-          fetchFn,
-        );
-        return jsonResponse({ ok: true, ...synced }, 200, corsHeaders);
-      }
-
-      if (request.method === 'POST' && path.startsWith('/api/locket/celebrities/')) {
-        const body = await request.json().catch(() => ({}));
-        const windhubIdToken = extractBearerToken(request);
-        const session = await resolveLocketSession({ body, windhubIdToken, env }, fetchFn);
-        const sessionTokenField =
-          session.source === 'direct-login' || session.source === 'direct-token'
-            ? { locketRefreshToken: session.refreshToken }
-            : {};
-
-        if (path === '/api/locket/celebrities/scan') {
-          const result = await scanAccountCelebrities(
-            { idToken: session.idToken, localId: session.localId, windhubIdToken, env },
-            fetchFn,
-          );
-          return jsonResponse({ ok: true, ...result, ...sessionTokenField }, 200, corsHeaders);
-        }
-
-        if (path === '/api/locket/celebrities/directory') {
-          const directory = await fetchPublicCelebrityDirectory(
-            {
-              idToken: session.idToken,
-              windhubIdToken,
-              limit: body?.limit,
-              forceRefresh: Boolean(body?.forceRefresh),
-              env,
-            },
-            fetchFn,
-          );
-          return jsonResponse({ ok: true, ...directory, ...sessionTokenField }, 200, corsHeaders);
-        }
-
-        if (path === '/api/locket/celebrities/lookup') {
-          const found = await lookupLocketCelebrityOrUser(
-            { idToken: session.idToken, windhubIdToken, query: body?.query, env },
-            fetchFn,
-          );
-          return jsonResponse({ ok: true, user: found, ...sessionTokenField }, 200, corsHeaders);
-        }
-
-        if (path === '/api/locket/celebrities/add-friend') {
-          const added = await sendLocketFriendOrCelebrityRequest(
-            {
-              idToken: session.idToken,
-              targetUid: body?.targetUid,
-              username: body?.username,
-              inviteToken: body?.inviteToken,
-              env,
-            },
-            fetchFn,
-          );
-          return jsonResponse({ ok: true, ...added, ...sessionTokenField }, 200, corsHeaders);
-        }
-
-        return jsonResponse({ ok: false, error: 'Endpoint không tồn tại.' }, 404, corsHeaders);
       }
 
       if (

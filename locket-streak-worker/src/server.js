@@ -6,7 +6,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createWorkerHandler } from './index.js';
-import { syncSeedCelebritiesToFirestore } from './locketCelebrity.js';
 import { runDueStreakPosts } from './locketStreak.js';
 
 function loadLocalEnvFiles() {
@@ -99,16 +98,6 @@ if (isMainEntry) {
   server.listen(port, '0.0.0.0', () => {
     console.log(`[locket-streak-backend] listening on http://0.0.0.0:${port}`);
     if (process.env.FIREBASE_SERVICE_ACCOUNT_JSON) {
-      syncSeedCelebritiesToFirestore({ env: process.env }, fetch)
-        .then((res) => {
-          console.log(
-            `[locket-celebrities-firestore] ready: total=${res.totalCatalog}, synced=${res.syncedCount}`,
-          );
-        })
-        .catch((err) => {
-          console.error('[locket-celebrities-firestore] seed error:', err?.message || err);
-        });
-
       let running = false;
       const tick = async () => {
         if (running) return;

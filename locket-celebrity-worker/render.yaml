@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: windhub-locket-celebrity
+    runtime: node
+    plan: free
+    rootDir: locket-celebrity-worker
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 20
+      - key: ALLOWED_ORIGIN
+        value: "*"
+      - key: WINDHUB_FIREBASE_PROJECT_ID
+        value: windhub1407
+      - key: FIREBASE_APPCHECK_API_BASE
+        value: https://firebaseappcheck.googleapis.com
+      - key: LOCKET_APP_CHECK_DEVICE_ID
+        value: 1:641029076083:ios:cc8eb46290d69b234fa606
+      - key: LOCKET_APP_CHECK_DEVICE_TOKEN
+        sync: false
+      - key: APPCHECK_COLLAB_KEY
+        sync: false
+      - key: ENCRYPTION_SECRET
+        sync: false
+      - key: FIREBASE_SERVICE_ACCOUNT_JSON
+        sync: false
