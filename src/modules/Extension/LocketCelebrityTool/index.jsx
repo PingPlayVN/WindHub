@@ -40,7 +40,8 @@ const STREAK_WORKER_STORAGE_KEY = 'windhub_locket_worker_url';
 const DIRECT_SESSION_KEY = 'windhub_locket_celeb_direct_session';
 
 const DEFAULT_CELEBRITY_WORKER_URL = (
-  import.meta.env.VITE_LOCKET_CELEBRITY_WORKER_URL || ''
+  import.meta.env.VITE_LOCKET_CELEBRITY_WORKER_URL ||
+  'https://locketwindhub-sendrequest-backend.onrender.com'
 ).replace(/\/+$/, '');
 const DEFAULT_STREAK_WORKER_URL = (
   import.meta.env.VITE_LOCKET_STREAK_WORKER_URL || 'https://locketwindhub-backend.onrender.com'
