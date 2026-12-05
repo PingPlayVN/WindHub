@@ -9,6 +9,7 @@ import {
   Clock3,
   Flame,
   Layers,
+  Lock,
   Maximize2,
   Minimize2,
   Radar,
@@ -27,6 +28,8 @@ import AnimatedContent from '@/components/ui/AnimatedContent';
 import { useGlobalAnimatedElements } from '@/components/ui/AnimatedContent/useGlobalAnimatedElements';
 import { ToolEmblem } from '@/components/studio/StudioPrimitives';
 import useRecentTools, { formatRelativeVisit, trackRecentToolOpen } from '@/hooks/useRecentTools';
+import { isAdminEmail } from '@/services/auth';
+import { useAuthStore } from '@/store/useAuthStore';
 import {
   SPRING_OS_SNAPPY,
   modalBackdropVariants,
@@ -58,14 +61,15 @@ const EXTENSION_CATALOG = {
     order: 2,
     title: 'Locket Celebrity Hub',
     subtitle:
-      'Trích xuất toàn bộ tài khoản Celebrity đang kết bạn, kiểm tra slot trống từ kho 112+ ngôi sao và gửi kết bạn nhanh.',
+      'Trích xuất toàn bộ tài khoản Celebrity đang kết bạn, kiểm tra slot trống từ kho 112+ ngôi sao và quản lý lời mời.',
     category: 'automation',
     categoryLabel: 'Tự động hóa',
     emblem: 'locket-celeb',
     accent: 'emerald',
-    statusBadge: '112+ Celebs',
-    protocolNote: 'Slot Scanner · Add Friend',
-    tags: ['Quét Celeb bạn bè', 'Lọc còn slot', 'Gửi kết bạn'],
+    statusBadge: 'Chỉ Admin',
+    protocolNote: 'Tạm khóa nội bộ',
+    tags: ['Chỉ Admin', 'Quét Celeb', 'Firestore Sync'],
+    adminOnly: true,
   },
   FacebookProfileTool: {
     id: 'facebook-profile',
@@ -160,12 +164,16 @@ const RECENT_ACCENT_DOT = {
   emerald: 'text-emerald-500 dark:text-emerald-400',
 };
 
-function ExtensionCard({ ext, onOpen, onShare }) {
+function ExtensionCard({ ext, isLocked = false, onOpen, onShare }) {
   return (
-    <div className="ext-3d-parent h-full" data-theme-variant={ext.accent || 'emerald'}>
+    <div
+      className={`ext-3d-parent h-full ${isLocked ? 'opacity-80' : ''}`}
+      data-theme-variant={ext.accent || 'emerald'}
+    >
       <article
         role="button"
         tabIndex={0}
+        aria-disabled={isLocked}
         onClick={() => onOpen(ext, false)}
         onKeyDown={(e) => {
           if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
@@ -173,8 +181,10 @@ function ExtensionCard({ ext, onOpen, onShare }) {
             onOpen(ext, false);
           }
         }}
-        aria-label={`Mở tiện ích ${ext.title}`}
-        className="ext-3d-card os-focus-ring cursor-pointer text-left select-none"
+        aria-label={isLocked ? `${ext.title} (Tạm khóa - Chỉ Admin)` : `Mở tiện ích ${ext.title}`}
+        className={`ext-3d-card os-focus-ring text-left select-none ${
+          isLocked ? 'cursor-not-allowed' : 'cursor-pointer'
+        }`}
       >
         <div className="ext-3d-logo" aria-hidden="true">
           <span className="ext-3d-circle ext-3d-circle1" />
@@ -190,8 +200,8 @@ function ExtensionCard({ ext, onOpen, onShare }) {
 
         <div className="ext-3d-content">
           <div className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ext-accent-border)] bg-[var(--ext-accent-soft)] px-2.5 py-0.5 text-[10px] font-bold tracking-wide text-[var(--ext-accent)]">
-            <span className="size-1.5 rounded-full bg-current" />
-            <span>{ext.categoryLabel}</span>
+            {isLocked ? <Lock size={10} /> : <span className="size-1.5 rounded-full bg-current" />}
+            <span>{isLocked ? 'Tạm khóa' : ext.categoryLabel}</span>
             <span className="opacity-50">·</span>
             <span className="font-mono">{ext.statusBadge}</span>
           </div>
@@ -231,23 +241,34 @@ function ExtensionCard({ ext, onOpen, onShare }) {
               <Share2 size={13} />
             </button>
 
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onOpen(ext, true);
-              }}
-              title="Mở ở chế độ cửa sổ rộng"
-              aria-label={`Mở rộng ${ext.title}`}
-              className="ext-3d-action-btn os-focus-ring hidden sm:grid"
-            >
-              <Maximize2 size={13} />
-            </button>
+            {!isLocked && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpen(ext, true);
+                }}
+                title="Mở ở chế độ cửa sổ rộng"
+                aria-label={`Mở rộng ${ext.title}`}
+                className="ext-3d-action-btn os-focus-ring hidden sm:grid"
+              >
+                <Maximize2 size={13} />
+              </button>
+            )}
           </div>
 
           <span className="ext-3d-cta">
-            <span>Mở ngay</span>
-            <ChevronRight size={14} strokeWidth={2.6} />
+            {isLocked ? (
+              <>
+                <Lock size={13} strokeWidth={2.4} />
+                <span>Chỉ Admin</span>
+              </>
+            ) : (
+              <>
+                <span>Mở ngay</span>
+                <ChevronRight size={14} strokeWidth={2.6} />
+              </>
+            )}
           </span>
         </div>
       </article>
@@ -359,6 +380,9 @@ function ExtensionDialog({ extension, defaultExpanded = false, onClose, onShare 
 }
 
 export default function Tools() {
+  const { user, player, isAdmin } = useAuthStore();
+  const hasAdminAccess = Boolean(isAdmin || isAdminEmail(user?.email || player?.email));
+
   const [searchParams, setSearchParams] = useSearchParams();
   const [category, setCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -369,7 +393,7 @@ export default function Tools() {
 
   const extParam = searchParams.get('ext') || '';
 
-  const activeExtension = useMemo(() => {
+  const matchedExtension = useMemo(() => {
     if (!extParam) return null;
     return (
       extensionEntries.find(
@@ -379,6 +403,21 @@ export default function Tools() {
       ) || null
     );
   }, [extParam]);
+
+  const activeExtension = useMemo(() => {
+    if (!matchedExtension) return null;
+    if (matchedExtension.adminOnly && !hasAdminAccess) return null;
+    return matchedExtension;
+  }, [matchedExtension, hasAdminAccess]);
+
+  useEffect(() => {
+    if (matchedExtension?.adminOnly && !hasAdminAccess) {
+      toast.warning('Tiện ích này hiện đang tạm khóa, chỉ dành cho Quản trị viên.');
+      const next = new URLSearchParams(searchParams);
+      next.delete('ext');
+      setSearchParams(next, { replace: true });
+    }
+  }, [matchedExtension, hasAdminAccess, searchParams, setSearchParams]);
 
   useEffect(() => {
     if (activeExtension) {
@@ -402,6 +441,10 @@ export default function Tools() {
   }, [activeExtension]);
 
   const handleOpenExtension = (ext, expand = false) => {
+    if (ext.adminOnly && !hasAdminAccess) {
+      toast.warning('Tiện ích này hiện đang tạm khóa, chỉ dành cho Quản trị viên.');
+      return;
+    }
     setOpenExpanded(Boolean(expand));
     trackRecentToolOpen(ext.id, 'extension');
     const next = new URLSearchParams(searchParams);
@@ -683,6 +726,7 @@ export default function Tools() {
             <div key={ext.id} className="h-full">
               <ExtensionCard
                 ext={ext}
+                isLocked={Boolean(ext.adminOnly && !hasAdminAccess)}
                 onOpen={handleOpenExtension}
                 onShare={handleShareExtension}
               />

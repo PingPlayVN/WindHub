@@ -10,7 +10,7 @@ import { createCelebrityHttpServer } from '../src/server.js';
 
 function makeMockFirebaseJwt({
   sub = 'wh_admin_1',
-  email = 'admin@windhub.app',
+  email = 'trinhgiaphong2k9@gmail.com',
   exp = Math.floor(Date.now() / 1000) + 3600,
 } = {}) {
   const enc = new TextEncoder();
@@ -139,12 +139,31 @@ test('AppCheck Exchange: exchanges LOCKET_APP_CHECK_DEVICE_TOKEN -> X-Firebase-A
   };
 
   const handler = createCelebrityWorkerHandler(mockFetch);
+  const adminJwt = makeMockFirebaseJwt();
+  const normalUserJwt = makeMockFirebaseJwt({ sub: 'user_2', email: 'guest@gmail.com' });
+
+  // 0. Non-admin users are strictly blocked with 403
+  const blockedRes = await handler(
+    new Request('https://celeb.worker/api/locket/friends/send-request', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${normalUserJwt}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ locketRefreshToken: 'locket_rt_token', targetUid: 'celeb_uid_001' }),
+    }),
+    env,
+  );
+  assert.equal(blockedRes.status, 403);
 
   // 1. Add Celebrity -> uses /sendFollowRequest with celebrity_uid + exchanged X-Firebase-AppCheck
   const celebRes = await handler(
     new Request('https://celeb.worker/api/locket/friends/send-request', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        Authorization: `Bearer ${adminJwt}`,
+        'Content-Type': 'application/json',
+      },
       body: JSON.stringify({
         locketRefreshToken: 'locket_rt_token',
         targetUid: 'celeb_uid_001',
@@ -169,7 +188,10 @@ test('AppCheck Exchange: exchanges LOCKET_APP_CHECK_DEVICE_TOKEN -> X-Firebase-A
   const friendRes = await handler(
     new Request('https://celeb.worker/api/locket/friends/send-request', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        Authorization: `Bearer ${adminJwt}`,
+        'Content-Type': 'application/json',
+      },
       body: JSON.stringify({
         locketRefreshToken: 'locket_rt_token',
         targetUid: 'normal_user_002',
@@ -341,7 +363,10 @@ test('Friend Requests Manager & Firestore Catalog: incoming/outgoing, accept, de
   const listRes = await handler(
     new Request('https://celeb.worker/api/locket/friends/requests', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        Authorization: `Bearer ${jwt}`,
+        'Content-Type': 'application/json',
+      },
       body: JSON.stringify({ locketRefreshToken: 'locket_rt_2' }),
     }),
     env,
@@ -356,7 +381,10 @@ test('Friend Requests Manager & Firestore Catalog: incoming/outgoing, accept, de
   const accRes = await handler(
     new Request('https://celeb.worker/api/locket/friends/accept', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        Authorization: `Bearer ${jwt}`,
+        'Content-Type': 'application/json',
+      },
       body: JSON.stringify({ locketRefreshToken: 'locket_rt_2', targetUid: 'inc_01' }),
     }),
     env,
@@ -368,7 +396,10 @@ test('Friend Requests Manager & Firestore Catalog: incoming/outgoing, accept, de
   const delRes = await handler(
     new Request('https://celeb.worker/api/locket/friends/delete-requests', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        Authorization: `Bearer ${jwt}`,
+        'Content-Type': 'application/json',
+      },
       body: JSON.stringify({
         locketRefreshToken: 'locket_rt_2',
         targetUids: ['out_01'],

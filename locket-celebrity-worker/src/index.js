@@ -54,35 +54,57 @@ function jsonResponse(data, status, corsHeaders) {
   });
 }
 
+const DEFAULT_ADMIN_EMAIL = 'trinhgiaphong2k9@gmail.com';
+
 function extractBearerToken(request) {
   const authHeader = request.headers.get('Authorization') || '';
   if (!authHeader.startsWith('Bearer ')) return '';
   return authHeader.slice(7).trim();
 }
 
-async function isAuthorizedForAppCheckAdmin(request, env, fetchFn) {
-  const collabKey = String(env.APPCHECK_COLLAB_KEY || '').trim();
-  const providedKey = String(request.headers.get('x-collab-key') || '').trim();
-  if (collabKey && providedKey && providedKey === collabKey) {
-    return true;
-  }
-
-  const bearer = extractBearerToken(request);
-  if (!bearer) return false;
-
-  const user = await verifyWindHubFirebaseToken(bearer, env, fetchFn).catch(() => null);
-  if (!user) return false;
-
-  const adminEmails = String(env.WINDHUB_ADMIN_EMAILS || '')
+function getAllowedAdminEmails(env = {}) {
+  const extra = String(env.WINDHUB_ADMIN_EMAILS || '')
     .split(',')
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean);
+  return new Set([DEFAULT_ADMIN_EMAIL, ...extra]);
+}
 
-  if (adminEmails.length === 0) {
-    // Nếu chưa giới hạn danh sách email thì tài khoản WindHub hợp lệ có thể cập nhật khi không bật collabKey
-    return !collabKey;
+async function verifyWindHubAdminRequest(request, env, fetchFn) {
+  const collabKey = String(env.APPCHECK_COLLAB_KEY || '').trim();
+  const providedKey = String(request.headers.get('x-collab-key') || '').trim();
+  if (collabKey && providedKey && providedKey === collabKey) {
+    return { ok: true, mode: 'collab-key' };
   }
-  return Boolean(user.email && adminEmails.includes(user.email.toLowerCase()));
+
+  const bearer = extractBearerToken(request);
+  if (!bearer) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Tiện ích đang tạm khóa, chỉ Quản trị viên WindHub mới được phép truy cập.',
+    };
+  }
+
+  const user = await verifyWindHubFirebaseToken(bearer, env, fetchFn).catch(() => null);
+  if (!user || !user.email) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Phiên Quản trị viên không hợp lệ hoặc đã hết hạn.',
+    };
+  }
+
+  const allowedEmails = getAllowedAdminEmails(env);
+  if (!allowedEmails.has(user.email.trim().toLowerCase())) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'Tiện ích đang tạm khóa, chỉ Quản trị viên WindHub mới được phép truy cập.',
+    };
+  }
+
+  return { ok: true, mode: 'windhub-admin', user };
 }
 
 export function createCelebrityWorkerHandler(fetchFn = fetch) {
@@ -116,6 +138,7 @@ export function createCelebrityWorkerHandler(fetchFn = fetch) {
             ok: true,
             service: 'locket-celebrity-worker',
             configured: {
+              adminOnlyMode: String(env.ADMIN_ONLY_MODE ?? 'true').toLowerCase() !== 'false',
               serviceAccount: Boolean(env.FIREBASE_SERVICE_ACCOUNT_JSON),
               encryptionSecret: Boolean(env.ENCRYPTION_SECRET),
               appCheckReady: appCheck.ready,
@@ -127,6 +150,19 @@ export function createCelebrityWorkerHandler(fetchFn = fetch) {
         );
       }
 
+      // Chế độ khóa nội bộ mặc định: Bắt buộc xác thực Admin WindHub cho toàn bộ API Celebrity & Kết bạn
+      const isAdminOnly = String(env.ADMIN_ONLY_MODE ?? 'true').toLowerCase() !== 'false';
+      if (isAdminOnly && path.startsWith('/api/')) {
+        const adminCheck = await verifyWindHubAdminRequest(request, env, fetchFn);
+        if (!adminCheck.ok) {
+          return jsonResponse(
+            { ok: false, error: adminCheck.error },
+            adminCheck.status || 403,
+            corsHeaders,
+          );
+        }
+      }
+
       // 2. AppCheck Status & Dynamic Apple DeviceCheck Registration
       if (request.method === 'GET' && path === '/api/appcheck/status') {
         const appCheck = await getAppCheckDiagnostics(env, fetchFn);
@@ -134,12 +170,12 @@ export function createCelebrityWorkerHandler(fetchFn = fetch) {
       }
 
       if (request.method === 'POST' && path === '/api/appcheck/register') {
-        const allowed = await isAuthorizedForAppCheckAdmin(request, env, fetchFn);
-        if (!allowed) {
+        const adminCheck = await verifyWindHubAdminRequest(request, env, fetchFn);
+        if (!adminCheck.ok) {
           return jsonResponse(
             {
               ok: false,
-              error: 'Không có quyền cập nhật DeviceCheck token (kiểm tra X-Collab-Key hoặc tài khoản Admin WindHub).',
+              error: 'Không có quyền cập nhật DeviceCheck token (cần X-Collab-Key hoặc tài khoản Admin WindHub).',
             },
             403,
             corsHeaders,

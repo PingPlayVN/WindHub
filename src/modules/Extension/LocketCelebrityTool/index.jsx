@@ -12,6 +12,7 @@ import {
   EyeOff,
   Inbox,
   KeyRound,
+  Lock,
   LogIn,
   LogOut,
   RefreshCw,
@@ -31,6 +32,7 @@ import {
 import { toast } from 'sonner';
 import { Button, EmptyState, LoadingState } from '@/components/os';
 import { ToolEmblem } from '@/components/studio/StudioPrimitives';
+import { isAdminEmail } from '@/services/auth';
 import { auth } from '@/services/firebase';
 import { useAuthStore } from '@/store/useAuthStore';
 
@@ -309,7 +311,10 @@ function FriendRequestRow({ item, direction, busyUid, onAccept, onDelete }) {
 }
 
 export default function LocketCelebrityTool() {
-  const { user: windhubUser } = useAuthStore();
+  const { user: windhubUser, player, isAdmin } = useAuthStore();
+  const hasAdminAccess = Boolean(
+    isAdmin || isAdminEmail(windhubUser?.email || player?.email)
+  );
 
   const [workerUrlInput, setWorkerUrlInput] = useState(() => getCelebrityWorkerBaseUrl());
   const [activeWorkerUrl, setActiveWorkerUrl] = useState(() => getCelebrityWorkerBaseUrl());
@@ -383,7 +388,12 @@ export default function LocketCelebrityTool() {
       return;
     }
     try {
-      const res = await fetch(`${baseUrl}/api/appcheck/status`);
+      const headers = {};
+      if (auth?.currentUser) {
+        const token = await auth.currentUser.getIdToken();
+        headers.Authorization = `Bearer ${token}`;
+      }
+      const res = await fetch(`${baseUrl}/api/appcheck/status`, { headers });
       const json = await res.json().catch(() => null);
       if (res.ok && json?.ok) {
         setAppCheckStatus(json.appCheck);
@@ -400,8 +410,13 @@ export default function LocketCelebrityTool() {
       if (!customBase) return;
       setLoadingDirectory(true);
       try {
+        const headers = {};
+        if (auth?.currentUser) {
+          const token = await auth.currentUser.getIdToken();
+          headers.Authorization = `Bearer ${token}`;
+        }
         const qs = forceRefresh ? '?refresh=1' : '';
-        const res = await fetch(`${customBase}/api/locket/celebrities/catalog${qs}`);
+        const res = await fetch(`${customBase}/api/locket/celebrities/catalog${qs}`, { headers });
         const json = await res.json().catch(() => ({}));
         if (res.ok && json.ok && Array.isArray(json.items)) {
           setDirectoryItems(json.items);
@@ -482,6 +497,9 @@ export default function LocketCelebrityTool() {
   );
 
   useEffect(() => {
+    if (!hasAdminAccess) {
+      return undefined;
+    }
     let cancelled = false;
     async function init() {
       setCheckingStatus(true);
@@ -523,6 +541,7 @@ export default function LocketCelebrityTool() {
       cancelled = true;
     };
   }, [
+    hasAdminAccess,
     windhubUser?.uid,
     activeWorkerUrl,
     directSession?.locketRefreshToken,
@@ -971,6 +990,20 @@ export default function LocketCelebrityTool() {
   }, [directoryItems, dirSearch]);
 
   const hasActiveSession = Boolean(directSession?.locketRefreshToken || linkedAccount);
+
+  if (!hasAdminAccess) {
+    return (
+      <div className="mx-auto max-w-lg py-10">
+        <div className="os-card rounded-3xl p-6 sm:p-8">
+          <EmptyState
+            icon={<Lock size={28} />}
+            title="Tiện ích tạm khóa — Chỉ dành cho Quản trị viên"
+            description="Locket Celebrity Hub hiện đang được khóa giới hạn nội bộ. Chỉ tài khoản Quản trị viên WindHub mới có quyền truy cập."
+          />
+        </div>
+      </div>
+    );
+  }
 
   if (checkingStatus) {
     return <LoadingState label="Đang khởi tạo hệ thống Celebrity & Kết bạn Locket..." />;
