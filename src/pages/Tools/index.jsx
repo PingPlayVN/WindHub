@@ -1,5 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -11,7 +10,6 @@ import {
   Layers,
   Lock,
   Maximize2,
-  Minimize2,
   Radar,
   ScanEye,
   Search,
@@ -23,17 +21,14 @@ import {
   Zap,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { Button, EmptyState, IconButton, LoadingState } from '@/components/os';
+import { Button, EmptyState, StudioFloatingWindow } from '@/components/os';
 import AnimatedContent from '@/components/ui/AnimatedContent';
-import { useGlobalAnimatedElements } from '@/components/ui/AnimatedContent/useGlobalAnimatedElements';
 import { ToolEmblem } from '@/components/studio/StudioPrimitives';
 import useRecentTools, { formatRelativeVisit, trackRecentToolOpen } from '@/hooks/useRecentTools';
 import { isAdminEmail } from '@/services/auth';
 import { useAuthStore } from '@/store/useAuthStore';
 import {
   SPRING_OS_SNAPPY,
-  modalBackdropVariants,
-  modalPanelVariants,
   pageTransitionVariants,
 } from '@/design-system/motion';
 
@@ -276,106 +271,38 @@ function ExtensionCard({ ext, isLocked = false, onOpen, onShare }) {
   );
 }
 
-function ExtensionDialog({ extension, defaultExpanded = false, onClose, onShare }) {
-  const [expanded, setExpanded] = useState(defaultExpanded);
-  const dialogBodyRef = useRef(null);
-  useGlobalAnimatedElements(dialogBodyRef, extension?.id || '');
-
-  useEffect(() => {
-    if (!extension) return undefined;
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') onClose?.();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [extension, onClose]);
-
-  if (!extension || typeof document === 'undefined') return null;
+function ExtensionDialog({
+  extension,
+  siblings = [],
+  defaultExpanded = false,
+  onSelectExtension,
+  onClose,
+  onShare,
+}) {
+  if (!extension) return null;
   const ExtComponent = extension.Component;
 
-  return createPortal(
-    <AnimatePresence>
-      <div className="fixed inset-0 z-[var(--z-modal)] flex items-end sm:items-center justify-center p-0 sm:p-4">
-        <motion.button
-          type="button"
-          aria-label="Đóng tiện ích"
-          variants={modalBackdropVariants}
-          initial="hidden"
-          animate="visible"
-          exit="exit"
-          onClick={onClose}
-          className="fixed inset-0 border-0 cursor-default bg-[var(--os-backdrop)] backdrop-blur-xs"
-        />
-
-        <motion.section
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="ext-dialog-title"
-          variants={modalPanelVariants}
-          initial="hidden"
-          animate="visible"
-          exit="exit"
-          className={`os-floating-surface relative z-10 flex flex-col overflow-hidden text-[var(--os-text-primary)] transition-[max-width,height] duration-200 ${
-            expanded
-              ? 'h-[96dvh] w-full max-w-[97vw] rounded-t-[var(--radius-xl)] sm:rounded-[var(--radius-xl)]'
-              : 'max-h-[92dvh] sm:max-h-[90vh] w-full max-w-5xl rounded-t-[var(--radius-xl)] sm:rounded-[var(--radius-xl)]'
-          }`}
-        >
-          <header className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--os-border-subtle)] bg-[var(--os-surface-1)]/95 px-4 sm:px-5 py-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="flex size-8.5 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--os-accent-border)] bg-[var(--os-accent-soft)] text-[var(--os-accent)]">
-                <ToolEmblem variant={extension.emblem} size={17} />
-              </span>
-              <div className="min-w-0">
-                <span className="block truncate font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--os-text-muted)]">
-                  {extension.categoryLabel} · {extension.statusBadge}
-                </span>
-                <h2
-                  id="ext-dialog-title"
-                  className="truncate text-sm sm:text-base font-bold text-[var(--os-text-primary)]"
-                >
-                  {extension.title}
-                </h2>
-              </div>
-            </div>
-
-            <div className="flex shrink-0 items-center gap-1.5">
-              <IconButton
-                label="Sao chép liên kết tiện ích"
-                size="sm"
-                variant="subtle"
-                onClick={() => onShare(extension)}
-              >
-                <Share2 size={15} />
-              </IconButton>
-              <IconButton
-                label={expanded ? 'Thu nhỏ cửa sổ' : 'Phóng to cửa sổ'}
-                size="sm"
-                variant="subtle"
-                onClick={() => setExpanded((v) => !v)}
-                className="hidden sm:inline-flex"
-              >
-                {expanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
-              </IconButton>
-              <IconButton label="Đóng tiện ích (Esc)" size="sm" variant="subtle" onClick={onClose}>
-                <X size={17} />
-              </IconButton>
-            </div>
-          </header>
-
-          <div
-            ref={dialogBodyRef}
-            data-animated-scroller="true"
-            className="min-h-0 flex-1 overflow-y-auto custom-scrollbar bg-[var(--os-bg)] p-3.5 sm:p-6 pb-[max(1rem,var(--safe-bottom))] text-[var(--os-text-primary)]"
-          >
-            <Suspense fallback={<LoadingState label={`Đang mở ${extension.title}...`} />}>
-              <ExtComponent embedded />
-            </Suspense>
-          </div>
-        </motion.section>
-      </div>
-    </AnimatePresence>,
-    document.body
+  return (
+    <StudioFloatingWindow
+      open={Boolean(extension)}
+      itemId={extension.id}
+      title={extension.title}
+      categoryLabel={extension.categoryLabel}
+      statusBadge={extension.statusBadge}
+      protocolNote={extension.protocolNote}
+      tags={extension.tags}
+      emblem={extension.emblem}
+      accent={extension.accent || 'orange'}
+      defaultExpanded={defaultExpanded}
+      maxWidthClass="max-w-5xl"
+      siblings={siblings}
+      onSelectSibling={onSelectExtension}
+      onShare={onShare ? () => onShare(extension) : undefined}
+      onClose={onClose}
+      loadingLabel={`Đang mở ${extension.title}...`}
+    >
+      <ExtComponent embedded />
+    </StudioFloatingWindow>
   );
 }
 
@@ -757,9 +684,11 @@ export default function Tools() {
 
       {activeExtension && (
         <ExtensionDialog
-          key={`${activeExtension.id}-${openExpanded}`}
+          key={`ext-win-${openExpanded}`}
           extension={activeExtension}
+          siblings={extensionEntries.filter((e) => !e.adminOnly || hasAdminAccess)}
           defaultExpanded={openExpanded}
+          onSelectExtension={(ext) => handleOpenExtension(ext, openExpanded)}
           onClose={handleCloseExtension}
           onShare={handleShareExtension}
         />

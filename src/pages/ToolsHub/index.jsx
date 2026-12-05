@@ -566,6 +566,8 @@ export default function ToolsHub() {
       {selectedTool && (
         <ToolDialog
           tool={selectedTool}
+          siblings={toolEntries.filter((t) => !t.isLocked && !t.isDirectLink)}
+          onSelectTool={handleOpenTool}
           onClose={handleCloseTool}
           onShare={(t) => setSharingTool(t)}
         />

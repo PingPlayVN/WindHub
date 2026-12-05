@@ -430,3 +430,145 @@
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
+
+/* ============================================================================
+   SPATIAL STUDIO FLOATING WINDOW (Shared by ToolsHub & Cloud Extensions)
+   Two-layer acrylic/obsidian bezel + recessed studio viewport + accent corona.
+   ============================================================================ */
+.os-studio-window {
+  --win-accent: var(--os-accent);
+  --win-accent-soft: var(--os-accent-soft);
+  --win-accent-border: var(--os-accent-border);
+  --win-glow: rgba(249, 115, 22, 0.16);
+
+  position: relative;
+  isolation: isolate;
+  background:
+    radial-gradient(65% 110px at 18% 0%, var(--win-glow), transparent 75%),
+    linear-gradient(180deg, var(--os-surface-2) 0%, var(--os-surface-3) 100%);
+  border: 1px solid var(--os-border-strong);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 24px 64px -12px rgba(15, 23, 42, 0.24),
+    0 8px 24px -6px rgba(15, 23, 42, 0.12);
+  backdrop-filter: blur(24px) saturate(165%);
+  -webkit-backdrop-filter: blur(24px) saturate(165%);
+}
+
+.dark .os-studio-window,
+[data-theme="dark"] .os-studio-window {
+  background:
+    radial-gradient(60% 120px at 18% 0%, var(--win-glow), transparent 78%),
+    linear-gradient(180deg, rgba(22, 24, 30, 0.96) 0%, rgba(10, 11, 15, 0.98) 100%);
+  border-color: rgba(255, 255, 255, 0.15);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 0 0 1px rgba(0, 0, 0, 0.75),
+    0 32px 80px -12px rgba(0, 0, 0, 0.88),
+    0 12px 32px -8px rgba(0, 0, 0, 0.72);
+}
+
+/* Per-Tool / Per-Extension Accent Variants (Light + Dark WCAG AA) */
+.os-studio-window[data-window-accent="sky"] {
+  --win-accent: #0284c7;
+  --win-accent-soft: rgba(2, 132, 199, 0.12);
+  --win-accent-border: rgba(2, 132, 199, 0.28);
+  --win-glow: rgba(14, 165, 233, 0.18);
+}
+.dark .os-studio-window[data-window-accent="sky"],
+[data-theme="dark"] .os-studio-window[data-window-accent="sky"] {
+  --win-accent: #38bdf8;
+  --win-accent-soft: rgba(56, 189, 248, 0.15);
+  --win-accent-border: rgba(56, 189, 248, 0.34);
+  --win-glow: rgba(56, 189, 248, 0.22);
+}
+
+.os-studio-window[data-window-accent="emerald"] {
+  --win-accent: #059669;
+  --win-accent-soft: rgba(5, 150, 105, 0.12);
+  --win-accent-border: rgba(5, 150, 105, 0.28);
+  --win-glow: rgba(16, 185, 129, 0.18);
+}
+.dark .os-studio-window[data-window-accent="emerald"],
+[data-theme="dark"] .os-studio-window[data-window-accent="emerald"] {
+  --win-accent: #34d399;
+  --win-accent-soft: rgba(52, 211, 153, 0.15);
+  --win-accent-border: rgba(52, 211, 153, 0.34);
+  --win-glow: rgba(52, 211, 153, 0.22);
+}
+
+.os-studio-window[data-window-accent="violet"] {
+  --win-accent: #7c3aed;
+  --win-accent-soft: rgba(124, 58, 237, 0.12);
+  --win-accent-border: rgba(124, 58, 237, 0.28);
+  --win-glow: rgba(139, 92, 246, 0.18);
+}
+.dark .os-studio-window[data-window-accent="violet"],
+[data-theme="dark"] .os-studio-window[data-window-accent="violet"] {
+  --win-accent: #c084fc;
+  --win-accent-soft: rgba(192, 132, 252, 0.16);
+  --win-accent-border: rgba(192, 132, 252, 0.34);
+  --win-glow: rgba(192, 132, 252, 0.24);
+}
+
+.os-studio-window[data-window-accent="amber"],
+.os-studio-window[data-window-accent="orange"] {
+  --win-accent: #d97706;
+  --win-accent-soft: rgba(217, 119, 6, 0.12);
+  --win-accent-border: rgba(217, 119, 6, 0.28);
+  --win-glow: rgba(245, 158, 11, 0.18);
+}
+.dark .os-studio-window[data-window-accent="amber"],
+[data-theme="dark"] .os-studio-window[data-window-accent="amber"],
+.dark .os-studio-window[data-window-accent="orange"],
+[data-theme="dark"] .os-studio-window[data-window-accent="orange"] {
+  --win-accent: #fbbf24;
+  --win-accent-soft: rgba(251, 191, 36, 0.15);
+  --win-accent-border: rgba(251, 191, 36, 0.34);
+  --win-glow: rgba(251, 191, 36, 0.22);
+}
+
+.os-studio-top-beam {
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  left: 10%;
+  right: 10%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, var(--win-accent) 50%, transparent 100%);
+  opacity: 0.75;
+}
+
+.os-studio-emblem {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--win-accent-border);
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.24), transparent),
+    var(--win-accent-soft);
+  color: var(--win-accent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 6px 16px -6px var(--win-glow);
+}
+
+.os-studio-viewport {
+  position: relative;
+  background:
+    radial-gradient(55% 160px at 50% 0%, var(--win-accent-soft), transparent 72%),
+    var(--os-bg);
+  border: 1px solid var(--os-border-default);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.dark .os-studio-viewport,
+[data-theme="dark"] .os-studio-viewport {
+  background:
+    radial-gradient(50% 180px at 50% 0%, var(--win-accent-soft), transparent 75%),
+    #07080b;
+  border-color: rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}

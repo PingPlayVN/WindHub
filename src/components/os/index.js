@@ -20,4 +20,5 @@ export { default as SettingsGroup } from './SettingsGroup';
 export { default as ThemeSelector } from './ThemeSelector';
 export { default as CommandPalette } from './CommandPalette';
 export { default as WindHubLogo } from './WindHubLogo';
+export { default as StudioFloatingWindow } from './StudioFloatingWindow';
 export { default as AnimatedContent } from '@/components/ui/AnimatedContent';
