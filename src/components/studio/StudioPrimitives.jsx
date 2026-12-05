@@ -189,19 +189,19 @@ export function StudioWorkspaceHeader({
   }[tone] || 'border-[var(--os-accent-border)] bg-[var(--os-accent-soft)] text-[var(--os-accent)]';
 
   return (
-    <div className="flex flex-col gap-4 border-b border-[var(--os-border-subtle)] pb-4 sm:flex-row sm:items-start sm:justify-between">
-      <div className="flex items-start gap-3.5 min-w-0">
+    <div className="flex flex-col gap-3 border-b border-[var(--os-border-subtle)] pb-3.5 sm:flex-row sm:items-start sm:justify-between sm:gap-4 sm:pb-4">
+      <div className="flex min-w-0 items-start gap-3.5">
         {emblemVariant && (
           <span
-            className={`mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-[var(--radius-md)] border ${toneStyles}`}
+            className={`mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-[var(--radius-md)] border [.os-studio-window_&]:hidden [.os-studio-window_&]:sm:flex ${toneStyles}`}
           >
             <ToolEmblem variant={emblemVariant} size={22} />
           </span>
         )}
         <div className="min-w-0">
           {eyebrow && (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[var(--os-text-muted)]">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 [.os-studio-window_&]:hidden [.os-studio-window_&]:sm:flex">
+              <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--os-text-muted)]">
                 {eyebrow}
               </span>
               {badges.map((badge) => (
@@ -214,11 +214,11 @@ export function StudioWorkspaceHeader({
               ))}
             </div>
           )}
-          <h3 className="mt-0.5 text-lg sm:text-xl font-extrabold tracking-tight text-[var(--os-text-primary)]">
+          <h3 className="mt-0.5 text-lg sm:text-xl font-extrabold tracking-tight text-[var(--os-text-primary)] [.os-studio-window_&]:hidden [.os-studio-window_&]:sm:block">
             {title}
           </h3>
           {description && (
-            <p className="mt-1 max-w-2xl text-xs sm:text-sm leading-relaxed text-[var(--os-text-secondary)]">
+            <p className="max-w-2xl text-xs sm:text-sm sm:mt-1 leading-relaxed text-[var(--os-text-secondary)]">
               {description}
             </p>
           )}
@@ -226,7 +226,7 @@ export function StudioWorkspaceHeader({
       </div>
 
       {actions && (
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="flex w-full sm:w-auto shrink-0 flex-wrap items-center gap-1.5 sm:gap-2 [&>*]:flex-1 sm:[&>*]:flex-initial">
           {actions}
         </div>
       )}

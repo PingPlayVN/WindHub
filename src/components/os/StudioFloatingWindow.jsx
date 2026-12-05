@@ -10,24 +10,24 @@ import { ToolEmblem } from '@/components/studio/StudioPrimitives';
 const studioWindowVariants = {
   hidden: {
     opacity: 0,
-    scale: 0.965,
-    y: 18,
+    scale: 0.97,
+    y: 20,
   },
   visible: {
     opacity: 1,
     scale: 1,
     y: 0,
     transition: {
-      duration: 0.28,
+      duration: 0.26,
       ease: [0.22, 1, 0.36, 1],
     },
   },
   exit: {
     opacity: 0,
-    scale: 0.98,
-    y: 10,
+    scale: 0.985,
+    y: 12,
     transition: {
-      duration: 0.18,
+      duration: 0.17,
       ease: [0.55, 0, 1, 0.45],
     },
   },
@@ -36,6 +36,8 @@ const studioWindowVariants = {
 /**
  * Spatial WindOS Studio Floating Window dùng chung cho cả Kho Công cụ (`ToolDialog`)
  * và Tiện ích mở rộng (`ExtensionDialog`).
+ * - Mobile (< 640px): Bottom sheet tràn viền chuẩn OS, không viền kép, tối đa diện tích hiển thị.
+ * - Desktop (>= 640px): Cửa sổ kính 2 lớp có dock chuyển nhanh và thanh trạng thái đáy.
  */
 export default function StudioFloatingWindow({
   open = true,
@@ -65,7 +67,6 @@ export default function StudioFloatingWindow({
 
   useGlobalAnimatedElements(viewportRef, itemId);
 
-  // Lock background scroll & restore focus to trigger element when closed
   useEffect(() => {
     if (!open || typeof document === 'undefined') return undefined;
     const previouslyFocused = document.activeElement;
@@ -94,7 +95,6 @@ export default function StudioFloatingWindow({
     };
   }, [open, onClose]);
 
-  // Reset scroll position when switching between sibling tools/extensions inside the window
   useEffect(() => {
     if (viewportRef.current) {
       viewportRef.current.scrollTop = 0;
@@ -104,7 +104,7 @@ export default function StudioFloatingWindow({
   const handleViewportScroll = (e) => {
     const el = e.currentTarget;
     const maxScroll = el.scrollHeight - el.clientHeight;
-    if (maxScroll <= 4) {
+    if (maxScroll <= 8) {
       if (scrollProgress !== 0) setScrollProgress(0);
       return;
     }
@@ -132,7 +132,7 @@ export default function StudioFloatingWindow({
           className="fixed inset-0 border-0 cursor-default bg-[var(--os-backdrop)] backdrop-blur-md"
         />
 
-        {/* Spatial Two-Layer Bezel Window */}
+        {/* Spatial Window (Full-bleed Sheet on Mobile, Two-Layer Bezel on Desktop) */}
         <motion.section
           ref={panelRef}
           role="dialog"
@@ -144,18 +144,18 @@ export default function StudioFloatingWindow({
           initial="hidden"
           animate="visible"
           exit="exit"
-          className={`os-studio-window relative z-10 flex w-full flex-col overflow-hidden text-[var(--os-text-primary)] outline-none sm:p-1.5 transition-[max-width,height] duration-200 ${
+          className={`os-studio-window relative z-10 flex w-full flex-col overflow-hidden text-[var(--os-text-primary)] outline-none border-x-0 border-b-0 sm:border sm:p-1.5 transition-[max-width,height] duration-200 ${
             expanded
-              ? 'h-[97dvh] max-w-[98.5vw] rounded-t-[var(--radius-2xl)] sm:h-[96dvh] sm:rounded-[var(--radius-2xl)]'
-              : `max-h-[94dvh] sm:h-[89vh] sm:max-h-[890px] ${maxWidthClass} rounded-t-[var(--radius-2xl)] sm:rounded-[var(--radius-2xl)]`
+              ? 'h-[96dvh] max-w-full rounded-t-[24px] sm:h-[96dvh] sm:max-w-[98.5vw] sm:rounded-[var(--radius-2xl)]'
+              : `h-[92dvh] max-h-[92dvh] sm:h-[89vh] sm:max-h-[890px] ${maxWidthClass} rounded-t-[24px] sm:rounded-[var(--radius-2xl)]`
           }`}
         >
           {/* Specular Top Accent Beam */}
           <div className="os-studio-top-beam" aria-hidden="true" />
 
-          {/* Mobile Drag Handle Indicator */}
+          {/* Mobile Drag Handle */}
           <div className="flex justify-center pt-2 pb-0.5 sm:hidden" aria-hidden="true">
-            <span className="h-1 w-10 rounded-full bg-[var(--os-border-strong)]" />
+            <span className="h-1 w-9 rounded-full bg-[var(--os-border-strong)]" />
           </div>
 
           {/* 1. SPATIAL STUDIO COMMAND TITLEBAR */}
@@ -165,23 +165,23 @@ export default function StudioFloatingWindow({
                 setExpanded((v) => !v);
               }
             }}
-            className="flex shrink-0 items-center justify-between gap-2.5 px-3.5 py-2.5 sm:px-3.5 sm:py-2 select-none"
+            className="flex shrink-0 items-center justify-between gap-2.5 px-3.5 pt-1.5 pb-2.5 sm:px-3.5 sm:py-2 select-none"
           >
-            {/* Left: Glowing Squircle Emblem + Title + Live Badge */}
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="os-studio-emblem size-9.5 sm:size-10 shrink-0">
-                <ToolEmblem variant={emblem} size={19} />
+            {/* Left: Glowing Squircle Emblem + Clean Vietnamese Typography */}
+            <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
+              <span className="os-studio-emblem size-9 sm:size-10 shrink-0">
+                <ToolEmblem variant={emblem} size={18} />
               </span>
 
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.13em] text-[var(--win-accent)]">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 overflow-hidden">
+                  <span className="inline-flex shrink-0 items-center gap-1 font-sans text-[10px] font-bold uppercase tracking-wider text-[var(--win-accent)]">
                     <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
-                    <span>{categoryLabel}</span>
+                    <span className="truncate">{categoryLabel}</span>
                   </span>
 
                   {statusBadge ? (
-                    <span className="rounded-full border border-[var(--win-accent-border)] bg-[var(--win-accent-soft)] px-2 py-0.2 font-mono text-[10px] font-bold text-[var(--win-accent)]">
+                    <span className="shrink-0 rounded-full border border-[var(--win-accent-border)] bg-[var(--win-accent-soft)] px-2 py-0.2 font-mono text-[9.5px] font-bold text-[var(--win-accent)]">
                       {statusBadge}
                     </span>
                   ) : null}
@@ -189,14 +189,14 @@ export default function StudioFloatingWindow({
 
                 <h2
                   id={titleId}
-                  className="truncate font-display text-sm sm:text-[16px] font-extrabold leading-tight tracking-tight text-[var(--os-text-primary)]"
+                  className="mt-0.5 truncate font-display text-[15px] sm:text-base font-extrabold leading-snug tracking-tight text-[var(--os-text-primary)]"
                 >
                   {title}
                 </h2>
               </div>
             </div>
 
-            {/* Center: Desktop Quick-Switcher Dock between Sibling Tools/Extensions */}
+            {/* Center: Desktop Quick-Switcher Dock (xl+) */}
             {hasSiblings && (
               <nav
                 aria-label="Chuyển nhanh không gian làm việc"
@@ -227,7 +227,7 @@ export default function StudioFloatingWindow({
                       <ToolEmblem
                         variant={sib.emblem || emblem}
                         size={12}
-                        className={`relative z-10 ${isCurrent ? 'text-[var(--win-accent)]' : 'opacity-70'}`}
+                        className={`relative z-10 shrink-0 ${isCurrent ? 'text-[var(--win-accent)]' : 'opacity-70'}`}
                       />
                       <span className="relative z-10 max-w-[118px] truncate">{sib.title}</span>
                     </button>
@@ -236,8 +236,8 @@ export default function StudioFloatingWindow({
               </nav>
             )}
 
-            {/* Right: Unified Tactile Window Control Capsule */}
-            <div className="flex shrink-0 items-center gap-1.5">
+            {/* Right: Tactile Window Control Capsule */}
+            <div className="flex shrink-0 items-center">
               <div className="flex items-center gap-0.5 rounded-full border border-[var(--os-border-default)] bg-[var(--os-surface-1)]/85 p-1 shadow-2xs">
                 {onShare && (
                   <button
@@ -245,9 +245,9 @@ export default function StudioFloatingWindow({
                     onClick={onShare}
                     title="Chia sẻ liên kết trực tiếp"
                     aria-label={`Chia sẻ ${title}`}
-                    className="os-focus-ring inline-flex h-7.5 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-bold text-[var(--os-text-secondary)] hover:bg-[var(--os-surface-hover)] hover:text-[var(--os-text-primary)] transition-colors cursor-pointer"
+                    className="os-focus-ring inline-flex size-8 md:h-7.5 md:w-auto items-center justify-center gap-1.5 rounded-full md:px-2.5 text-[11px] font-bold text-[var(--os-text-secondary)] hover:bg-[var(--os-surface-hover)] hover:text-[var(--os-text-primary)] transition-colors cursor-pointer"
                   >
-                    <Share2 size={13.5} />
+                    <Share2 size={14} />
                     <span className="hidden md:inline">Chia sẻ</span>
                   </button>
                 )}
@@ -264,7 +264,7 @@ export default function StudioFloatingWindow({
                 </button>
 
                 <span
-                  className="hidden sm:block mx-0.5 h-4 w-px bg-[var(--os-border-default)]"
+                  className="mx-0.5 h-4 w-px bg-[var(--os-border-default)]"
                   aria-hidden="true"
                 />
 
@@ -273,7 +273,7 @@ export default function StudioFloatingWindow({
                   onClick={onClose}
                   title="Đóng cửa sổ (Esc)"
                   aria-label="Đóng cửa sổ (Esc)"
-                  className="os-focus-ring inline-flex size-7.5 items-center justify-center rounded-full text-[var(--os-text-secondary)] hover:bg-[var(--os-danger-soft)] hover:text-[var(--os-danger)] transition-colors cursor-pointer"
+                  className="os-focus-ring inline-flex size-8 sm:size-7.5 items-center justify-center rounded-full text-[var(--os-text-secondary)] hover:bg-[var(--os-danger-soft)] hover:text-[var(--os-danger)] transition-colors cursor-pointer"
                 >
                   <X size={15} strokeWidth={2.4} />
                 </button>
@@ -281,9 +281,9 @@ export default function StudioFloatingWindow({
             </div>
           </header>
 
-          {/* Compact Sibling Strip for Mobile / Tablet (< xl) */}
+          {/* Tablet Quick-Switcher Strip (md -> xl only, hidden on phones to preserve viewport height & prevent cut-off clutter) */}
           {hasSiblings && (
-            <div className="flex xl:hidden items-center gap-1.5 overflow-x-auto no-scrollbar border-t border-[var(--os-border-subtle)] px-3.5 py-1.5 sm:border-t-0 sm:pt-0 sm:pb-1.5">
+            <div className="hidden md:flex xl:hidden items-center gap-1.5 overflow-x-auto no-scrollbar px-3.5 pb-1.5 [mask-image:linear-gradient(90deg,#000_0%,#000_calc(100%-24px),transparent_100%)]">
               {siblings.map((sib) => {
                 const isCurrent = sib.id === itemId;
                 return (
@@ -300,7 +300,7 @@ export default function StudioFloatingWindow({
                     }`}
                   >
                     <ToolEmblem variant={sib.emblem || emblem} size={11} />
-                    <span className="max-w-[130px] truncate">{sib.title}</span>
+                    <span className="max-w-[140px] truncate">{sib.title}</span>
                   </button>
                 );
               })}
@@ -309,13 +309,13 @@ export default function StudioFloatingWindow({
 
           {/* 2. RECESSED INNER STUDIO CANVAS VIEWPORT */}
           <div className="os-studio-viewport relative min-h-0 flex-1 flex flex-col overflow-hidden sm:rounded-[calc(var(--radius-2xl)-7px)]">
-            {/* Live Top Scroll Progress Hairline */}
+            {/* Subtle Softened Scroll Progress Hairline */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[2px] origin-left bg-[var(--win-accent)] transition-transform duration-150"
+              className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[1.5px] origin-left bg-gradient-to-r from-[var(--win-accent)]/40 via-[var(--win-accent)] to-[var(--win-accent)]/30 transition-transform duration-150"
               style={{
                 transform: `scaleX(${scrollProgress})`,
-                opacity: scrollProgress > 0.01 ? 0.85 : 0,
+                opacity: scrollProgress > 0.02 ? 0.65 : 0,
               }}
             />
 
@@ -323,7 +323,7 @@ export default function StudioFloatingWindow({
               ref={viewportRef}
               onScroll={handleViewportScroll}
               data-animated-scroller="true"
-              className="min-h-0 flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-6 pb-[max(1rem,var(--safe-bottom))] text-[var(--os-text-primary)]"
+              className="min-h-0 flex-1 overflow-y-auto overscroll-contain custom-scrollbar px-3 py-3.5 sm:p-5 md:p-6 pb-[max(1.25rem,var(--safe-bottom))] text-[var(--os-text-primary)]"
             >
               <Suspense fallback={<LoadingState label={loadingLabel} />}>{children}</Suspense>
             </div>
@@ -346,7 +346,7 @@ export default function StudioFloatingWindow({
                     {tags.slice(0, 3).map((tag) => (
                       <span
                         key={tag}
-                        className="inline-flex items-center gap-1 font-mono text-[10px] text-[var(--os-text-muted)]"
+                        className="inline-flex items-center gap-1 text-[10px] font-medium text-[var(--os-text-muted)]"
                       >
                         <Sparkles size={9} className="opacity-60" />
                         <span>{tag}</span>
@@ -357,11 +357,11 @@ export default function StudioFloatingWindow({
               )}
             </div>
 
-            <div className="flex shrink-0 items-center gap-2 font-mono text-[10px]">
+            <div className="flex shrink-0 items-center gap-2 text-[10px]">
               <span className="hidden lg:inline opacity-75">Đúp thanh tiêu đề để phóng to</span>
-              <span className="inline-flex items-center gap-1 rounded-md border border-[var(--os-border-default)] bg-[var(--os-surface-1)]/75 px-1.5 py-0.2 text-[var(--os-text-secondary)]">
+              <span className="inline-flex items-center gap-1 rounded-md border border-[var(--os-border-default)] bg-[var(--os-surface-1)]/75 px-1.5 py-0.2 font-mono text-[var(--os-text-secondary)]">
                 <span>ESC</span>
-                <span className="opacity-65">Đóng</span>
+                <span className="font-sans opacity-75">Đóng</span>
               </span>
             </div>
           </footer>

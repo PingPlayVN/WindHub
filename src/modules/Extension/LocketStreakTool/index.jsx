@@ -44,7 +44,9 @@ function getDisplayHost(siteUrl) {
   try {
     const h = new URL(siteUrl).host;
     if (h && !h.includes('localhost') && !h.includes('127.0.0.1')) return h;
-  } catch {}
+  } catch {
+    // Fallback to default host
+  }
   return 'windhub.vercel.app';
 }
 
@@ -85,12 +87,12 @@ function StreakTimePicker({ value, onChange, label = 'Giờ hẹn giữ chuỗi 
 
   return (
     <div className="rounded-[var(--radius-md)] border border-[var(--os-border-default)] bg-[var(--os-surface-2)]/80 p-3.5 space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--os-text-primary)]">
-          <Clock3 size={14} className="text-amber-500" />
-          {label}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold text-[var(--os-text-primary)]">
+          <Clock3 size={14} className="shrink-0 text-amber-500" />
+          <span className="truncate">{label}</span>
         </span>
-        <span className="rounded-full border border-amber-500/30 bg-amber-500/12 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-500">
+        <span className="shrink-0 whitespace-nowrap rounded-full border border-amber-500/30 bg-amber-500/12 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-500">
           GMT+7 · VN
         </span>
       </div>
@@ -205,11 +207,11 @@ function WindHubStreakTicketPreview({ username, displayName, scheduleTime, strea
   const host = getDisplayHost(siteUrl);
 
   return (
-    <div className="rounded-2xl bg-gradient-to-br from-[#FBECE1] via-[#F6DFCF] to-[#F2D1BE] p-3.5 text-[#231B18] shadow-inner select-none">
+    <div className="rounded-2xl bg-gradient-to-br from-[#FBECE1] via-[#F6DFCF] to-[#F2D1BE] p-2.5 sm:p-3.5 text-[#231B18] shadow-inner select-none">
       <div className="overflow-hidden rounded-2xl bg-white shadow-md">
         {/* Dark striped header */}
         <div
-          className="flex items-center justify-between gap-2 px-4 py-3 text-white"
+          className="flex items-center justify-between gap-2 px-3.5 sm:px-4 py-2.5 sm:py-3 text-white"
           style={{
             backgroundImage:
               'repeating-linear-gradient(125deg, rgba(255,255,255,0.04) 0px, rgba(255,255,255,0.04) 8px, transparent 8px, transparent 16px), linear-gradient(135deg, #2D1912, #21110C)',
@@ -257,21 +259,31 @@ function WindHubStreakTicketPreview({ username, displayName, scheduleTime, strea
             </span>
           </p>
 
-          <div className="grid grid-cols-3 gap-2 rounded-xl border border-[#F1E4DC] bg-[#FCF7F4] px-3 py-2 text-[10px]">
+          <div className="grid grid-cols-3 gap-1.5 sm:gap-2 rounded-xl border border-[#F1E4DC] bg-[#FCF7F4] px-2.5 sm:px-3 py-2 text-[10px]">
             <div className="min-w-0">
-              <span className="block font-bold uppercase tracking-wider text-[#8C7E76]">Tài khoản</span>
-              <strong className="mt-0.5 block truncate text-xs text-[#2A201D]">{handle}</strong>
-            </div>
-            <div>
-              <span className="block font-bold uppercase tracking-wider text-[#8C7E76]">Chuỗi hiện tại</span>
-              <strong className="mt-0.5 inline-flex items-center gap-1 text-xs text-[#2A201D]">
-                <Flame size={12} className="text-[#F29C1F]" fill="currentColor" />
-                {safeStreak} ngày
+              <span className="block truncate font-bold uppercase tracking-wide text-[#8C7E76]">
+                Tài khoản
+              </span>
+              <strong className="mt-0.5 block truncate text-[11px] sm:text-xs text-[#2A201D]">
+                {handle}
               </strong>
             </div>
-            <div>
-              <span className="block font-bold uppercase tracking-wider text-[#8C7E76]">Khung giờ</span>
-              <strong className="mt-0.5 block font-mono text-xs text-[#2A201D]">{scheduleTime}</strong>
+            <div className="min-w-0">
+              <span className="block truncate font-bold uppercase tracking-wide text-[#8C7E76]">
+                Chuỗi
+              </span>
+              <strong className="mt-0.5 inline-flex items-center gap-1 text-[11px] sm:text-xs text-[#2A201D]">
+                <Flame size={12} className="shrink-0 text-[#F29C1F]" fill="currentColor" />
+                <span className="truncate">{safeStreak} ngày</span>
+              </strong>
+            </div>
+            <div className="min-w-0">
+              <span className="block truncate font-bold uppercase tracking-wide text-[#8C7E76]">
+                Khung giờ
+              </span>
+              <strong className="mt-0.5 block font-mono text-[11px] sm:text-xs text-[#2A201D]">
+                {scheduleTime}
+              </strong>
             </div>
           </div>
         </div>
@@ -320,7 +332,9 @@ function saveStoredWorkerUrl(url) {
     const cleaned = String(url || '').trim().replace(/\/+$/, '');
     if (cleaned) localStorage.setItem(WORKER_STORAGE_KEY, cleaned);
     else localStorage.removeItem(WORKER_STORAGE_KEY);
-  } catch {}
+  } catch {
+    // Ignore storage quota errors
+  }
 }
 
 async function getWindHubIdToken() {
@@ -331,7 +345,7 @@ async function getWindHubIdToken() {
   return current.getIdToken();
 }
 
-function LocketStreakWorkspace() {
+function LocketStreakWorkspace({ embedded = false }) {
   const user = useAuthStore((s) => s.user);
   const [workerUrl, setWorkerUrl] = useState(readStoredWorkerUrl);
   const [showWorkerConfig, setShowWorkerConfig] = useState(false);
@@ -401,12 +415,16 @@ function LocketStreakWorkspace() {
   }, [workerUrl]);
 
   useEffect(() => {
-    if (user) {
-      fetchStatus();
-    } else {
-      setConnected(false);
-      setAccount(null);
-    }
+    if (!user) return undefined;
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) {
+        void fetchStatus();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [user, fetchStatus]);
 
   const handleGoogleSignIn = async () => {
@@ -569,28 +587,41 @@ function LocketStreakWorkspace() {
   };
 
   return (
-    <div className="space-y-4">
-      {/* Header / Security Banner */}
-      <div className="rounded-[var(--radius-lg)] border border-[var(--os-border-default)] bg-[var(--os-surface-2)] p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <span className="flex size-10 items-center justify-center rounded-[var(--radius-sm)] border border-amber-500/30 bg-amber-500/15 text-amber-500">
-              <Flame size={20} />
-            </span>
-            <div>
-              <h3 className="text-sm font-bold text-[var(--os-text-primary)]">
-                Liên kết Locket & Giữ Chuỗi Tự Động
-              </h3>
-              <p className="text-xs text-[var(--os-text-secondary)]">
-                Xác thực qua Render Backend · Mã hóa AES-256-GCM lưu trên Firebase Firestore
-              </p>
+    <div className="space-y-3.5 sm:space-y-4">
+      {/* Header / Compact Backend Endpoint Bar */}
+      <div
+        className={`rounded-[var(--radius-lg)] border border-[var(--os-border-default)] bg-[var(--os-surface-2)] ${
+          embedded ? 'px-3.5 py-2.5' : 'p-4'
+        }`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          {embedded ? (
+            <div className="flex min-w-0 items-center gap-2 text-xs text-[var(--os-text-secondary)]">
+              <ShieldCheck size={15} className="shrink-0 text-amber-500" />
+              <span className="truncate font-medium">
+                Két mã hóa AES-256-GCM · Firebase Cloud
+              </span>
             </div>
-          </div>
+          ) : (
+            <div className="flex items-center gap-3">
+              <span className="flex size-10 items-center justify-center rounded-[var(--radius-sm)] border border-amber-500/30 bg-amber-500/15 text-amber-500">
+                <Flame size={20} />
+              </span>
+              <div>
+                <h3 className="text-sm font-bold text-[var(--os-text-primary)]">
+                  Liên kết Locket & Giữ Chuỗi Tự Động
+                </h3>
+                <p className="text-xs text-[var(--os-text-secondary)]">
+                  Xác thực qua Render Backend · Mã hóa AES-256-GCM lưu trên Firebase Firestore
+                </p>
+              </div>
+            </div>
+          )}
 
           <button
             type="button"
             onClick={() => setShowWorkerConfig((prev) => !prev)}
-            className="os-focus-ring inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--os-border-default)] bg-[var(--os-surface-1)] px-2.5 py-1.5 font-mono text-[11px] font-semibold text-[var(--os-text-secondary)] hover:text-[var(--os-text-primary)] cursor-pointer"
+            className="os-focus-ring inline-flex shrink-0 items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--os-border-default)] bg-[var(--os-surface-1)] px-2.5 py-1.5 font-mono text-[11px] font-semibold text-[var(--os-text-secondary)] hover:text-[var(--os-text-primary)] cursor-pointer"
           >
             <Server size={13} />
             <span>Backend URL</span>
@@ -647,38 +678,39 @@ function LocketStreakWorkspace() {
       ) : checkingStatus ? (
         <LoadingState label="Đang kiểm tra trạng thái liên kết Locket..." />
       ) : connected && account ? (
-        /* Connected State */
-        <div className="rounded-[var(--radius-lg)] border border-emerald-500/35 bg-emerald-500/8 p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
+        /* Connected State — Clean non-nested mobile layout */
+        <div className="space-y-3.5 sm:rounded-[var(--radius-lg)] sm:border sm:border-emerald-500/30 sm:bg-emerald-500/[0.05] sm:p-5 sm:space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-emerald-500/25 bg-emerald-500/[0.06] p-3 sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0">
+            <div className="flex min-w-0 items-center gap-3">
               {account.avatarUrl ? (
                 <img
                   src={account.avatarUrl}
                   alt={account.displayName || 'Locket Avatar'}
-                  className="size-12 rounded-full border-2 border-amber-400 object-cover"
+                  className="size-11 sm:size-12 shrink-0 rounded-full border-2 border-amber-400 object-cover"
                 />
               ) : (
-                <div className="flex size-12 items-center justify-center rounded-full border-2 border-amber-400 bg-amber-500/15 text-amber-500 font-bold">
+                <div className="flex size-11 sm:size-12 shrink-0 items-center justify-center rounded-full border-2 border-amber-400 bg-amber-500/15 text-amber-500 font-bold">
                   {(account.displayName || 'L')[0].toUpperCase()}
                 </div>
               )}
-              <div>
-                <div className="flex items-center gap-2">
-                  <h4 className="text-base font-extrabold text-[var(--os-text-primary)]">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <h4 className="truncate text-sm sm:text-base font-extrabold text-[var(--os-text-primary)]">
                     {account.displayName || 'Tài khoản Locket'}
                   </h4>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-500">
-                    <CheckCircle2 size={11} /> ĐÃ MÃ HÓA
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-500">
+                    <CheckCircle2 size={11} />
+                    <span>Đã mã hóa</span>
                   </span>
                 </div>
-                <p className="font-mono text-xs text-[var(--os-text-secondary)]">
+                <p className="truncate font-mono text-xs text-[var(--os-text-secondary)]">
                   {account.username ? `@${account.username} · ` : ''}
                   {account.locketEmailMasked}
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex w-full sm:w-auto items-center justify-end gap-2">
               <Button
                 type="button"
                 variant="secondary"
@@ -692,38 +724,40 @@ function LocketStreakWorkspace() {
                 type="button"
                 variant="danger"
                 size="sm"
+                icon={<LogOut size={14} />}
                 onClick={handleDisconnect}
                 disabled={disconnecting}
-                className="inline-flex items-center gap-1.5"
               >
-                <LogOut size={14} />
-                <span>{disconnecting ? 'Đang xóa...' : 'Ngắt kết nối'}</span>
+                {disconnecting ? 'Đang xóa...' : 'Ngắt kết nối'}
               </Button>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-            <div className="rounded-[var(--radius-sm)] border border-[var(--os-border-subtle)] bg-[var(--os-surface-1)] p-3">
-              <span className="flex items-center gap-1.5 font-mono text-[10px] uppercase text-[var(--os-text-muted)]">
-                <Lock size={11} /> Bảo mật lưu trữ
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+            <div className="rounded-[var(--radius-sm)] border border-[var(--os-border-subtle)] bg-[var(--os-surface-1)] p-2.5 sm:p-3">
+              <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-[var(--os-text-muted)]">
+                <Lock size={11} className="shrink-0" />
+                <span className="truncate">Bảo mật</span>
               </span>
-              <strong className="mt-1 block text-[var(--os-text-primary)]">
+              <strong className="mt-1 block truncate font-mono text-[var(--os-text-primary)]">
                 {account.encryptionAlgorithm || 'AES-256-GCM'}
               </strong>
             </div>
 
-            <div className="rounded-[var(--radius-sm)] border border-[var(--os-border-subtle)] bg-[var(--os-surface-1)] p-3">
-              <span className="flex items-center gap-1.5 font-mono text-[10px] uppercase text-[var(--os-text-muted)]">
-                <Clock3 size={11} /> Giờ giữ chuỗi dự kiến
+            <div className="rounded-[var(--radius-sm)] border border-[var(--os-border-subtle)] bg-[var(--os-surface-1)] p-2.5 sm:p-3">
+              <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-[var(--os-text-muted)]">
+                <Clock3 size={11} className="shrink-0" />
+                <span className="truncate">Giờ hẹn</span>
               </span>
-              <strong className="mt-1 block text-[var(--os-text-primary)]">
-                {account.scheduleTime} ({account.timezone})
+              <strong className="mt-1 block truncate font-mono text-[var(--os-text-primary)]">
+                {account.scheduleTime} (VN)
               </strong>
             </div>
 
-            <div className="rounded-[var(--radius-sm)] border border-[var(--os-border-subtle)] bg-[var(--os-surface-1)] p-3">
-              <span className="flex items-center gap-1.5 font-mono text-[10px] uppercase text-[var(--os-text-muted)]">
-                <UserCheck size={11} /> Locket UID
+            <div className="col-span-2 sm:col-span-1 rounded-[var(--radius-sm)] border border-[var(--os-border-subtle)] bg-[var(--os-surface-1)] p-2.5 sm:p-3">
+              <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-[var(--os-text-muted)]">
+                <UserCheck size={11} className="shrink-0" />
+                <span className="truncate">Locket UID</span>
               </span>
               <strong className="mt-1 block truncate font-mono text-[var(--os-text-primary)]">
                 {account.locketUid}
@@ -732,7 +766,7 @@ function LocketStreakWorkspace() {
           </div>
 
           {/* WindHub Streak Ticket Preview & Controls */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-start">
             <div className="lg:col-span-5">
               <WindHubStreakTicketPreview
                 username={account.username}
@@ -743,13 +777,13 @@ function LocketStreakWorkspace() {
               />
             </div>
 
-            <div className="lg:col-span-7 rounded-[var(--radius-md)] border border-[var(--os-border-default)] bg-[var(--os-surface-1)] p-4 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
+            <div className="lg:col-span-7 rounded-[var(--radius-md)] border border-[var(--os-border-default)] bg-[var(--os-surface-1)] p-3.5 sm:p-4 space-y-3.5 sm:space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                <div className="min-w-0">
                   <h5 className="text-sm font-bold text-[var(--os-text-primary)]">
                     Cấu hình Thẻ Giữ Chuỗi WindHub
                   </h5>
-                  <p className="text-xs text-[var(--os-text-secondary)]">
+                  <p className="mt-0.5 text-xs text-[var(--os-text-secondary)]">
                     {account.lastStreakDateVN
                       ? `Giữ chuỗi gần nhất: ${account.lastStreakDateVN} (${account.lastPostStatus || 'ok'})`
                       : 'Chưa có lượt đăng giữ chuỗi nào từ WindHub.'}
@@ -758,12 +792,13 @@ function LocketStreakWorkspace() {
 
                 <Button
                   type="button"
+                  size="sm"
+                  icon={<Send size={14} />}
                   onClick={handlePostStreakNow}
                   disabled={postingNow}
-                  className="inline-flex items-center gap-1.5"
+                  className="w-full sm:w-auto shrink-0"
                 >
-                  <Send size={14} />
-                  <span>{postingNow ? 'Đang tạo & đăng thẻ...' : 'Đăng giữ chuỗi ngay'}</span>
+                  {postingNow ? 'Đang tạo & đăng thẻ...' : 'Đăng giữ chuỗi ngay'}
                 </Button>
               </div>
 
@@ -820,6 +855,7 @@ function LocketStreakWorkspace() {
                   variant="secondary"
                   onClick={handleSaveStreakConfig}
                   disabled={savingConfig}
+                  className="w-full sm:w-auto"
                 >
                   {savingConfig ? 'Đang lưu...' : 'Lưu cấu hình giữ chuỗi'}
                 </Button>
@@ -902,11 +938,11 @@ function LocketStreakWorkspace() {
 
             <Button
               type="submit"
+              icon={<Lock size={14} />}
               disabled={submitting}
-              className="inline-flex items-center gap-2"
+              className="w-full sm:w-auto"
             >
-              <Lock size={14} />
-              <span>{submitting ? 'Đang xác thực & mã hóa...' : 'Đăng nhập & Lưu lên Firebase'}</span>
+              {submitting ? 'Đang xác thực & mã hóa...' : 'Đăng nhập & Lưu lên Firebase'}
             </Button>
           </div>
         </form>
@@ -919,7 +955,7 @@ function LocketStreakTool({ embedded = false }) {
   const [isOpen, setIsOpen] = useState(false);
 
   if (embedded) {
-    return <LocketStreakWorkspace />;
+    return <LocketStreakWorkspace embedded />;
   }
 
   return (

@@ -560,8 +560,14 @@
   background:
     radial-gradient(55% 160px at 50% 0%, var(--win-accent-soft), transparent 72%),
     var(--os-bg);
-  border: 1px solid var(--os-border-default);
-  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
+  border-top: 1px solid var(--os-border-default);
+}
+
+@media (min-width: 640px) {
+  .os-studio-viewport {
+    border: 1px solid var(--os-border-default);
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
+  }
 }
 
 .dark .os-studio-viewport,
@@ -570,5 +576,11 @@
     radial-gradient(50% 180px at 50% 0%, var(--win-accent-soft), transparent 75%),
     #07080b;
   border-color: rgba(255, 255, 255, 0.09);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+@media (min-width: 640px) {
+  .dark .os-studio-viewport,
+  [data-theme="dark"] .os-studio-viewport {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  }
 }

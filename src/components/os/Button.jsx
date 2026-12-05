@@ -66,7 +66,7 @@ export default function Button({
         } ${SIZE_CLASSES[size] || SIZE_CLASSES.md} ${className}`}
       >
         <span
-          className={`inline-flex items-center justify-center gap-[inherit] ${
+          className={`inline-flex min-w-0 items-center justify-center gap-[inherit] ${
             loading ? 'opacity-0' : 'opacity-100'
           }`}
         >
@@ -75,7 +75,11 @@ export default function Button({
               {leadingIcon}
             </span>
           )}
-          {children && <span className="truncate">{children}</span>}
+          {children && (
+            <span className="inline-flex min-w-0 items-center justify-center gap-1.5 truncate [&>svg]:shrink-0">
+              {children}
+            </span>
+          )}
           {endIcon && (
             <span className="inline-flex shrink-0 items-center" aria-hidden="true">
               {endIcon}
