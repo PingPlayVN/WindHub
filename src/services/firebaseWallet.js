@@ -455,33 +455,64 @@ export function subscribeToPlayerWallet(uid, callback) {
 }
 
 /**
- * Cộng xu vào ví người chơi (Atomic Firestore Transaction)
+ * Cộng xu vào ví người chơi (Atomic & Idempotent Firestore Transaction)
  */
-export async function creditPlayerWallet(uid, amount, { type = 'PAYOUT', description = '', txId = null } = {}) {
+export async function creditPlayerWallet(
+  uid,
+  amount,
+  { type = 'PAYOUT', description = '', txId = null, baseBalance = null } = {}
+) {
   if (!uid) throw new Error('Missing uid');
   const creditAmount = Math.max(0, parseInt(amount, 10) || 0);
   if (creditAmount === 0) return { success: true, balance: 0 };
 
   const playerRef = doc(db, 'players', uid);
+  const finalTxId = txId || `tx_${type.toLowerCase()}_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+  const txRef = doc(db, 'players', uid, 'transactions', finalTxId);
 
   try {
     return await runTransaction(db, async (transaction) => {
       const playerDoc = await transaction.get(playerRef);
-      if (!playerDoc.exists()) {
-        throw new Error('Player wallet not found');
+      if (txId) {
+        const existingTx = await transaction.get(txRef);
+        if (existingTx.exists()) {
+          const existingBalance = playerDoc.exists()
+            ? Number(playerDoc.data().balance) || 0
+            : Number(existingTx.data().balanceAfter) || creditAmount;
+          return {
+            success: true,
+            balance: existingBalance,
+            txId: finalTxId,
+            idempotent: true
+          };
+        }
       }
 
-      const currentBalance = Number(playerDoc.data().balance) || 0;
-      const newBalance = currentBalance + creditAmount;
       const now = Date.now();
+      let newBalance;
 
-      transaction.update(playerRef, {
-        balance: newBalance,
-        updatedAt: now
-      });
+      if (!playerDoc.exists()) {
+        const initialBase = typeof baseBalance === 'number' ? Math.max(0, baseBalance) : 0;
+        newBalance = initialBase + creditAmount;
+        transaction.set(
+          playerRef,
+          {
+            userId: uid,
+            balance: newBalance,
+            createdAt: now,
+            updatedAt: now
+          },
+          { merge: true }
+        );
+      } else {
+        const currentBalance = Number(playerDoc.data().balance) || 0;
+        newBalance = currentBalance + creditAmount;
+        transaction.update(playerRef, {
+          balance: newBalance,
+          updatedAt: now
+        });
+      }
 
-      const finalTxId = txId || `tx_${type.toLowerCase()}_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-      const txRef = doc(db, 'players', uid, 'transactions', finalTxId);
       transaction.set(txRef, {
         id: finalTxId,
         type,
@@ -494,7 +525,9 @@ export async function creditPlayerWallet(uid, amount, { type = 'PAYOUT', descrip
       try {
         localStorage.setItem(`windhub_wallet_balance_${uid}`, String(newBalance));
         localStorage.setItem('windhub_dev_balance', String(newBalance));
-      } catch {}
+      } catch {
+        // Ignore storage quota errors
+      }
 
       return {
         success: true,
@@ -505,12 +538,19 @@ export async function creditPlayerWallet(uid, amount, { type = 'PAYOUT', descrip
   } catch (err) {
     if (err?.code === 'permission-denied') {
       console.warn('[FirebaseWallet] Firestore permission-denied. Fallback sang local storage.');
-      const current = Number(localStorage.getItem(`windhub_wallet_balance_${uid}`)) || Number(localStorage.getItem('windhub_dev_balance')) || 0;
-      const newBalance = current + creditAmount;
+      const fallbackBase =
+        typeof baseBalance === 'number'
+          ? Math.max(0, baseBalance)
+          : Number(localStorage.getItem(`windhub_wallet_balance_${uid}`)) ||
+            Number(localStorage.getItem('windhub_dev_balance')) ||
+            0;
+      const newBalance = fallbackBase + creditAmount;
       try {
         localStorage.setItem(`windhub_wallet_balance_${uid}`, String(newBalance));
         localStorage.setItem('windhub_dev_balance', String(newBalance));
-      } catch {}
+      } catch {
+        // Ignore storage quota errors
+      }
       return { success: true, balance: newBalance };
     }
     throw err;

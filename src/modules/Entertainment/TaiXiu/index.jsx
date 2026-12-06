@@ -1,5 +1,5 @@
 // src/modules/Entertainment/TaiXiu/index.jsx
-import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -20,7 +20,7 @@ import ProfileWalletModal from './components/ProfileWalletModal';
 import GiftCodeModal from './components/GiftCodeModal';
 import GameShareModal from '../components/GameShareModal';
 import DonateModal from './components/DonateModal';
-import { Ticket, ChevronDown, TrendingUp } from 'lucide-react';
+import { Ticket, TrendingUp } from 'lucide-react';
 
 class SoundEffects {
   constructor() {
@@ -236,6 +236,7 @@ function MyBetsCard({ myCurrentBets = [] }) {
 export default function TaiXiuGame() {
   const navigate = useNavigate();
   const {
+    user,
     player,
     isPlayerAuthenticated,
     isPlayerLoading,
@@ -251,6 +252,16 @@ export default function TaiXiuGame() {
     : 'tai-xiu-30s';
 
   const [roomId, setRoomId] = useState(initialRoom);
+  const [prevRoomParam, setPrevRoomParam] = useState(roomParam);
+  if (roomParam !== prevRoomParam) {
+    setPrevRoomParam(roomParam);
+    if (roomParam === 'tai-xiu-15s' || roomParam === 'tai-xiu-25s') {
+      setRoomId('tai-xiu-15s');
+    } else if (roomParam === 'tai-xiu-30s' || roomParam === 'tai-xiu-50s') {
+      setRoomId('tai-xiu-30s');
+    }
+  }
+
   const [isShareOpen, setIsShareOpen] = useState(false);
   const [isDonateOpen, setIsDonateOpen] = useState(false);
   const [isSoiCauOpen, setIsSoiCauOpen] = useState(false);
@@ -261,15 +272,6 @@ export default function TaiXiuGame() {
   const [isDailyRewardOpen, setIsDailyRewardOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isGiftCodeOpen, setIsGiftCodeOpen] = useState(false);
-
-  // Cập nhật roomId khi URL thay đổi (ví dụ người dùng dán link mới)
-  useEffect(() => {
-    if (roomParam === 'tai-xiu-15s' || roomParam === 'tai-xiu-25s') {
-      setRoomId('tai-xiu-15s');
-    } else if (roomParam === 'tai-xiu-30s' || roomParam === 'tai-xiu-50s') {
-      setRoomId('tai-xiu-30s');
-    }
-  }, [roomParam]);
 
   const handleSelectRoom = (newRoomId) => {
     setRoomId(newRoomId);
@@ -343,8 +345,12 @@ export default function TaiXiuGame() {
     };
   }, [bgmEnabled, bgmVolume]);
 
-  const activeUserId = player?.userId || 'auth_player';
-  const activeUserName = player?.displayName || 'Người Chơi';
+  // Ưu tiên Firebase Auth UID để khớp 100% với document ví `players/{uid}` trên Firestore
+  const activeUserId = user?.uid || player?.uid || player?.userId || 'auth_player';
+  const activeUserName = player?.displayName || user?.displayName || 'Người Chơi';
+  const hasAuthenticatedPlayer = Boolean(
+    (isPlayerAuthenticated && (player?.uid || player?.userId)) || user?.uid
+  );
 
   const {
     connectionStatus,
@@ -369,7 +375,7 @@ export default function TaiXiuGame() {
     roomId,
     userId: activeUserId,
     userName: activeUserName,
-    enabled: isPlayerAuthenticated && !!player?.userId
+    enabled: hasAuthenticatedPlayer
   });
 
   // Khi chuyển sang pha Xóc đĩa (PLAYING) -> Phát tiếng xúc xắc lách cách rộn rã trong bát
@@ -405,24 +411,30 @@ export default function TaiXiuGame() {
       return;
     }
 
-    // 2. Người chơi có cược -> kiểm tra thắng hay thua theo kết quả từ server
+    // 2. Người chơi có cược -> kiểm tra thắng hay thua theo kết quả trả thưởng
     const myWin = (latestWinners || []).find((w) => w.userId === activeUserId);
     if (myWin) {
       const sideName = myWin.betSide === 'TAI' ? 'TÀI' : myWin.betSide === 'XIU' ? 'XỈU' : 'BÃO';
+      const wonBaoJackpot = Boolean(myWin.isBaoWin || isTriple || outcome === 'BAO');
       sfx.playCoinJingle();
       sfx.playWinFanfare();
-      toast.success(`🎉 Thắng lớn! Cửa ${sideName} (${total} điểm) nổ giòn giã! Nhận +${myWin.payout.toLocaleString()} xu!`, {
-        duration: 5000
-      });
-
-      // Ví người chơi đã được useTaiXiuSocket tự động cộng thưởng vào Firestore và Zustand Store
-
+      if (wonBaoJackpot) {
+        toast.success(
+          `👑 NỔ BÃO X30! Cửa ${sideName} trúng Tam Bảo [${dice.join(' - ')}] (${total} điểm) • Nhận +${myWin.payout.toLocaleString()} xu!`,
+          { duration: 6500 }
+        );
+      } else {
+        toast.success(
+          `🎉 Thắng lớn! Cửa ${sideName} (${total} điểm) nổ giòn giã! Nhận +${myWin.payout.toLocaleString()} xu!`,
+          { duration: 5000 }
+        );
+      }
     } else {
       toast.error(`Tiếc quá! Kết quả ra ${outcome === 'TAI' ? 'TÀI' : outcome === 'XIU' ? 'XỈU' : 'BÃO'} (${total} điểm). Chúc bạn ván sau thắng lớn!`, {
         duration: 4000
       });
     }
-  }, [myCurrentBets, latestWinners, activeUserId, outcome, total, dice]);
+  }, [myCurrentBets, latestWinners, activeUserId, outcome, total, dice, isTriple, dramaticMessage, dramaticType]);
 
   const handleToggleSfx = () => {
     setSfxEnabled(prev => {

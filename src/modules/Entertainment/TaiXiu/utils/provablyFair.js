@@ -164,8 +164,8 @@ export function getProvablyFairRound(cycleIndex, roomKey = 'tai-xiu-50s') {
       ? [(hashBytes[1] % 3) + 1, (hashBytes[2] % 3) + 1, (hashBytes[3] % 3) + 1]
       : [(hashBytes[1] % 3) + 4, (hashBytes[2] % 3) + 4, (hashBytes[3] % 3) + 4];
     total = flippedDice[0] + flippedDice[1] + flippedDice[2];
-    outcome = targetOpposite;
     isTriple = (flippedDice[0] === flippedDice[1] && flippedDice[1] === flippedDice[2]);
+    outcome = isTriple ? 'BAO' : targetOpposite;
     return {
       roundId,
       cycleIndex,
@@ -173,10 +173,12 @@ export function getProvablyFairRound(cycleIndex, roomKey = 'tai-xiu-50s') {
       total,
       isTriple,
       outcome,
-      dramaticType: 'STREAK_BREAKER',
-      dramaticMessage: outcome === 'TAI'
-        ? '🔥 BẺ CẦU NGOẠN MỤC! Cửa Tài chặn đứng chuỗi bệt Xỉu!'
-        : '🔥 BẺ CẦU NGOẠN MỤC! Cửa Xỉu chặn đứng chuỗi bệt Tài!'
+      dramaticType: isTriple ? 'TRIPLE_JACKPOT' : 'STREAK_BREAKER',
+      dramaticMessage: isTriple
+        ? '👑 TAM BẢO XUẤT THẾ! Bão nổ giòn giã ăn x30 lần tiền!'
+        : outcome === 'TAI'
+          ? '🔥 BẺ CẦU NGOẠN MỤC! Cửa Tài chặn đứng chuỗi bệt Xỉu!'
+          : '🔥 BẺ CẦU NGOẠN MỤC! Cửa Xỉu chặn đứng chuỗi bệt Tài!'
     };
   }
 
@@ -187,9 +189,66 @@ export function getProvablyFairRound(cycleIndex, roomKey = 'tai-xiu-50s') {
     total,
     isTriple,
     outcome,
-    dramaticType: 'NORMAL',
-    dramaticMessage: ''
+    dramaticType: isTriple ? 'TRIPLE_JACKPOT' : 'NORMAL',
+    dramaticMessage: isTriple
+      ? '👑 TAM BẢO XUẤT THẾ! Bão nổ giòn giã ăn x30 lần tiền!'
+      : ''
   };
+}
+
+/**
+ * Tính toán kết quả thắng/thua và mức thưởng cho 1 vé cược Tài Xỉu:
+ * - Giữ nguyên 2 cửa đặt cược TÀI / XỈU.
+ * - Khi ra Tam Bảo (Bão: 1-1-1 đến 6-6-6):
+ *   + Bão vế Xỉu (1-1-1 = 3, 2-2-2 = 6, 3-3-3 = 9): người đặt cửa XỈU được nổ thưởng x30!
+ *   + Bão vế Tài (4-4-4 = 12, 5-5-5 = 15, 6-6-6 = 18): người đặt cửa TÀI được nổ thưởng x30!
+ *   + Tương thích ngược nếu có vé đặt trực tiếp side === 'BAO' cũng ăn x30.
+ * - Ván thường không Bão: đặt đúng cửa ăn 1:1 (hoàn vốn + lãi = x2).
+ */
+export function evaluateTaiXiuBetPayout(bet, round) {
+  const betAmount = Math.max(0, Number(bet?.amount) || 0);
+  const betSide = bet?.side;
+  if (!betSide || betAmount <= 0 || !round) {
+    return { won: false, isBaoWin: false, multiplier: 0, payout: 0 };
+  }
+
+  const hasTripleDice =
+    Array.isArray(round.dice) &&
+    round.dice.length === 3 &&
+    round.dice[0] === round.dice[1] &&
+    round.dice[1] === round.dice[2];
+  const isBao = Boolean(round.isTriple || round.outcome === 'BAO' || hasTripleDice);
+  const roundTotal =
+    typeof round.total === 'number'
+      ? round.total
+      : Array.isArray(round.dice)
+        ? round.dice.reduce((sum, d) => sum + (Number(d) || 0), 0)
+        : 0;
+
+  if (isBao) {
+    const baoMatchingSide = roundTotal >= 11 ? 'TAI' : 'XIU';
+    if (betSide === baoMatchingSide || betSide === 'BAO') {
+      return {
+        won: true,
+        isBaoWin: true,
+        multiplier: 30,
+        payout: betAmount * 30
+      };
+    }
+    return { won: false, isBaoWin: false, multiplier: 0, payout: 0 };
+  }
+
+  const winningSide = round.outcome === 'TAI' || roundTotal >= 11 ? 'TAI' : 'XIU';
+  if (betSide === winningSide) {
+    return {
+      won: true,
+      isBaoWin: false,
+      multiplier: 2,
+      payout: betAmount * 2
+    };
+  }
+
+  return { won: false, isBaoWin: false, multiplier: 0, payout: 0 };
 }
 
 // Tạo danh sách 50 ván soi cầu gần nhất đồng nhất (Chạy tức thì 0.1ms)

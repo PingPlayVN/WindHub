@@ -1,5 +1,5 @@
 // src/modules/Entertainment/TaiXiu/components/MyBetsModal.jsx
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Ticket, Trophy, CheckCircle2 } from 'lucide-react';
 import { HeritageCoinIcon } from './HeritageIcons';
@@ -104,10 +104,12 @@ export default function MyBetsModal({
                 <Trophy size={20} className="text-[#D5B46B] shrink-0 animate-bounce" />
                 <div className="text-xs">
                   <span className="font-bold text-[#FAF5EB] block">
-                    Vừa thắng lớn ván trước: +{myRecentWin.payout.toLocaleString()} xu!
+                    {myRecentWin.isBaoWin
+                      ? `👑 Vừa nổ Bão x30: +${myRecentWin.payout.toLocaleString()} xu!`
+                      : `Vừa thắng lớn: +${myRecentWin.payout.toLocaleString()} xu!`}
                   </span>
                   <span className="text-[11px] text-[#D5B46B]">
-                    Cửa {myRecentWin.betSide === 'TAI' ? 'TÀI' : myRecentWin.betSide === 'XIU' ? 'XỈU' : 'BÃO'} ({total} điểm • {outcome === 'TAI' ? 'Tài' : outcome === 'XIU' ? 'Xỉu' : 'Bão'})
+                    Cửa {myRecentWin.betSide === 'TAI' ? 'TÀI' : myRecentWin.betSide === 'XIU' ? 'XỈU' : 'BÃO'} ({total} điểm • {outcome === 'TAI' ? 'Tài' : outcome === 'XIU' ? 'Xỉu' : 'Tam Bảo x30'})
                   </span>
                 </div>
               </div>
@@ -149,11 +151,11 @@ export default function MyBetsModal({
                               {b.sideName || (isTai ? 'TÀI' : 'XỈU')}
                             </span>
                             <span className="text-[10px] text-[#E8DDC8]/70">
-                              (Tỉ lệ 1:1)
+                              (1:1 • Bão x30)
                             </span>
                           </div>
                           <span className="text-[10px] text-[#E8DDC8]/60 mt-0.5 block">
-                            {isTai ? 'Tổng điểm 11 - 17' : 'Tổng điểm 4 - 10'}
+                            {isTai ? '11 - 17 điểm (Bão 12-18 ăn x30)' : '4 - 10 điểm (Bão 3-9 ăn x30)'}
                           </span>
                         </div>
                       </div>
@@ -162,8 +164,11 @@ export default function MyBetsModal({
                         <span className="font-mono text-sm font-black text-[#FAF5EB] block">
                           {b.amount.toLocaleString()} xu
                         </span>
-                        <span className="text-[10px] text-emerald-400 font-semibold">
-                          Thắng ăn: +{b.amount.toLocaleString()} xu
+                        <span className="text-[10px] text-emerald-400 font-semibold block">
+                          Thắng: +{(b.amount * 2).toLocaleString()} xu
+                        </span>
+                        <span className="text-[9.5px] text-amber-300 font-bold">
+                          Nổ Bão: +{(b.amount * 30).toLocaleString()} xu
                         </span>
                       </div>
                     </div>

@@ -876,17 +876,19 @@ export async function getDramaticRound(roundId, salt = 'windhub_taixiu_secret_sa
       ? [(hashBytes[1] % 3) + 1, (hashBytes[2] % 3) + 1, (hashBytes[3] % 3) + 1]
       : [(hashBytes[1] % 3) + 4, (hashBytes[2] % 3) + 4, (hashBytes[3] % 3) + 4];
     total = flippedDice[0] + flippedDice[1] + flippedDice[2];
-    outcome = targetOpposite;
     isTriple = (flippedDice[0] === flippedDice[1] && flippedDice[1] === flippedDice[2]);
+    outcome = isTriple ? 'BAO' : targetOpposite;
     return {
       dice: flippedDice,
       total,
       isTriple,
       outcome,
-      dramaticType: 'STREAK_BREAKER',
-      dramaticMessage: outcome === 'TAI'
-        ? '🔥 BẺ CẦU NGOẠN MỤC! Cửa Tài chặn đứng chuỗi bệt Xỉu!'
-        : '🔥 BẺ CẦU NGOẠN MỤC! Cửa Xỉu chặn đứng chuỗi bệt Tài!'
+      dramaticType: isTriple ? 'TRIPLE_JACKPOT' : 'STREAK_BREAKER',
+      dramaticMessage: isTriple
+        ? '👑 TAM BẢO XUẤT THẾ! Bão nổ giòn giã ăn x30 lần tiền!'
+        : outcome === 'TAI'
+          ? '🔥 BẺ CẦU NGOẠN MỤC! Cửa Tài chặn đứng chuỗi bệt Xỉu!'
+          : '🔥 BẺ CẦU NGOẠN MỤC! Cửa Xỉu chặn đứng chuỗi bệt Tài!'
     };
   }
 
@@ -895,8 +897,10 @@ export async function getDramaticRound(roundId, salt = 'windhub_taixiu_secret_sa
     total,
     isTriple,
     outcome,
-    dramaticType: 'NORMAL',
-    dramaticMessage: ''
+    dramaticType: isTriple ? 'TRIPLE_JACKPOT' : 'NORMAL',
+    dramaticMessage: isTriple
+      ? '👑 TAM BẢO XUẤT THẾ! Bão nổ giòn giã ăn x30 lần tiền!'
+      : ''
   };
 }
 

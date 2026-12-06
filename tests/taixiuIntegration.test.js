@@ -33,7 +33,7 @@ function createMockDOContext(db = new DatabaseSync(':memory:')) {
         alarms.push(time);
       }
     },
-    acceptWebSocket(ws, _tags) {
+    acceptWebSocket(ws) {
       sockets.push(ws);
     },
     getWebSockets() {
@@ -187,4 +187,85 @@ test('2. LotteryRoom trả thưởng ván chơi vào PlayerAccountDO (Idempotent
   const payoutTx = txs.find((t) => t.type === 'PAYOUT');
   assert.ok(payoutTx);
   assert.equal(payoutTx.amount, 4000);
+});
+
+test('3. LotteryRoom nổ Bão (2-2-2 = 6 điểm Xỉu & 5-5-5 = 15 điểm Tài) thưởng x30 cho người đặt đúng vế điểm', async () => {
+  const { PLAYER_ACCOUNT, playerDODatabases } = createMockPlayerAccountEnv();
+  const { ctx } = createMockDOContext();
+  const room = new LotteryRoom(ctx, { PLAYER_ACCOUNT });
+
+  const subXiu = 'sub_bao_xiu_player';
+  const subTai = 'sub_bao_tai_player';
+
+  for (const [sub, name] of [[subXiu, 'Thánh Bão Xỉu'], [subTai, 'Thánh Bão Tài']]) {
+    const stub = PLAYER_ACCOUNT.get(PLAYER_ACCOUNT.idFromName(sub));
+    await stub.fetch('http://internal/login', {
+      method: 'POST',
+      body: JSON.stringify({
+        googleSub: sub,
+        email: `${sub}@windhub.vn`,
+        displayName: name,
+        initialPoints: 0
+      })
+    });
+    const pDO = playerDODatabases.get(sub);
+    const acc = pDO.getAccountByGoogleSub(sub);
+    pDO.credit({ userId: acc.user_id, amount: 10000, txId: `init_${sub}` });
+  }
+
+  const xiuDO = playerDODatabases.get(subXiu);
+  const taiDO = playerDODatabases.get(subTai);
+  const xiuAcc = xiuDO.getAccountByGoogleSub(subXiu);
+  const taiAcc = taiDO.getAccountByGoogleSub(subTai);
+
+  // Cả 2 cùng cược 1,000 xu vào 2 cửa đối lập (số dư còn 9,000)
+  await room.handlePlaceBet(xiuAcc.user_id, 'Thánh Bão Xỉu', room.currentRoundId, 'XIU', 1000, subXiu);
+  await room.handlePlaceBet(taiAcc.user_id, 'Thánh Bão Tài', room.currentRoundId, 'TAI', 1000, subTai);
+
+  assert.equal(xiuDO.getBalance(xiuAcc.user_id), 9000);
+  assert.equal(taiDO.getBalance(taiAcc.user_id), 9000);
+
+  // Ván 1: Xúc xắc ra Bão [2, 2, 2] = 6 điểm (vế Xỉu 3-9)
+  room.state = 'PLAYING';
+  const origCrypto = crypto.getRandomValues;
+  crypto.getRandomValues = (buf) => {
+    buf[0] = 1; // 2
+    buf[1] = 1; // 2
+    buf[2] = 1; // 2
+    return buf;
+  };
+  await room.finalizeRound();
+  crypto.getRandomValues = origCrypto;
+
+  assert.equal(room.outcome, 'BAO');
+  assert.equal(room.isTriple, true);
+  // Người đặt XIU ăn x30 = 30,000 -> số dư = 9,000 + 30,000 = 39,000
+  assert.equal(xiuDO.getBalance(xiuAcc.user_id), 39000);
+  // Người đặt TAI thua -> giữ nguyên 9,000
+  assert.equal(taiDO.getBalance(taiAcc.user_id), 9000);
+
+  // Ván 2: Mở ván mới, cả 2 tiếp tục cược 2,000 xu và xúc xắc ra Bão [5, 5, 5] = 15 điểm (vế Tài 12-18)
+  room.startNewRound();
+  await room.handlePlaceBet(xiuAcc.user_id, 'Thánh Bão Xỉu', room.currentRoundId, 'XIU', 2000, subXiu);
+  await room.handlePlaceBet(taiAcc.user_id, 'Thánh Bão Tài', room.currentRoundId, 'TAI', 2000, subTai);
+
+  assert.equal(xiuDO.getBalance(xiuAcc.user_id), 37000);
+  assert.equal(taiDO.getBalance(taiAcc.user_id), 7000);
+
+  room.state = 'PLAYING';
+  crypto.getRandomValues = (buf) => {
+    buf[0] = 4; // 5
+    buf[1] = 4; // 5
+    buf[2] = 4; // 5
+    return buf;
+  };
+  await room.finalizeRound();
+  crypto.getRandomValues = origCrypto;
+
+  assert.equal(room.outcome, 'BAO');
+  assert.equal(room.isTriple, true);
+  // Người đặt TAI ăn x30 = 60,000 -> số dư = 7,000 + 60,000 = 67,000
+  assert.equal(taiDO.getBalance(taiAcc.user_id), 67000);
+  // Người đặt XIU thua -> giữ nguyên 37,000
+  assert.equal(xiuDO.getBalance(xiuAcc.user_id), 37000);
 });

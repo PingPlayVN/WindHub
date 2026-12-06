@@ -379,10 +379,12 @@ export class LotteryRoom {
 
     for (const bet of bets) {
       let winMultiplier = 0;
+      const isBaoRound = Boolean(this.outcome === 'BAO' || this.isTriple);
 
-      if (this.outcome === 'BAO') {
-        if (bet.bet_side === 'BAO') {
-          winMultiplier = 30; // Cược Bão ăn 30 lần
+      if (isBaoRound) {
+        const baoMatchingSide = this.total >= 11 ? 'TAI' : 'XIU';
+        if (bet.bet_side === baoMatchingSide || bet.bet_side === 'BAO') {
+          winMultiplier = 30; // Nổ Bão đúng vế điểm (3-9 Xỉu, 12-18 Tài) ăn thưởng x30 lần
         }
       } else if (bet.bet_side === this.outcome) {
         winMultiplier = 2; // Cược Tài hoặc Xỉu ăn 1:1 (hoàn vốn + thưởng = 2x)
@@ -395,7 +397,9 @@ export class LotteryRoom {
           userId: bet.user_id,
           userName: bet.user_name,
           betSide: bet.bet_side,
-          payout: winPoints
+          payout: winPoints,
+          multiplier: winMultiplier,
+          isBaoWin: isBaoRound
         });
 
         if (this.sql) {

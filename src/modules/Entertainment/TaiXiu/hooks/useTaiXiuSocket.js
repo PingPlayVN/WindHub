@@ -13,7 +13,8 @@ import { useAuthStore } from '@/store/useAuthStore';
 import { debitPlayerWallet, creditPlayerWallet } from '@/services/firebaseWallet';
 import {
   getProvablyFairRound,
-  generateRecentHistory
+  generateRecentHistory,
+  evaluateTaiXiuBetPayout
 } from '../utils/provablyFair';
 
 // Cấu hình chu kỳ thời gian (giây) theo từng bàn cược
@@ -27,18 +28,17 @@ const ROOM_TIMINGS = {
 export { getProvablyFairRound, generateRecentHistory };
 
 export function useTaiXiuSocket({ roomId = 'tai-xiu-30s', userId, userName, enabled = true }) {
-  const [connectionStatus, setConnectionStatus] = useState('CONNECTED');
+  const connectionStatus = 'CONNECTED';
   const [roomState, setRoomState] = useState('WAITING');
   const [currentRoundId, setCurrentRoundId] = useState('');
   const [roundEndTime, setRoundEndTime] = useState(0);
-  const [waitingDuration, setWaitingDuration] = useState(33);
   const [dice, setDice] = useState([1, 2, 3]);
   const [total, setTotal] = useState(6);
   const [outcome, setOutcome] = useState('XIU');
   const [isTriple, setIsTriple] = useState(false);
   const [dramaticType, setDramaticType] = useState('NORMAL');
   const [dramaticMessage, setDramaticMessage] = useState('');
-  
+
   // Số lượng người chơi THỰC TẾ (mặc định là 1 khi người chơi vào phòng)
   const [onlineCount, setOnlineCount] = useState(1);
 
@@ -47,15 +47,19 @@ export function useTaiXiuSocket({ roomId = 'tai-xiu-30s', userId, userName, enab
     const initBal = useAuthStore.getState().betBalance;
     return typeof initBal === 'number' && initBal > 0 ? initBal : 10000;
   });
+  const [prevStoreBalance, setPrevStoreBalance] = useState(storeBalance);
+  if (typeof storeBalance === 'number' && storeBalance !== prevStoreBalance) {
+    setPrevStoreBalance(storeBalance);
+    setMyPoints(storeBalance);
+  }
 
+  const myPointsRef = useRef(myPoints);
   useEffect(() => {
-    if (typeof storeBalance === 'number') {
-      setMyPoints(storeBalance);
-    }
-  }, [storeBalance]);
+    myPointsRef.current = myPoints;
+  }, [myPoints]);
 
   const [myCurrentBets, setMyCurrentBets] = useState([]);
-  
+
   // Tổng xu cược THẬT của người chơi trong phòng (không số ảo)
   const [betSummary, setBetSummary] = useState({ taiTotal: 0, xiuTotal: 0, baoTotal: 0 });
   const [history, setHistory] = useState([]);
@@ -69,19 +73,23 @@ export function useTaiXiuSocket({ roomId = 'tai-xiu-30s', userId, userName, enab
   }, [myCurrentBets]);
 
   const config = ROOM_TIMINGS[roomId] || ROOM_TIMINGS['tai-xiu-30s'];
+  const waitingDuration = config.waitDuration;
 
   // Khởi tạo lịch sử soi cầu 50 ván khi đổi phòng (Đồng bộ tức thì)
   useEffect(() => {
     activeRoundRef.current = null;
-    setMyCurrentBets([]);
-    setLatestWinners([]);
-    setBetSummary({ taiTotal: 0, xiuTotal: 0, baoTotal: 0 });
-    const now = Date.now();
-    const totalMs = config.totalDuration * 1000;
-    const cycleIndex = Math.floor(now / totalMs);
-    setHistory(generateRecentHistory(cycleIndex, roomId, 50));
-    setWaitingDuration(config.waitDuration);
-  }, [roomId, config.totalDuration, config.waitDuration]);
+    myCurrentBetsRef.current = [];
+    const timer = setTimeout(() => {
+      setMyCurrentBets([]);
+      setLatestWinners([]);
+      setBetSummary({ taiTotal: 0, xiuTotal: 0, baoTotal: 0 });
+      const now = Date.now();
+      const totalMs = config.totalDuration * 1000;
+      const cycleIndex = Math.floor(now / totalMs);
+      setHistory(generateRecentHistory(cycleIndex, roomId, 50));
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [roomId, config.totalDuration]);
 
   // 1. THEO DÕI SỰ HIỆN DIỆN THỰC TẾ CỦA NGƯỜI CHƠI TRÊN FIREBASE (PRESENCE TRACKING)
   useEffect(() => {
@@ -91,7 +99,7 @@ export function useTaiXiuSocket({ roomId = 'tai-xiu-30s', userId, userName, enab
     let heartbeatTimer = null;
     let unsubscribe = null;
 
-    import('firebase/firestore').then(({ doc, setDoc, deleteDoc, onSnapshot, collection }) => {
+    import('firebase/firestore').then(({ doc, setDoc, onSnapshot, collection }) => {
       import('@/services/firebase').then(({ db }) => {
         const presenceRef = doc(db, 'taixiu_presence', activeUid);
 
@@ -181,6 +189,7 @@ export function useTaiXiuSocket({ roomId = 'tai-xiu-30s', userId, userName, enab
       // KHI CHUYỂN SANG VÁN MỚI (rId thay đổi): DỌN SẠCH CƯỢC CŨ VÀ RESET TỔNG CƯỢC VỀ 0
       if (activeRoundRef.current !== rId) {
         activeRoundRef.current = rId;
+        myCurrentBetsRef.current = [];
         setMyCurrentBets([]);
         setLatestWinners([]);
         setBetSummary({ taiTotal: 0, xiuTotal: 0, baoTotal: 0 });
@@ -235,47 +244,65 @@ export function useTaiXiuSocket({ roomId = 'tai-xiu-30s', userId, userName, enab
           processedPocketsRef.current.add(rId);
           const currentBets = myCurrentBetsRef.current || [];
           let totalWinPayout = 0;
+          let hasBaoWin = false;
           const winners = [];
 
           for (const bet of currentBets) {
-            const won = (bet.side === round.outcome) || (round.outcome === 'BAO' && bet.side === 'BAO');
-            if (won) {
-              const mult = bet.side === 'BAO' ? 30 : 2;
-              const winAmount = bet.amount * mult;
-              totalWinPayout += winAmount;
+            const evalRes = evaluateTaiXiuBetPayout(bet, round);
+            if (evalRes.won) {
+              totalWinPayout += evalRes.payout;
+              if (evalRes.isBaoWin) hasBaoWin = true;
               winners.push({
                 userId: userId || 'player',
                 userName: userName || 'Người Chơi',
                 betSide: bet.side,
-                payout: winAmount
+                payout: evalRes.payout,
+                multiplier: evalRes.multiplier,
+                isBaoWin: evalRes.isBaoWin
               });
             }
           }
 
           if (totalWinPayout > 0) {
             setLatestWinners(winners);
-            setMyPoints((prev) => {
-              const nextBal = prev + totalWinPayout;
-              // Chạy ở microtask tiếp theo để tránh xung đột React render phase
-              setTimeout(() => {
-                useAuthStore.getState().updateBetBalance(nextBal);
-              }, 0);
-              return nextBal;
-            });
+            const hasCloudWallet = Boolean(userId && userId !== 'auth_player' && userId !== 'guest_player');
+            const baseBal = myPointsRef.current;
+            const nextBal = baseBal + totalWinPayout;
+            myPointsRef.current = nextBal;
+            setMyPoints(nextBal);
 
-            // Ghi nhận trả thưởng thẳng vào Firestore Wallet
-            if (userId && userId !== 'auth_player' && userId !== 'guest_player') {
+            // Cập nhật tức thì Zustand + LocalStorage (tránh gọi setDoc cạnh tranh với runTransaction)
+            setTimeout(() => {
+              useAuthStore.getState().updateBetBalance(nextBal, { syncFirestore: !hasCloudWallet });
+            }, 0);
+
+            // Ghi nhận trả thưởng nguyên tử (Atomic & Idempotent) vào Firestore Wallet
+            if (hasCloudWallet) {
+              const winDescription = hasBaoWin
+                ? `Nổ Bão x30 (${round.dice.join('-')}) ván ${rId}`
+                : `Thắng cược ${round.outcome === 'TAI' ? 'Tài' : 'Xỉu'} ván ${rId}`;
+
               creditPlayerWallet(userId, totalWinPayout, {
                 type: 'PAYOUT',
-                description: `Thắng cược ${round.outcome === 'TAI' ? 'Tài' : round.outcome === 'XIU' ? 'Xỉu' : 'Bão'} ván ${rId}`
-              }).catch(() => {});
+                txId: `tx_taixiu_payout_${rId}_${userId}`,
+                description: winDescription,
+                baseBalance: baseBal
+              })
+                .then((res) => {
+                  if (res?.success && typeof res.balance === 'number') {
+                    myPointsRef.current = res.balance;
+                    setMyPoints(res.balance);
+                    useAuthStore.getState().updateBetBalance(res.balance, { syncFirestore: false });
+                  }
+                })
+                .catch((err) => {
+                  console.warn('[TaiXiu] creditPlayerWallet fallback sync:', err);
+                  useAuthStore.getState().updateBetBalance(nextBal, { syncFirestore: true });
+                });
             }
           }
         }
       }
-
-
-
     }, 300);
 
     return () => clearInterval(interval);
@@ -292,23 +319,23 @@ export function useTaiXiuSocket({ roomId = 'tai-xiu-30s', userId, userName, enab
       toast.error('Số điểm cược không hợp lệ.');
       return false;
     }
-    if (myPoints < betNum) {
+    const currentPoints = myPointsRef.current;
+    if (currentPoints < betNum) {
       toast.warning('Bạn không đủ xu vui vẻ! Nhấn nút nhận thêm xu nhé.');
       return false;
     }
 
     const sideName = betSide === 'TAI' ? 'Tài' : betSide === 'XIU' ? 'Xỉu' : 'Bão';
 
-    // Cập nhật cược người chơi ngay lập tức
-    setMyCurrentBets((prev) => {
-      const idx = prev.findIndex((b) => b.side === betSide);
-      if (idx >= 0) {
-        const next = [...prev];
-        next[idx] = { ...next[idx], amount: next[idx].amount + betNum };
-        return next;
-      }
-      return [...prev, { side: betSide, amount: betNum, sideName }];
-    });
+    // Cập nhật cược người chơi ngay lập tức (đồng bộ cả ref cho bộ đếm mở thưởng)
+    const prevBets = myCurrentBetsRef.current || [];
+    const existingIdx = prevBets.findIndex((b) => b.side === betSide);
+    const nextBets =
+      existingIdx >= 0
+        ? prevBets.map((b, idx) => (idx === existingIdx ? { ...b, amount: b.amount + betNum } : b))
+        : [...prevBets, { side: betSide, amount: betNum, sideName }];
+    myCurrentBetsRef.current = nextBets;
+    setMyCurrentBets(nextBets);
 
     // Cập nhật tổng cược THẬT tức thì cho giao diện
     setBetSummary((prev) => ({
@@ -317,18 +344,29 @@ export function useTaiXiuSocket({ roomId = 'tai-xiu-30s', userId, userName, enab
       baoTotal: prev.baoTotal + (betSide === 'BAO' ? betNum : 0)
     }));
 
-    const remainingBal = Math.max(0, myPoints - betNum);
+    const hasCloudWallet = Boolean(userId && userId !== 'auth_player' && userId !== 'guest_player');
+    const remainingBal = Math.max(0, currentPoints - betNum);
+    myPointsRef.current = remainingBal;
     setMyPoints(remainingBal);
-    useAuthStore.getState().updateBetBalance(remainingBal);
+    useAuthStore.getState().updateBetBalance(remainingBal, { syncFirestore: !hasCloudWallet });
 
-    // Ghi nhận trừ tiền cược vào Firebase Firestore
-    if (userId && userId !== 'auth_player' && userId !== 'guest_player') {
+    // Ghi nhận trừ tiền cược nguyên tử vào Firebase Firestore
+    if (hasCloudWallet) {
       debitPlayerWallet(userId, betNum, {
         type: 'BET',
         description: `Cược cửa ${sideName} ván ${currentRoundId}`
-      }).catch((err) => {
-        console.warn('[TaiXiu] debitPlayerWallet warn:', err);
-      });
+      })
+        .then((res) => {
+          if (res?.success && typeof res.balance === 'number') {
+            myPointsRef.current = res.balance;
+            setMyPoints(res.balance);
+            useAuthStore.getState().updateBetBalance(res.balance, { syncFirestore: false });
+          }
+        })
+        .catch((err) => {
+          console.warn('[TaiXiu] debitPlayerWallet warn:', err);
+          useAuthStore.getState().updateBetBalance(remainingBal, { syncFirestore: true });
+        });
 
       // Đồng bộ mức cược thực tế của bạn lên phòng chơi chung trên Firestore
       import('firebase/firestore').then(({ doc, setDoc, increment }) => {
@@ -347,11 +385,11 @@ export function useTaiXiuSocket({ roomId = 'tai-xiu-30s', userId, userName, enab
 
     toast.success(`Đã cược cửa ${sideName} (+${betNum.toLocaleString()} xu)`);
     return true;
-  }, [roomState, myPoints, currentRoundId, userId, userName, roomId]);
+  }, [roomState, currentRoundId, userId, userName, roomId]);
 
   // Nhận trợ cấp tân thủ
   const claimFreePoints = useCallback(async () => {
-    if (myPoints > 500) {
+    if (myPointsRef.current > 500) {
       toast.warning('Chỉ được nhận thêm xu khi số dư dưới 500 xu!');
       return false;
     }
@@ -359,11 +397,13 @@ export function useTaiXiuSocket({ roomId = 'tai-xiu-30s', userId, userName, enab
       try {
         const res = await creditPlayerWallet(userId, 10000, {
           type: 'FREE_REWARD',
-          description: 'Trợ cấp tân thủ 10,000 xu'
+          description: 'Trợ cấp tân thủ 10,000 xu',
+          baseBalance: myPointsRef.current
         });
         if (res?.success) {
+          myPointsRef.current = res.balance;
           setMyPoints(res.balance);
-          useAuthStore.getState().updateBetBalance(res.balance);
+          useAuthStore.getState().updateBetBalance(res.balance, { syncFirestore: false });
           toast.success('Nhận trợ cấp tân thủ 10,000 xu thành công!');
           return true;
         }
@@ -373,12 +413,13 @@ export function useTaiXiuSocket({ roomId = 'tai-xiu-30s', userId, userName, enab
     }
 
     // Fallback nếu offline hoặc tài khoản khách
-    const newBal = myPoints + 10000;
+    const newBal = myPointsRef.current + 10000;
+    myPointsRef.current = newBal;
     setMyPoints(newBal);
     useAuthStore.getState().updateBetBalance(newBal);
     toast.success('Nhận trợ cấp tân thủ 10,000 xu thành công!');
     return true;
-  }, [myPoints, userId]);
+  }, [userId]);
 
   return {
     connectionStatus,

@@ -446,17 +446,22 @@ export const useAuthStore = create((set, get) => ({
     });
   },
 
-  updateBetBalance: (newBalance) => {
+  updateBetBalance: (newBalance, options = {}) => {
     if (typeof newBalance === 'number') {
       const validBal = Math.max(0, newBalance);
+      const shouldSyncFirestore = options?.syncFirestore !== false;
       try {
         localStorage.setItem('windhub_dev_balance', String(validBal));
-        const uid = get().user?.uid || get().player?.userId || get().player?.uid || localStorage.getItem('windhub_last_user_id');
+        const uid = get().user?.uid || get().player?.uid || get().player?.userId || localStorage.getItem('windhub_last_user_id');
         if (uid) {
           localStorage.setItem(`windhub_wallet_balance_${uid}`, String(validBal));
-          setPlayerBalanceInFirestore(uid, validBal).catch(() => {});
+          if (shouldSyncFirestore) {
+            setPlayerBalanceInFirestore(uid, validBal).catch(() => {});
+          }
         }
-      } catch {}
+      } catch {
+        // Ignore storage quota errors
+      }
       Promise.resolve().then(() => {
         set({ betBalance: validBal });
       });

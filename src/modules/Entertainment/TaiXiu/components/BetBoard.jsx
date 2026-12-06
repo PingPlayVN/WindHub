@@ -1,5 +1,5 @@
 // src/modules/Entertainment/TaiXiu/components/BetBoard.jsx
-import React, { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Check, X } from 'lucide-react';
 import { HeritageCoinIcon, ChimLac, DongSonSun } from './HeritageIcons';
 
@@ -25,16 +25,18 @@ export default function BetBoard({
   const [selectedSide, setSelectedSide] = useState(null); // 'XIU' | 'TAI' | null
   const [pendingAmount, setPendingAmount] = useState(0);
   const [selectedChip, setSelectedChip] = useState(1000);
+  const [prevState, setPrevState] = useState(state);
 
   const isLocked = state !== 'WAITING';
 
   // Khi hết thời gian cược hoặc đổi ván -> reset cược tạm thời
-  useEffect(() => {
+  if (state !== prevState) {
+    setPrevState(state);
     if (state !== 'WAITING') {
       setSelectedSide(null);
       setPendingAmount(0);
     }
-  }, [state]);
+  }
 
   // Lấy cược của bản thân cho từng cửa đã xác nhận từ server
   const getMyBetForSide = (side) => {
@@ -112,8 +114,8 @@ export default function BetBoard({
           </div>
 
           <div className="text-center w-full">
-            <span className="font-mono text-[9px] xs:text-[10px] sm:text-xs uppercase tracking-wide text-[#D5B46B] font-bold block">
-              TỔNG 4 - 10 • ĂN 1:1
+            <span className="font-mono text-[8.5px] xs:text-[9.5px] sm:text-xs uppercase tracking-wide text-[#D5B46B] font-bold block">
+              4 - 10 (ĂN 1:1) • BÃO X30
             </span>
             <h2 className="text-xl xs:text-2xl sm:text-4xl font-black text-[#FAF5EB] tracking-wider mt-0.5 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
               XỈU
@@ -164,8 +166,8 @@ export default function BetBoard({
           </div>
 
           <div className="text-center w-full">
-            <span className="font-mono text-[9px] xs:text-[10px] sm:text-xs uppercase tracking-wide text-[#D5B46B] font-bold block">
-              TỔNG 11 - 17 • ĂN 1:1
+            <span className="font-mono text-[8.5px] xs:text-[9.5px] sm:text-xs uppercase tracking-wide text-[#D5B46B] font-bold block">
+              11 - 17 (ĂN 1:1) • BÃO X30
             </span>
             <h2 className="text-xl xs:text-2xl sm:text-4xl font-black text-[#FAF5EB] tracking-wider mt-0.5 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
               TÀI
