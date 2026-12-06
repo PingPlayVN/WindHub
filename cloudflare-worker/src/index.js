@@ -820,7 +820,7 @@ export async function getDramaticRound(roundId, salt = 'windhub_taixiu_secret_sa
   const hashBytes = new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(String(roundId) + ':' + salt)));
   const cycleIndex = Number(roundId) || 0;
 
-  // Kịch bản 1: Chu kỳ Tam Bảo (Bão) độc đắc x30 (Xuất hiện định kỳ mỗi 28 ván)
+  // Kịch bản 1: Chu kỳ Tam Bảo (Bão) độc đắc x3 (Xuất hiện định kỳ mỗi 28 ván)
   const cycleMod28 = (cycleIndex % 28 + 28) % 28;
   if (cycleMod28 === 7) {
     const face = (hashBytes[0] % 6) + 1;
@@ -830,7 +830,7 @@ export async function getDramaticRound(roundId, salt = 'windhub_taixiu_secret_sa
       isTriple: true,
       outcome: 'BAO',
       dramaticType: 'TRIPLE_JACKPOT',
-      dramaticMessage: '👑 TAM BẢO XUẤT THẾ! Bão nổ giòn giã ăn x30 lần tiền!'
+      dramaticMessage: '👑 TAM BẢO XUẤT THẾ! Bão nổ giòn giã ăn x3 lần tiền!'
     };
   }
 
@@ -885,7 +885,7 @@ export async function getDramaticRound(roundId, salt = 'windhub_taixiu_secret_sa
       outcome,
       dramaticType: isTriple ? 'TRIPLE_JACKPOT' : 'STREAK_BREAKER',
       dramaticMessage: isTriple
-        ? '👑 TAM BẢO XUẤT THẾ! Bão nổ giòn giã ăn x30 lần tiền!'
+        ? '👑 TAM BẢO XUẤT THẾ! Bão nổ giòn giã ăn x3 lần tiền!'
         : outcome === 'TAI'
           ? '🔥 BẺ CẦU NGOẠN MỤC! Cửa Tài chặn đứng chuỗi bệt Xỉu!'
           : '🔥 BẺ CẦU NGOẠN MỤC! Cửa Xỉu chặn đứng chuỗi bệt Tài!'
@@ -899,7 +899,7 @@ export async function getDramaticRound(roundId, salt = 'windhub_taixiu_secret_sa
     outcome,
     dramaticType: isTriple ? 'TRIPLE_JACKPOT' : 'NORMAL',
     dramaticMessage: isTriple
-      ? '👑 TAM BẢO XUẤT THẾ! Bão nổ giòn giã ăn x30 lần tiền!'
+      ? '👑 TAM BẢO XUẤT THẾ! Bão nổ giòn giã ăn x3 lần tiền!'
       : ''
   };
 }

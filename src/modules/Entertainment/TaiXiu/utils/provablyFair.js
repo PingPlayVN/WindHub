@@ -104,7 +104,7 @@ export function getProvablyFairRound(cycleIndex, roomKey = 'tai-xiu-50s') {
   const isFast = roomKey.includes('15') || roomKey.includes('25') || roomKey.includes('cho-phien');
   const roundId = `TX-${isFast ? '25S' : '50S'}-${cycleIndex}`;
 
-  // Kịch bản 1: Chu kỳ Tam Bảo (Bão) độc đắc x30 (Xuất hiện định kỳ mỗi 28 ván)
+  // Kịch bản 1: Chu kỳ Tam Bảo (Bão) độc đắc x3 (Xuất hiện định kỳ mỗi 28 ván)
   const cycleMod28 = (cycleIndex % 28 + 28) % 28;
   if (cycleMod28 === 7) {
     const face = (hashBytes[0] % 6) + 1;
@@ -116,7 +116,7 @@ export function getProvablyFairRound(cycleIndex, roomKey = 'tai-xiu-50s') {
       isTriple: true,
       outcome: 'BAO',
       dramaticType: 'TRIPLE_JACKPOT',
-      dramaticMessage: '👑 TAM BẢO XUẤT THẾ! Bão nổ giòn giã ăn x30 lần tiền!'
+      dramaticMessage: '👑 TAM BẢO XUẤT THẾ! Bão nổ giòn giã ăn x3 lần tiền!'
     };
   }
 
@@ -175,7 +175,7 @@ export function getProvablyFairRound(cycleIndex, roomKey = 'tai-xiu-50s') {
       outcome,
       dramaticType: isTriple ? 'TRIPLE_JACKPOT' : 'STREAK_BREAKER',
       dramaticMessage: isTriple
-        ? '👑 TAM BẢO XUẤT THẾ! Bão nổ giòn giã ăn x30 lần tiền!'
+        ? '👑 TAM BẢO XUẤT THẾ! Bão nổ giòn giã ăn x3 lần tiền!'
         : outcome === 'TAI'
           ? '🔥 BẺ CẦU NGOẠN MỤC! Cửa Tài chặn đứng chuỗi bệt Xỉu!'
           : '🔥 BẺ CẦU NGOẠN MỤC! Cửa Xỉu chặn đứng chuỗi bệt Tài!'
@@ -191,7 +191,7 @@ export function getProvablyFairRound(cycleIndex, roomKey = 'tai-xiu-50s') {
     outcome,
     dramaticType: isTriple ? 'TRIPLE_JACKPOT' : 'NORMAL',
     dramaticMessage: isTriple
-      ? '👑 TAM BẢO XUẤT THẾ! Bão nổ giòn giã ăn x30 lần tiền!'
+      ? '👑 TAM BẢO XUẤT THẾ! Bão nổ giòn giã ăn x3 lần tiền!'
       : ''
   };
 }
@@ -200,9 +200,9 @@ export function getProvablyFairRound(cycleIndex, roomKey = 'tai-xiu-50s') {
  * Tính toán kết quả thắng/thua và mức thưởng cho 1 vé cược Tài Xỉu:
  * - Giữ nguyên 2 cửa đặt cược TÀI / XỈU.
  * - Khi ra Tam Bảo (Bão: 1-1-1 đến 6-6-6):
- *   + Bão vế Xỉu (1-1-1 = 3, 2-2-2 = 6, 3-3-3 = 9): người đặt cửa XỈU được nổ thưởng x30!
- *   + Bão vế Tài (4-4-4 = 12, 5-5-5 = 15, 6-6-6 = 18): người đặt cửa TÀI được nổ thưởng x30!
- *   + Tương thích ngược nếu có vé đặt trực tiếp side === 'BAO' cũng ăn x30.
+ *   + Bão vế Xỉu (1-1-1 = 3, 2-2-2 = 6, 3-3-3 = 9): người đặt cửa XỈU được nổ thưởng x3!
+ *   + Bão vế Tài (4-4-4 = 12, 5-5-5 = 15, 6-6-6 = 18): người đặt cửa TÀI được nổ thưởng x3!
+ *   + Tương thích ngược nếu có vé đặt trực tiếp side === 'BAO' cũng ăn x3.
  * - Ván thường không Bão: đặt đúng cửa ăn 1:1 (hoàn vốn + lãi = x2).
  */
 export function evaluateTaiXiuBetPayout(bet, round) {
@@ -231,8 +231,8 @@ export function evaluateTaiXiuBetPayout(bet, round) {
       return {
         won: true,
         isBaoWin: true,
-        multiplier: 30,
-        payout: betAmount * 30
+        multiplier: 3,
+        payout: betAmount * 3
       };
     }
     return { won: false, isBaoWin: false, multiplier: 0, payout: 0 };

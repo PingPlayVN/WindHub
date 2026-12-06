@@ -45,7 +45,7 @@ test('2. generateRecentHistory tạo đúng 50 ván soi cầu đồng nhất', (
   }
 });
 
-test('3. evaluateTaiXiuBetPayout: Nổ Bão vế Xỉu (1-1-1, 2-2-2, 3-3-3) thưởng x30 cho cửa XIU và 0 cho cửa TAI', () => {
+test('3. evaluateTaiXiuBetPayout: Nổ Bão vế Xỉu (1-1-1, 2-2-2, 3-3-3) thưởng x3 cho cửa XIU và 0 cho cửa TAI', () => {
   for (const face of [1, 2, 3]) {
     const baoXiuRound = {
       dice: [face, face, face],
@@ -57,8 +57,8 @@ test('3. evaluateTaiXiuBetPayout: Nổ Bão vế Xỉu (1-1-1, 2-2-2, 3-3-3) th�
     const xiuRes = evaluateTaiXiuBetPayout({ side: 'XIU', amount: 2000 }, baoXiuRound);
     assert.equal(xiuRes.won, true);
     assert.equal(xiuRes.isBaoWin, true);
-    assert.equal(xiuRes.multiplier, 30);
-    assert.equal(xiuRes.payout, 60000);
+    assert.equal(xiuRes.multiplier, 3);
+    assert.equal(xiuRes.payout, 6000);
 
     const taiRes = evaluateTaiXiuBetPayout({ side: 'TAI', amount: 2000 }, baoXiuRound);
     assert.equal(taiRes.won, false);
@@ -66,7 +66,7 @@ test('3. evaluateTaiXiuBetPayout: Nổ Bão vế Xỉu (1-1-1, 2-2-2, 3-3-3) th�
   }
 });
 
-test('4. evaluateTaiXiuBetPayout: Nổ Bão vế Tài (4-4-4, 5-5-5, 6-6-6) thưởng x30 cho cửa TAI và 0 cho cửa XIU', () => {
+test('4. evaluateTaiXiuBetPayout: Nổ Bão vế Tài (4-4-4, 5-5-5, 6-6-6) thưởng x3 cho cửa TAI và 0 cho cửa XIU', () => {
   for (const face of [4, 5, 6]) {
     const baoTaiRound = {
       dice: [face, face, face],
@@ -78,8 +78,8 @@ test('4. evaluateTaiXiuBetPayout: Nổ Bão vế Tài (4-4-4, 5-5-5, 6-6-6) thư
     const taiRes = evaluateTaiXiuBetPayout({ side: 'TAI', amount: 5000 }, baoTaiRound);
     assert.equal(taiRes.won, true);
     assert.equal(taiRes.isBaoWin, true);
-    assert.equal(taiRes.multiplier, 30);
-    assert.equal(taiRes.payout, 150000);
+    assert.equal(taiRes.multiplier, 3);
+    assert.equal(taiRes.payout, 15000);
 
     const xiuRes = evaluateTaiXiuBetPayout({ side: 'XIU', amount: 5000 }, baoTaiRound);
     assert.equal(xiuRes.won, false);

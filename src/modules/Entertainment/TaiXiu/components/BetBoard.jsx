@@ -115,7 +115,7 @@ export default function BetBoard({
 
           <div className="text-center w-full">
             <span className="font-mono text-[8.5px] xs:text-[9.5px] sm:text-xs uppercase tracking-wide text-[#D5B46B] font-bold block">
-              4 - 10 (ĂN 1:1) • BÃO X30
+              4 - 10 (ĂN 1:1) • BÃO X3
             </span>
             <h2 className="text-xl xs:text-2xl sm:text-4xl font-black text-[#FAF5EB] tracking-wider mt-0.5 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
               XỈU
@@ -167,7 +167,7 @@ export default function BetBoard({
 
           <div className="text-center w-full">
             <span className="font-mono text-[8.5px] xs:text-[9.5px] sm:text-xs uppercase tracking-wide text-[#D5B46B] font-bold block">
-              11 - 17 (ĂN 1:1) • BÃO X30
+              11 - 17 (ĂN 1:1) • BÃO X3
             </span>
             <h2 className="text-xl xs:text-2xl sm:text-4xl font-black text-[#FAF5EB] tracking-wider mt-0.5 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">
               TÀI

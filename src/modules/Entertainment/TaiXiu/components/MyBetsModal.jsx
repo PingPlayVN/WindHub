@@ -105,11 +105,11 @@ export default function MyBetsModal({
                 <div className="text-xs">
                   <span className="font-bold text-[#FAF5EB] block">
                     {myRecentWin.isBaoWin
-                      ? `👑 Vừa nổ Bão x30: +${myRecentWin.payout.toLocaleString()} xu!`
+                      ? `👑 Vừa nổ Bão x3: +${myRecentWin.payout.toLocaleString()} xu!`
                       : `Vừa thắng lớn: +${myRecentWin.payout.toLocaleString()} xu!`}
                   </span>
                   <span className="text-[11px] text-[#D5B46B]">
-                    Cửa {myRecentWin.betSide === 'TAI' ? 'TÀI' : myRecentWin.betSide === 'XIU' ? 'XỈU' : 'BÃO'} ({total} điểm • {outcome === 'TAI' ? 'Tài' : outcome === 'XIU' ? 'Xỉu' : 'Tam Bảo x30'})
+                    Cửa {myRecentWin.betSide === 'TAI' ? 'TÀI' : myRecentWin.betSide === 'XIU' ? 'XỈU' : 'BÃO'} ({total} điểm • {outcome === 'TAI' ? 'Tài' : outcome === 'XIU' ? 'Xỉu' : 'Tam Bảo x3'})
                   </span>
                 </div>
               </div>
@@ -151,11 +151,11 @@ export default function MyBetsModal({
                               {b.sideName || (isTai ? 'TÀI' : 'XỈU')}
                             </span>
                             <span className="text-[10px] text-[#E8DDC8]/70">
-                              (1:1 • Bão x30)
+                              (1:1 • Bão x3)
                             </span>
                           </div>
                           <span className="text-[10px] text-[#E8DDC8]/60 mt-0.5 block">
-                            {isTai ? '11 - 17 điểm (Bão 12-18 ăn x30)' : '4 - 10 điểm (Bão 3-9 ăn x30)'}
+                            {isTai ? '11 - 17 điểm (Bão 12-18 ăn x3)' : '4 - 10 điểm (Bão 3-9 ăn x3)'}
                           </span>
                         </div>
                       </div>
@@ -168,7 +168,7 @@ export default function MyBetsModal({
                           Thắng: +{(b.amount * 2).toLocaleString()} xu
                         </span>
                         <span className="text-[9.5px] text-amber-300 font-bold">
-                          Nổ Bão: +{(b.amount * 30).toLocaleString()} xu
+                          Nổ Bão: +{(b.amount * 3).toLocaleString()} xu
                         </span>
                       </div>
                     </div>

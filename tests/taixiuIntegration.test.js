@@ -189,7 +189,7 @@ test('2. LotteryRoom trả thưởng ván chơi vào PlayerAccountDO (Idempotent
   assert.equal(payoutTx.amount, 4000);
 });
 
-test('3. LotteryRoom nổ Bão (2-2-2 = 6 điểm Xỉu & 5-5-5 = 15 điểm Tài) thưởng x30 cho người đặt đúng vế điểm', async () => {
+test('3. LotteryRoom nổ Bão (2-2-2 = 6 điểm Xỉu & 5-5-5 = 15 điểm Tài) thưởng x3 cho người đặt đúng vế điểm', async () => {
   const { PLAYER_ACCOUNT, playerDODatabases } = createMockPlayerAccountEnv();
   const { ctx } = createMockDOContext();
   const room = new LotteryRoom(ctx, { PLAYER_ACCOUNT });
@@ -239,8 +239,8 @@ test('3. LotteryRoom nổ Bão (2-2-2 = 6 điểm Xỉu & 5-5-5 = 15 điểm Tà
 
   assert.equal(room.outcome, 'BAO');
   assert.equal(room.isTriple, true);
-  // Người đặt XIU ăn x30 = 30,000 -> số dư = 9,000 + 30,000 = 39,000
-  assert.equal(xiuDO.getBalance(xiuAcc.user_id), 39000);
+  // Người đặt XIU ăn x3 = 3,000 -> số dư = 9,000 + 3,000 = 12,000
+  assert.equal(xiuDO.getBalance(xiuAcc.user_id), 12000);
   // Người đặt TAI thua -> giữ nguyên 9,000
   assert.equal(taiDO.getBalance(taiAcc.user_id), 9000);
 
@@ -249,7 +249,7 @@ test('3. LotteryRoom nổ Bão (2-2-2 = 6 điểm Xỉu & 5-5-5 = 15 điểm Tà
   await room.handlePlaceBet(xiuAcc.user_id, 'Thánh Bão Xỉu', room.currentRoundId, 'XIU', 2000, subXiu);
   await room.handlePlaceBet(taiAcc.user_id, 'Thánh Bão Tài', room.currentRoundId, 'TAI', 2000, subTai);
 
-  assert.equal(xiuDO.getBalance(xiuAcc.user_id), 37000);
+  assert.equal(xiuDO.getBalance(xiuAcc.user_id), 10000);
   assert.equal(taiDO.getBalance(taiAcc.user_id), 7000);
 
   room.state = 'PLAYING';
@@ -264,8 +264,8 @@ test('3. LotteryRoom nổ Bão (2-2-2 = 6 điểm Xỉu & 5-5-5 = 15 điểm Tà
 
   assert.equal(room.outcome, 'BAO');
   assert.equal(room.isTriple, true);
-  // Người đặt TAI ăn x30 = 60,000 -> số dư = 7,000 + 60,000 = 67,000
-  assert.equal(taiDO.getBalance(taiAcc.user_id), 67000);
-  // Người đặt XIU thua -> giữ nguyên 37,000
-  assert.equal(xiuDO.getBalance(xiuAcc.user_id), 37000);
+  // Người đặt TAI ăn x3 = 6,000 -> số dư = 7,000 + 6,000 = 13,000
+  assert.equal(taiDO.getBalance(taiAcc.user_id), 13000);
+  // Người đặt XIU thua -> giữ nguyên 10,000
+  assert.equal(xiuDO.getBalance(xiuAcc.user_id), 10000);
 });

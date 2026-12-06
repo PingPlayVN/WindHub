@@ -420,7 +420,7 @@ export default function TaiXiuGame() {
       sfx.playWinFanfare();
       if (wonBaoJackpot) {
         toast.success(
-          `👑 NỔ BÃO X30! Cửa ${sideName} trúng Tam Bảo [${dice.join(' - ')}] (${total} điểm) • Nhận +${myWin.payout.toLocaleString()} xu!`,
+          `👑 NỔ BÃO X3! Cửa ${sideName} trúng Tam Bảo [${dice.join(' - ')}] (${total} điểm) • Nhận +${myWin.payout.toLocaleString()} xu!`,
           { duration: 6500 }
         );
       } else {

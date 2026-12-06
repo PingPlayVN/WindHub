@@ -89,19 +89,19 @@ export default function GameInfoModal({ isOpen, onClose }) {
                 <li className="flex items-start gap-1.5">
                   <span className="text-[#D5B46B] font-bold">•</span>
                   <span>
-                    <strong className="text-[#FAF5EB]">Cửa XỈU:</strong> Tổng điểm từ <strong>4 đến 10</strong> trả thưởng <strong>1:1</strong>. Nếu nổ <strong>Bão vế Xỉu (1-1-1, 2-2-2, 3-3-3 • 3–9 điểm)</strong> thưởng lớn gấp <strong>x30 lần</strong> tiền cược!
+                    <strong className="text-[#FAF5EB]">Cửa XỈU:</strong> Tổng điểm từ <strong>4 đến 10</strong> trả thưởng <strong>1:1</strong>. Nếu nổ <strong>Bão vế Xỉu (1-1-1, 2-2-2, 3-3-3 • 3–9 điểm)</strong> thưởng lớn gấp <strong>x3 lần</strong> tiền cược!
                   </span>
                 </li>
                 <li className="flex items-start gap-1.5">
                   <span className="text-[#D5B46B] font-bold">•</span>
                   <span>
-                    <strong className="text-[#FAF5EB]">Cửa TÀI:</strong> Tổng điểm từ <strong>11 đến 17</strong> trả thưởng <strong>1:1</strong>. Nếu nổ <strong>Bão vế Tài (4-4-4, 5-5-5, 6-6-6 • 12–18 điểm)</strong> thưởng lớn gấp <strong>x30 lần</strong> tiền cược!
+                    <strong className="text-[#FAF5EB]">Cửa TÀI:</strong> Tổng điểm từ <strong>11 đến 17</strong> trả thưởng <strong>1:1</strong>. Nếu nổ <strong>Bão vế Tài (4-4-4, 5-5-5, 6-6-6 • 12–18 điểm)</strong> thưởng lớn gấp <strong>x3 lần</strong> tiền cược!
                   </span>
                 </li>
                 <li className="flex items-start gap-1.5">
                   <span className="text-[#D5B46B] font-bold">•</span>
                   <span>
-                    <strong className="text-[#FAF5EB]">Tam Bảo (Nổ Bão x30):</strong> Cả 3 viên xúc xắc ra cùng 1 số thì người đặt đúng vế điểm tương ứng (3–9 điểm cửa Xỉu hoặc 12–18 điểm cửa Tài) sẽ được nổ thưởng <strong>x30</strong> trực tiếp vào ví!
+                    <strong className="text-[#FAF5EB]">Tam Bảo (Nổ Bão x3):</strong> Cả 3 viên xúc xắc ra cùng 1 số thì người đặt đúng vế điểm tương ứng (3–9 điểm cửa Xỉu hoặc 12–18 điểm cửa Tài) sẽ được nổ thưởng <strong>x3</strong> trực tiếp vào ví!
                   </span>
                 </li>
               </ul>

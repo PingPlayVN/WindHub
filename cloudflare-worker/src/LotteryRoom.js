@@ -384,7 +384,7 @@ export class LotteryRoom {
       if (isBaoRound) {
         const baoMatchingSide = this.total >= 11 ? 'TAI' : 'XIU';
         if (bet.bet_side === baoMatchingSide || bet.bet_side === 'BAO') {
-          winMultiplier = 30; // Nổ Bão đúng vế điểm (3-9 Xỉu, 12-18 Tài) ăn thưởng x30 lần
+          winMultiplier = 3; // Nổ Bão đúng vế điểm (3-9 Xỉu, 12-18 Tài) ăn thưởng x3 lần
         }
       } else if (bet.bet_side === this.outcome) {
         winMultiplier = 2; // Cược Tài hoặc Xỉu ăn 1:1 (hoàn vốn + thưởng = 2x)

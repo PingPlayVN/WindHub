@@ -279,7 +279,7 @@ export function useTaiXiuSocket({ roomId = 'tai-xiu-30s', userId, userName, enab
             // Ghi nhận trả thưởng nguyên tử (Atomic & Idempotent) vào Firestore Wallet
             if (hasCloudWallet) {
               const winDescription = hasBaoWin
-                ? `Nổ Bão x30 (${round.dice.join('-')}) ván ${rId}`
+                ? `Nổ Bão x3 (${round.dice.join('-')}) ván ${rId}`
                 : `Thắng cược ${round.outcome === 'TAI' ? 'Tài' : 'Xỉu'} ván ${rId}`;
 
               creditPlayerWallet(userId, totalWinPayout, {
