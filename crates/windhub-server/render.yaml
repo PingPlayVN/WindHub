@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: windhub-p2p-signaling-rust
+    runtime: rust
+    plan: free
+    rootDir: ../..
+    buildCommand: cargo build --release -p windhub-server
+    startCommand: ./target/release/windhub-server
+    healthCheckPath: /health
+    envVars:
+      - key: ALLOWED_ORIGINS
+        sync: false

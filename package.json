@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:wasm": "node scripts/build-wasm.mjs",
+    "verify:protected": "node scripts/verify-protected.mjs",
     "test": "node --test",
     "deploy:worker": "wrangler deploy --config cloudflare-worker/wrangler.toml",
     "lint": "oxlint && eslint .",

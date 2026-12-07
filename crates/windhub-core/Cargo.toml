@@ -1,0 +1,8 @@
+[package]
+name = "windhub-core"
+version = "0.1.0"
+edition = "2021"
+description = "Pure Rust compute engines for WindHub (Image->ASCII/Braille/Dither, Casio fx-580VN X Compiler, Facebook OSINT v4.1, Vocabulary Active Recall, Command Search)"
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }

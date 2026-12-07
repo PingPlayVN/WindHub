@@ -1,0 +1,50 @@
+[package]
+name = "windhub-web"
+version = "0.1.0"
+edition = "2021"
+description = "WindHub Leptos 0.7 WebAssembly Application Shell & Commercial UI"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+windhub-core = { path = "../windhub-core" }
+leptos = { version = "0.7", features = ["csr"] }
+wasm-bindgen = { workspace = true }
+wasm-bindgen-futures = "0.4"
+js-sys = "0.3"
+serde = { workspace = true }
+serde_json = { workspace = true }
+console_error_panic_hook = "0.1"
+
+[dependencies.web-sys]
+version = "0.3"
+features = [
+  "Window",
+  "Document",
+  "Element",
+  "HtmlElement",
+  "HtmlInputElement",
+  "HtmlTextAreaElement",
+  "HtmlSelectElement",
+  "HtmlCanvasElement",
+  "HtmlImageElement",
+  "CanvasRenderingContext2d",
+  "ImageData",
+  "History",
+  "Location",
+  "Storage",
+  "Navigator",
+  "Clipboard",
+  "KeyboardEvent",
+  "MouseEvent",
+  "Event",
+  "CustomEvent",
+  "CustomEventInit",
+  "PopStateEvent",
+  "File",
+  "FileList",
+  "FileReader",
+  "Blob",
+  "Url",
+]

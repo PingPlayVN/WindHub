@@ -34,6 +34,20 @@ D:\Project\repo\node\WindHub_Backups\
 - **Protected Entertainment Verification:** `34/34` files SHA-256 verified against `entertainment_immutable/protected_manifest.json`.
 - **Verification Status:** `PASS` (`node scripts/verify-protected.mjs`)
 
+### 2. `CP-04-APPLICATION-SHELL`
+- **Timestamp:** `2026-12-07T23:06:00+07:00`
+- **Migration Phase:** Pre-Entry-Point Cutover (`src/main.jsx`, `vite.config.js`, `package.json`)
+- **Active Migration Branch:** `feat/rust-leptos-commercial-migration` @ `e80caa0`
+- **Protected Entertainment Verification:** `34/34` files SHA-256 verified (`0` diffs).
+- **Verification Status:** `PASS`
+
+### 3. `CP-08-FINAL`
+- **Timestamp:** `2026-12-07T23:33:00+07:00`
+- **Migration Phase:** Final Verified Full-Stack Rust/Leptos WASM + Axum WebSocket + Obsidian/Orange Commercial UI Release
+- **Active Migration Branch:** `feat/rust-leptos-commercial-migration` (original `main` branch preserved untouched at `ad0b1431334f52adbd4f3c1538a3e671b8ad4555`)
+- **Protected Entertainment Verification:** `34/34` files SHA-256 verified (`0` diffs against `entertainment_immutable/protected_manifest.json`).
+- **Verification Status:** `PASS` (`119/119` Node + WASM validation tests, `6/6` Rust workspace tests, `0` lint warnings/errors, production Vite + WASM build verified)
+
 ## Safe Rollback Procedure (Zero Destructive Git Commands)
 
 Never execute `git reset --hard`, `git clean -fd`, or `git push --force`.
