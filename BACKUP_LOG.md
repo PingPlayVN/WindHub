@@ -1,0 +1,48 @@
+# WindHub Mandatory Backup & Rollback Log
+
+This log tracks every verified external backup and phase checkpoint created outside the active workspace under `D:\Project\repo\node\WindHub_Backups\`.
+
+## Backup Directory Layout
+
+```text
+D:\Project\repo\node\WindHub_Backups\
+├── local_secrets_vault\           # Isolated local-only .env & OAuth client configs (never committed)
+├── entertainment_immutable\       # Immutable copy + SHA-256 manifest of all 34 Protected Entertainment files
+│   └── protected_manifest.json
+├── original\                      # Complete pre-migration snapshot of commit ad0b143 (330 files)
+│   └── backup_manifest.json
+└── checkpoints\
+    ├── phase-01-audit\
+    ├── phase-02-rust-foundation\
+    ├── phase-03-design-system\
+    ├── phase-04-application-shell\
+    ├── phase-05-module-migration\
+    ├── phase-06-backend\
+    ├── phase-07-integration\
+    └── phase-08-final\
+```
+
+## Recorded Checkpoints
+
+### 1. `BK-ORIGINAL-20261207` & `CP-01-AUDIT`
+- **Timestamp:** `2026-12-07T22:45:00+07:00`
+- **Migration Phase:** Initial Pre-Modification Snapshot & Phase 1 Repository Audit
+- **Source Branch / Commit:** `main` @ `ad0b1431334f52adbd4f3c1538a3e671b8ad4555`
+- **Active Migration Branch:** `feat/rust-leptos-commercial-migration` (branched cleanly from `ad0b1431334f52adbd4f3c1538a3e671b8ad4555`)
+- **Files Included:** 330 source, asset, test, manifest, worker, and untracked user files (`Client-Locket-Dio-Phan-Tich-Chi-Tiet.txt`, `src/pages/ToolsHub/components/ToolShareDialog/shareUtils.js`, `tests/toolShare.test.js`).
+- **Files Excluded:** `node_modules/`, `dist/`, `target/`, `.vite_cache/`, `.git/`, `.wrangler/`, and local secrets (stored separately in `local_secrets_vault/`).
+- **Protected Entertainment Verification:** `34/34` files SHA-256 verified against `entertainment_immutable/protected_manifest.json`.
+- **Verification Status:** `PASS` (`node scripts/verify-protected.mjs`)
+
+## Safe Rollback Procedure (Zero Destructive Git Commands)
+
+Never execute `git reset --hard`, `git clean -fd`, or `git push --force`.
+To roll back any file or subsystem to a verified checkpoint:
+
+1. Identify target checkpoint directory in `D:\Project\repo\node\WindHub_Backups\checkpoints\<phase>\` (or `original\`).
+2. Copy specific affected paths back into `D:\Project\repo\node\WindHub\` while preserving untracked user files:
+   ```powershell
+   Copy-Item -Path "D:\Project\repo\node\WindHub_Backups\original\src\<target>" -Destination "D:\Project\repo\node\WindHub\src\<target>" -Recurse -Force
+   ```
+3. Run `node scripts/verify-protected.mjs` to confirm all 34 protected Entertainment files match their original SHA-256 hashes.
+4. Run `npm test`, `cargo test --workspace`, and `npm run build` to verify system health.
