@@ -584,3 +584,79 @@
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   }
 }
+
+/* ============================================================================
+   LOCKET iOS STUDIO SURFACE & GOLD STREAK TOKENS
+   ============================================================================ */
+:root {
+  --locket-gold-start: #ffd25f;
+  --locket-gold-end: #eaa900;
+  --locket-gold-ink: #1f1400;
+  --locket-gold-border: rgba(234, 169, 0, 0.48);
+  --locket-gold-glow: rgba(255, 210, 95, 0.28);
+  --locket-frame-radius: 1.875rem;
+  --locket-stage-bg: #12100e;
+  --locket-stage-border: rgba(255, 210, 95, 0.24);
+  --locket-caption-glass: rgba(18, 18, 22, 0.68);
+  --locket-caption-border: rgba(255, 255, 255, 0.18);
+}
+
+@media (min-width: 640px) {
+  :root {
+    --locket-frame-radius: 2.25rem;
+  }
+}
+
+.locket-gold-pill {
+  background: linear-gradient(180deg, var(--locket-gold-start) 0%, var(--locket-gold-end) 100%);
+  color: var(--locket-gold-ink);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 6px 18px -4px var(--locket-gold-glow);
+}
+
+.locket-viewfinder {
+  position: relative;
+  border-radius: var(--locket-frame-radius);
+  border: 1.5px solid var(--locket-stage-border);
+  background:
+    radial-gradient(circle at 22% 18%, rgba(255, 210, 95, 0.12), transparent 44%),
+    radial-gradient(circle at 80% 82%, rgba(234, 88, 12, 0.12), transparent 46%),
+    var(--locket-stage-bg);
+  box-shadow:
+    0 18px 40px -12px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.locket-glass-caption {
+  background: var(--locket-caption-glass);
+  border: 1px solid var(--locket-caption-border);
+  color: #ffffff;
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+}
+
+.locket-shutter-ring {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-full);
+  padding: 3px;
+  border: 2.5px solid var(--locket-gold-start);
+  background: rgba(255, 210, 95, 0.1);
+  box-shadow: 0 6px 20px -4px var(--locket-gold-glow);
+  transition: transform var(--dur-micro) var(--ease-os-out);
+}
+
+@media (hover: hover) {
+  .locket-shutter-ring:hover:not(:disabled) {
+    transform: scale(1.04);
+  }
+}
+
+.locket-shutter-ring:active:not(:disabled) {
+  transform: scale(0.96);
+}
+

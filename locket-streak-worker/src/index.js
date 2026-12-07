@@ -6,6 +6,11 @@ import {
   getLocketAccountDoc,
   upsertLocketAccountDoc,
 } from './firestore.js';
+import {
+  buildCanonicalDriveFolderUrl,
+  extractDriveFolderId,
+  listDriveFolderImages,
+} from './googleDrive.js';
 import { fetchLocketUserProfile, loginLocketWithEmail } from './locketAuth.js';
 import { executeBlackStreakPostForDoc, runDueStreakPosts } from './locketStreak.js';
 import { checkCardRendererHealth } from './streakCardRenderer.js';
@@ -58,6 +63,20 @@ function toSafeAccountSummary(doc) {
     isPrivate: doc.isPrivate !== false,
     autoDelete: Boolean(doc.autoDelete),
     siteUrl: doc.siteUrl || '',
+    photoSource: doc.photoSource === 'drive' ? 'drive' : 'ticket',
+    driveFolderId: doc.driveFolderId || '',
+    driveFolderUrl: doc.driveFolderUrl || '',
+    driveNextIndex: Math.max(0, Number(doc.driveNextIndex || 0)),
+    driveCachedTotal: Math.max(0, Number(doc.driveCachedTotal || 0)),
+    driveWhenFinished: doc.driveWhenFinished === 'ticket' ? 'ticket' : 'loop',
+    driveOverlayMode: ['streak', 'caption', 'none'].includes(doc.driveOverlayMode)
+      ? doc.driveOverlayMode
+      : 'streak',
+    driveCaptionText: doc.driveCaptionText || '',
+    lastDriveFileName: doc.lastDriveFileName || '',
+    lastDriveFileId: doc.lastDriveFileId || '',
+    lastPostSource: doc.lastPostSource || '',
+    lastDriveWarning: doc.lastDriveWarning || '',
     lastStreakDateVN: doc.lastStreakDateVN || '',
     lastStreakCount: Number(doc.lastStreakCount || 0),
     lastPostAt: doc.lastPostAt || '',
@@ -69,6 +88,67 @@ function toSafeAccountSummary(doc) {
     encryptionAlgorithm: doc.encryptionAlgorithm || 'AES-256-GCM',
     updatedAt: doc.updatedAt || '',
   };
+}
+
+function mergeDriveConfigPatch(existing = {}, body = {}) {
+  const next = { ...existing };
+
+  if (body?.photoSource === 'drive' || body?.photoSource === 'ticket') {
+    next.photoSource = body.photoSource;
+  } else if (!next.photoSource) {
+    next.photoSource = 'ticket';
+  }
+
+  if (typeof body?.driveFolderUrl === 'string') {
+    const rawTrimmed = body.driveFolderUrl.trim();
+    if (!rawTrimmed) {
+      next.driveFolderId = '';
+      next.driveFolderUrl = '';
+      next.driveNextIndex = 0;
+      next.driveCachedTotal = 0;
+    } else {
+      const folderId = extractDriveFolderId(rawTrimmed);
+      if (!folderId) {
+        const err = new Error(
+          'Link thư mục Google Drive không hợp lệ. Vui lòng dán link dạng https://drive.google.com/drive/folders/...',
+        );
+        err.status = 400;
+        throw err;
+      }
+      const folderChanged = folderId !== existing.driveFolderId;
+      next.driveFolderId = folderId;
+      next.driveFolderUrl = buildCanonicalDriveFolderUrl(folderId);
+      if (folderChanged && typeof body?.driveNextIndex !== 'number') {
+        next.driveNextIndex = 0;
+      }
+    }
+  }
+
+  if (typeof body?.driveNextIndex === 'number' && Number.isFinite(body.driveNextIndex)) {
+    next.driveNextIndex = Math.max(0, Math.floor(body.driveNextIndex));
+  }
+
+  if (typeof body?.driveCachedTotal === 'number' && Number.isFinite(body.driveCachedTotal)) {
+    next.driveCachedTotal = Math.max(0, Math.floor(body.driveCachedTotal));
+  }
+
+  if (body?.driveWhenFinished === 'loop' || body?.driveWhenFinished === 'ticket') {
+    next.driveWhenFinished = body.driveWhenFinished;
+  } else if (!next.driveWhenFinished) {
+    next.driveWhenFinished = 'loop';
+  }
+
+  if (['streak', 'caption', 'none'].includes(body?.driveOverlayMode)) {
+    next.driveOverlayMode = body.driveOverlayMode;
+  } else if (!next.driveOverlayMode) {
+    next.driveOverlayMode = 'streak';
+  }
+
+  if (typeof body?.driveCaptionText === 'string') {
+    next.driveCaptionText = body.driveCaptionText.trim().slice(0, 140);
+  }
+
+  return next;
 }
 
 function extractBearerToken(request) {
@@ -90,7 +170,9 @@ function sanitizeSiteUrl(rawUrl, fallback = '') {
     if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
       return parsed.toString();
     }
-  } catch {}
+  } catch {
+    // Fallback URL
+  }
   return fallback;
 }
 
@@ -152,7 +234,8 @@ export function createWorkerHandler(fetchFn = fetch) {
         path !== '/api/locket/status' &&
         path !== '/api/locket/logout' &&
         path !== '/api/locket/streak/config' &&
-        path !== '/api/locket/streak/post-now'
+        path !== '/api/locket/streak/post-now' &&
+        path !== '/api/locket/drive/inspect'
       ) {
         return jsonResponse({ ok: false, error: 'Endpoint không tồn tại.' }, 404, corsHeaders);
       }
@@ -165,6 +248,33 @@ export function createWorkerHandler(fetchFn = fetch) {
         return jsonResponse(
           { ok: false, error: authErr.message || 'Xác thực WindHub thất bại.' },
           401,
+          corsHeaders,
+        );
+      }
+
+      if (request.method === 'POST' && path === '/api/locket/drive/inspect') {
+        const body = await request.json().catch(() => ({}));
+        const rawUrl = typeof body?.driveFolderUrl === 'string' ? body.driveFolderUrl : '';
+        let inspected;
+        try {
+          inspected = await listDriveFolderImages(rawUrl, env, fetchFn);
+        } catch (driveErr) {
+          return jsonResponse(
+            { ok: false, error: driveErr?.message || 'Không kiểm tra được thư mục Google Drive.' },
+            400,
+            corsHeaders,
+          );
+        }
+        return jsonResponse(
+          {
+            ok: true,
+            folderId: inspected.folderId,
+            folderUrl: inspected.folderUrl,
+            source: inspected.source,
+            totalImages: inspected.totalImages,
+            files: inspected.files.slice(0, 48),
+          },
+          200,
           corsHeaders,
         );
       }
@@ -197,8 +307,9 @@ export function createWorkerHandler(fetchFn = fetch) {
           );
         }
         const body = await request.json().catch(() => ({}));
+        const withDrive = mergeDriveConfigPatch(existing, body);
         const nextDoc = {
-          ...existing,
+          ...withDrive,
           streakEnabled:
             typeof body?.streakEnabled === 'boolean'
               ? body.streakEnabled
@@ -238,8 +349,11 @@ export function createWorkerHandler(fetchFn = fetch) {
           );
         }
         const body = await request.json().catch(() => ({}));
+        const withDrive = mergeDriveConfigPatch(existing, body);
         const docWithSite = {
-          ...existing,
+          ...withDrive,
+          ...(typeof body?.isPrivate === 'boolean' ? { isPrivate: body.isPrivate } : {}),
+          ...(typeof body?.autoDelete === 'boolean' ? { autoDelete: body.autoDelete } : {}),
           siteUrl: sanitizeSiteUrl(body?.siteUrl, existing.siteUrl || ''),
         };
         const posted = await executeBlackStreakPostForDoc(
@@ -259,6 +373,9 @@ export function createWorkerHandler(fetchFn = fetch) {
             deletedAfterPost: posted.deletedAfterPost,
             usedFallbackBlackImage: posted.usedFallbackBlackImage,
             renderError: posted.renderError,
+            postedSource: posted.postedSource,
+            postedDriveFile: posted.postedDriveFile,
+            driveWarning: posted.driveWarning,
             account: toSafeAccountSummary(posted.saved),
           },
           200,

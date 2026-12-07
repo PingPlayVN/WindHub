@@ -1,11 +1,17 @@
-﻿// locket-streak-worker/tests/worker.test.js
+// locket-streak-worker/tests/worker.test.js
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import crypto from 'node:crypto';
 import test from 'node:test';
 import { bytesToBase64Url, decryptJsonPayload, encryptJsonPayload, maskEmail } from '../src/crypto.js';
 import { fromFirestoreFields, toFirestoreFields } from '../src/firestore.js';
+import {
+  extractDriveFolderId,
+  parseEmbeddedFolderViewHtml,
+  sortDriveImageEntries,
+} from '../src/googleDrive.js';
 import { createWorkerHandler } from '../src/index.js';
-import { getBlackSquareWebpBytes, md5Hex } from '../src/locketStreak.js';
+import { buildLocketOverlays, getBlackSquareWebpBytes, md5Hex } from '../src/locketStreak.js';
 import { createNodeHttpServer } from '../src/server.js';
 import { buildStreakTicketSvg, renderWindHubStreakTicketWebp } from '../src/streakCardRenderer.js';
 
@@ -379,5 +385,243 @@ test('Black-image streak poster: valid RIFF WEBP, MD5 parity, config update & po
     { ...env, CRON_SECRET: 'my-uptime-secret' },
   );
   assert.equal(badCron.status, 401);
+});
+
+test('Google Drive folder parser, natural sort & sequential daily photo queue with safe fallback', async () => {
+  // 1. Folder ID extraction across common Google Drive URL formats
+  assert.equal(
+    extractDriveFolderId('https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOpQrStUvWxYz12345?usp=sharing'),
+    '1AbCdEfGhIjKlMnOpQrStUvWxYz12345',
+  );
+  assert.equal(
+    extractDriveFolderId('https://drive.google.com/drive/u/2/folders/1Folder_ID-9876543210'),
+    '1Folder_ID-9876543210',
+  );
+  assert.equal(
+    extractDriveFolderId('https://drive.google.com/open?id=1OpenIdFolder_123456789'),
+    '1OpenIdFolder_123456789',
+  );
+  assert.equal(extractDriveFolderId('not a valid url!'), '');
+
+  // 2. Natural sorting: 1.jpg, 2.jpg, 10.jpg (instead of 1, 10, 2)
+  const sorted = sortDriveImageEntries([
+    { id: 'c', name: '10.jpg' },
+    { id: 'a', name: '1.jpg' },
+    { id: 'b', name: '2.jpg' },
+  ]);
+  assert.deepEqual(
+    sorted.map((x) => x.name),
+    ['1.jpg', '2.jpg', '10.jpg'],
+  );
+
+  // 3. Parse public embeddedfolderview HTML (zero-API-key fallback)
+  const sampleHtml = `
+    <div class="flip-entry" id="entry-file_img_10">
+      <div class="flip-entry-icon"><img src="icon_1_image.png"/></div>
+      <div class="flip-entry-title">day_10.jpg</div>
+    </div>
+    <div class="flip-entry" id="entry-sub_folder_99">
+      <div class="flip-entry-icon"><img src="icon_1_folder.png"/></div>
+      <div class="flip-entry-title">Subfolder</div>
+    </div>
+    <div class="flip-entry" id="entry-file_img_02">
+      <div class="flip-entry-icon"><img src="icon_1_image.png"/></div>
+      <div class="flip-entry-title">day_2.png</div>
+    </div>
+    <div class="flip-entry" id="entry-file_img_01">
+      <div class="flip-entry-icon"><img src="icon_1_image.png"/></div>
+      <div class="flip-entry-title">day_1.webp</div>
+    </div>
+  `;
+  const parsedEntries = await parseEmbeddedFolderViewHtml(sampleHtml);
+  assert.deepEqual(
+    parsedEntries.map((x) => ({ id: x.id, name: x.name })),
+    [
+      { id: 'file_img_01', name: 'day_1.webp' },
+      { id: 'file_img_02', name: 'day_2.png' },
+      { id: 'file_img_10', name: 'day_10.jpg' },
+    ],
+  );
+
+  // 4. Locket native gold streak & custom caption overlay builders
+  const streakOverlays = buildLocketOverlays({ overlayMode: 'streak', streakCount: 15 });
+  assert.equal(streakOverlays.length, 1);
+  assert.equal(streakOverlays[0].overlay_id, 'caption:streak');
+  assert.equal(streakOverlays[0].data.text, '15');
+
+  const captionOverlays = buildLocketOverlays({
+    overlayMode: 'caption',
+    streakCount: 15,
+    captionText: 'Kỷ niệm ngày #{streak}',
+  });
+  assert.equal(captionOverlays[0].overlay_id, 'caption:standard');
+  assert.equal(captionOverlays[0].data.text, 'Kỷ niệm ngày #15');
+
+  // 5. End-to-end sequential Drive posting (#1 -> #2 -> wrap to #1)
+  const env = {
+    ALLOW_MOCK_AUTH: 'true',
+    ENCRYPTION_SECRET: 'drive-queue-secret-2026',
+    LOCKET_FIREBASE_API_KEY: 'AIzaFake',
+    WINDHUB_FIREBASE_PROJECT_ID: 'windhub1407',
+  };
+  const windhubJwt = makeMockFirebaseJwt({ sub: 'drive_user_1' });
+  const encryptedCredentials = await encryptJsonPayload(
+    {
+      email: 'drive@locket.app',
+      localId: 'locket_drive_uid',
+      refreshToken: 'refresh_drive_tok',
+    },
+    env.ENCRYPTION_SECRET,
+  );
+
+  const firestoreDocs = new Map();
+  firestoreDocs.set('drive_user_1', {
+    fields: toFirestoreFields({
+      windhubUid: 'drive_user_1',
+      locketUid: 'locket_drive_uid',
+      locketEmailMasked: 'dr***e@locket.app',
+      username: 'driveuser',
+      displayName: 'Drive User',
+      encryptedCredentials,
+      scheduleTime: '20:00',
+      timezone: 'Asia/Ho_Chi_Minh',
+      streakEnabled: true,
+      isPrivate: true,
+      autoDelete: false,
+    }),
+  });
+
+  const sampleWebpBytes = await renderWindHubStreakTicketWebp({
+    username: 'driveuser',
+    streakCount: 1,
+    scheduleTime: '20:00',
+    siteUrl: 'https://windhub.vercel.app/extensions',
+  });
+  const postedPayloads = [];
+
+  const mockFetch = async (url, options = {}) => {
+    const href = String(url);
+    if (href.includes('drive.google.com/embeddedfolderview')) {
+      return new Response(
+        `
+        <div class="flip-entry" id="entry-drive_pic_B"><div class="flip-entry-title">02_beach.jpg</div></div>
+        <div class="flip-entry" id="entry-drive_pic_A"><div class="flip-entry-title">01_sunrise.jpg</div></div>
+        `,
+        { status: 200, headers: { 'Content-Type': 'text/html' } },
+      );
+    }
+    if (href.includes('drive.google.com/thumbnail')) {
+      return new Response(sampleWebpBytes, {
+        status: 200,
+        headers: { 'Content-Type': 'image/webp' },
+      });
+    }
+    if (href.includes('securetoken.googleapis.com')) {
+      return new Response(
+        JSON.stringify({ id_token: 'fresh_tok', refresh_token: 'refresh_drive_tok', user_id: 'locket_drive_uid' }),
+        { status: 200 },
+      );
+    }
+    if (href.includes('getLatestMomentV2')) {
+      return new Response(
+        JSON.stringify({ result: { streak: { count: 9, last_updated_yyyymmdd: '20200101' } } }),
+        { status: 200 },
+      );
+    }
+    if (href.includes('firebasestorage.googleapis.com') && options.method === 'POST') {
+      return new Response('{}', {
+        status: 200,
+        headers: { 'X-Goog-Upload-URL': 'https://storage.mock/upload_session_drive' },
+      });
+    }
+    if (href === 'https://storage.mock/upload_session_drive' && options.method === 'PUT') {
+      return new Response(JSON.stringify({ downloadTokens: 'dl_drive_token' }), { status: 200 });
+    }
+    if (href.includes('postMomentV2')) {
+      postedPayloads.push(JSON.parse(options.body));
+      return new Response(
+        JSON.stringify({ result: { status: 200, data: { canonical_uid: `m_${postedPayloads.length}` } } }),
+        { status: 200 },
+      );
+    }
+    if (href.includes('documents/locket_streak_accounts/')) {
+      const key = href.split('/').pop();
+      if (options.method === 'GET') {
+        const d = firestoreDocs.get(key);
+        return d ? new Response(JSON.stringify(d), { status: 200 }) : new Response('Not found', { status: 404 });
+      }
+      if (options.method === 'PATCH') {
+        const parsed = JSON.parse(options.body);
+        firestoreDocs.set(key, { fields: parsed.fields });
+        return new Response(JSON.stringify({ fields: parsed.fields }), { status: 200 });
+      }
+    }
+    return new Response(`Unhandled URL: ${href}`, { status: 500 });
+  };
+
+  const handler = createWorkerHandler(mockFetch);
+  const folderLink = 'https://drive.google.com/drive/folders/1ValidPublicFolderId12345?usp=sharing';
+
+  // Inspect endpoint returns ordered files
+  const inspectRes = await handler(
+    new Request('https://worker.test/api/locket/drive/inspect', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${windhubJwt}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ driveFolderUrl: folderLink }),
+    }),
+    env,
+  );
+  assert.equal(inspectRes.status, 200);
+  const inspectJson = await inspectRes.json();
+  assert.equal(inspectJson.ok, true);
+  assert.equal(inspectJson.totalImages, 2);
+  assert.equal(inspectJson.files[0].name, '01_sunrise.jpg');
+  assert.equal(inspectJson.files[1].name, '02_beach.jpg');
+
+  // Save config with Google Drive queue enabled
+  const saveRes = await handler(
+    new Request('https://worker.test/api/locket/streak/config', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${windhubJwt}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        photoSource: 'drive',
+        driveFolderUrl: folderLink,
+        driveWhenFinished: 'loop',
+        driveOverlayMode: 'streak',
+      }),
+    }),
+    env,
+  );
+  assert.equal(saveRes.status, 200);
+
+  // Day 1 post -> posts 01_sunrise.jpg (index 0) and advances driveNextIndex to 1
+  const post1 = await (
+    await handler(
+      new Request('https://worker.test/api/locket/streak/post-now', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${windhubJwt}` },
+      }),
+      env,
+    )
+  ).json();
+  assert.equal(post1.postedSource, 'drive');
+  assert.equal(post1.postedDriveFile.name, '01_sunrise.jpg');
+  assert.equal(post1.account.driveNextIndex, 1);
+  assert.equal(postedPayloads[0].data.overlays[0].overlay_id, 'caption:streak');
+  assert.equal(postedPayloads[0].data.overlays[0].data.text, '10');
+
+  // Day 2 post -> posts 02_beach.jpg (index 1) and loops driveNextIndex back to 0!
+  const post2 = await (
+    await handler(
+      new Request('https://worker.test/api/locket/streak/post-now', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${windhubJwt}` },
+      }),
+      env,
+    )
+  ).json();
+  assert.equal(post2.postedSource, 'drive');
+  assert.equal(post2.postedDriveFile.name, '02_beach.jpg');
+  assert.equal(post2.account.driveNextIndex, 0);
 });
 

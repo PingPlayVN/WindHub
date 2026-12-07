@@ -3,8 +3,11 @@
 
 import { decryptJsonPayload, encryptJsonPayload } from './crypto.js';
 import { listLocketAccountDocs, upsertLocketAccountDoc } from './firestore.js';
+import { downloadAndProcessDriveImageWebp, listDriveFolderImages } from './googleDrive.js';
 import { loginLocketWithEmail, refreshLocketIdToken } from './locketAuth.js';
 import { renderWindHubStreakTicketWebp } from './streakCardRenderer.js';
+
+const MAX_CONCURRENT_STREAK_POSTS = 2; // Giới hạn tối đa 2 ảnh xử lý song song để bảo vệ 512MB RAM Render Free
 
 // Ảnh WebP 720x720 màu đen tuyệt đối (#000000) đã nén lossless (62 bytes)
 const BLACK_SQUARE_WEBP_B64 =
@@ -208,11 +211,87 @@ export async function uploadBlackImageToLocketStorage(
   };
 }
 
+export function buildLocketOverlays({
+  overlayMode = 'none',
+  streakCount = 1,
+  captionText = '',
+} = {}) {
+  if (overlayMode === 'streak') {
+    const streakLabel = String(Math.max(1, Number(streakCount) || 1));
+    return [
+      {
+        data: {
+          background: {
+            colors: ['#FFD25F', '#EAA900'],
+          },
+          icon: {
+            type: 'sf_symbol',
+            data: 'flame.fill',
+            color: '#00000099',
+          },
+          text_color: '#00000099',
+          type: 'streak',
+          max_lines: {
+            '@type': 'type.googleapis.com/google.protobuf.Int64Value',
+            value: '1',
+          },
+          text: streakLabel,
+        },
+        overlay_id: 'caption:streak',
+        alt_text: streakLabel,
+        overlay_type: 'caption',
+      },
+    ];
+  }
+
+  if (overlayMode === 'caption') {
+    const resolved = String(captionText || '')
+      .replace(/\{streak\}/gi, String(Math.max(1, Number(streakCount) || 1)))
+      .trim()
+      .slice(0, 140);
+    if (!resolved) return [];
+    return [
+      {
+        overlay_id: 'caption:standard',
+        alt_text: resolved,
+        overlay_type: 'caption',
+        data: {
+          background: { colors: [] },
+          text_color: '#FFFFFF',
+          type: 'standard',
+          max_lines: {
+            '@type': 'type.googleapis.com/google.protobuf.Int64Value',
+            value: '4',
+          },
+          text: resolved,
+        },
+      },
+    ];
+  }
+
+  return [];
+}
+
 export async function postBlackStreakMomentToLocket(
-  { idToken, imageUrl, md5, yyyymmdd, isPrivate = true, locketApiBase },
+  { idToken, imageUrl, md5, yyyymmdd, isPrivate = true, overlays = null, locketApiBase },
   fetchFn = fetch,
 ) {
   const base = (locketApiBase || 'https://api.locketcamera.com').replace(/\/+$/, '');
+  const payloadData = {
+    thumbnail_url: imageUrl,
+    md5,
+    recipients: [],
+    sent_to_self_only: Boolean(isPrivate),
+    sent_to_all: !isPrivate,
+    update_streak_for_yyyymmdd: {
+      '@type': 'type.googleapis.com/google.protobuf.Int64Value',
+      value: String(yyyymmdd),
+    },
+  };
+  if (Array.isArray(overlays) && overlays.length > 0) {
+    payloadData.overlays = overlays;
+  }
+
   const res = await fetchFn(`${base}/postMomentV2`, {
     method: 'POST',
     headers: {
@@ -224,19 +303,7 @@ export async function postBlackStreakMomentToLocket(
       'X-Firebase-GMPID': '1:641029076083:ios:cc8eb46290d69b234fa606',
       'X-Firebase-AppCheck': LOCKET_APP_CHECK_TOKEN,
     },
-    body: JSON.stringify({
-      data: {
-        thumbnail_url: imageUrl,
-        md5,
-        recipients: [],
-        sent_to_self_only: Boolean(isPrivate),
-        sent_to_all: !isPrivate,
-        update_streak_for_yyyymmdd: {
-          '@type': 'type.googleapis.com/google.protobuf.Int64Value',
-          value: String(yyyymmdd),
-        },
-      },
-    }),
+    body: JSON.stringify({ data: payloadData }),
   });
 
   const body = await res.json().catch(() => ({}));
@@ -324,7 +391,7 @@ export async function executeBlackStreakPostForDoc(
   }
 
   const creds = await decryptJsonPayload(doc.encryptedCredentials, env.ENCRYPTION_SECRET);
-  let idToken = '';
+  let idToken;
   let latestRefreshToken = creds.refreshToken;
   let localId = creds.localId || doc.locketUid;
   let credentialsRotated = false;
@@ -381,24 +448,89 @@ export async function executeBlackStreakPostForDoc(
       ? Math.max(1, prevCount)
       : Math.max(1, prevCount + 1);
 
-  let cardBytes;
+  let cardBytes = null;
   let usedFallbackBlackImage = false;
   let renderError = '';
-  try {
-    cardBytes = await renderWindHubStreakTicketWebp({
-      username: doc.username || '',
-      displayName: doc.displayName || '',
-      streakCount: displayStreakCount,
-      scheduleTime: doc.scheduleTime || '20:00',
-      siteUrl: doc.siteUrl || env.PUBLIC_SITE_URL || 'https://windhub.vercel.app/extensions',
-      date: now,
-      timeZone: tz,
-    });
-  } catch (renderErr) {
-    usedFallbackBlackImage = true;
-    renderError = renderErr?.message || String(renderErr);
-    console.warn('[locket-streak] Fallback to minimal WebP:', renderError);
-    cardBytes = getBlackSquareWebpBytes();
+  let postedSource = 'ticket';
+  let postedDriveFile = null;
+  let driveWarning = '';
+  let nextDriveIndex = Math.max(0, Number(doc.driveNextIndex || 0));
+  let driveCachedTotal = Math.max(0, Number(doc.driveCachedTotal || 0));
+  let overlays = [];
+
+  const wantsDrive =
+    doc.photoSource === 'drive' && Boolean(doc.driveFolderId || doc.driveFolderUrl);
+
+  if (wantsDrive) {
+    try {
+      const folder = await listDriveFolderImages(
+        doc.driveFolderId || doc.driveFolderUrl,
+        env,
+        fetchFn,
+      );
+      driveCachedTotal = folder.totalImages;
+
+      if (folder.files.length === 0) {
+        throw new Error('Thư mục Google Drive hiện chưa có file ảnh nào.');
+      }
+
+      const whenFinished = doc.driveWhenFinished === 'ticket' ? 'ticket' : 'loop';
+      let targetIdx = Math.max(0, Number(doc.driveNextIndex || 0));
+
+      if (targetIdx >= folder.files.length) {
+        if (whenFinished === 'loop') {
+          targetIdx = 0;
+        } else {
+          driveWarning = `Đã đăng hết ${folder.files.length} ảnh trong thư mục Drive, tự động chuyển sang Thẻ WindHub.`;
+          targetIdx = -1;
+        }
+      }
+
+      if (targetIdx >= 0) {
+        const fileItem = folder.files[targetIdx];
+        cardBytes = await downloadAndProcessDriveImageWebp(fileItem, env, fetchFn);
+        postedSource = 'drive';
+        postedDriveFile = {
+          id: fileItem.id,
+          name: fileItem.name,
+          index: targetIdx,
+          total: folder.files.length,
+        };
+        nextDriveIndex =
+          whenFinished === 'loop'
+            ? (targetIdx + 1) % folder.files.length
+            : targetIdx + 1;
+        overlays = buildLocketOverlays({
+          overlayMode: doc.driveOverlayMode || 'streak',
+          streakCount: displayStreakCount,
+          captionText: doc.driveCaptionText || '',
+        });
+      }
+    } catch (driveErr) {
+      driveWarning = driveErr?.message || 'Không lấy được ảnh từ Google Drive, đã dùng Thẻ WindHub dự phòng.';
+      console.warn('[locket-streak] Google Drive fallback to WindHub Ticket:', driveWarning);
+      cardBytes = null;
+    }
+  }
+
+  if (!cardBytes) {
+    postedSource = 'ticket';
+    try {
+      cardBytes = await renderWindHubStreakTicketWebp({
+        username: doc.username || '',
+        displayName: doc.displayName || '',
+        streakCount: displayStreakCount,
+        scheduleTime: doc.scheduleTime || '20:00',
+        siteUrl: doc.siteUrl || env.PUBLIC_SITE_URL || 'https://windhub.vercel.app/extensions',
+        date: now,
+        timeZone: tz,
+      });
+    } catch (renderErr) {
+      usedFallbackBlackImage = true;
+      renderError = renderErr?.message || String(renderErr);
+      console.warn('[locket-streak] Fallback to minimal WebP:', renderError);
+      cardBytes = getBlackSquareWebpBytes();
+    }
   }
 
   const { imageUrl, md5 } = await uploadBlackImageToLocketStorage(
@@ -412,6 +544,7 @@ export async function executeBlackStreakPostForDoc(
       md5,
       yyyymmdd,
       isPrivate,
+      overlays,
       locketApiBase: env.LOCKET_API_BASE,
     },
     fetchFn,
@@ -427,6 +560,16 @@ export async function executeBlackStreakPostForDoc(
 
   const updatedFields = {
     ...doc,
+    driveNextIndex: nextDriveIndex,
+    driveCachedTotal,
+    ...(postedDriveFile
+      ? {
+          lastDriveFileName: postedDriveFile.name,
+          lastDriveFileId: postedDriveFile.id,
+        }
+      : {}),
+    lastPostSource: postedSource,
+    lastDriveWarning: driveWarning,
     lastStreakDateVN: yyyymmdd,
     lastStreakCount: displayStreakCount,
     lastPostAt: now.toISOString(),
@@ -456,15 +599,20 @@ export async function executeBlackStreakPostForDoc(
     deletedAfterPost,
     usedFallbackBlackImage,
     renderError,
+    postedSource,
+    postedDriveFile,
+    driveWarning,
   };
 }
 
 /**
  * Quét toàn bộ tài khoản bật Auto Streak và đăng bài nếu đã tới giờ hẹn hôm nay.
+ * Xử lý theo hàng đợi tối đa `MAX_CONCURRENT_STREAK_POSTS = 2` để đảm bảo Render Free 512MB RAM luôn mát và ổn định.
  */
 export async function runDueStreakPosts(env, fetchFn = fetch, now = new Date()) {
   const accounts = await listLocketAccountDocs(env, fetchFn);
   const summary = { checked: accounts.length, posted: 0, skipped: 0, failed: 0, results: [] };
+  const dueQueue = [];
 
   for (const { uid, data: doc } of accounts) {
     if (!doc?.streakEnabled || !doc?.encryptedCredentials) {
@@ -488,31 +636,53 @@ export async function runDueStreakPosts(env, fetchFn = fetch, now = new Date()) 
       continue;
     }
 
-    try {
-      const res = await executeBlackStreakPostForDoc(
-        { uid, doc, windhubIdToken: '', env, now },
-        fetchFn,
-      );
-      summary.posted++;
-      summary.results.push({ uid, status: 'posted', momentId: res.momentId, yyyymmdd });
-    } catch (err) {
-      summary.failed++;
-      await upsertLocketAccountDoc(
-        uid,
-        {
-          ...doc,
-          lastPostAt: now.toISOString(),
-          lastPostStatus: 'error',
-          lastPostError: err?.message || 'Lỗi không xác định',
-          updatedAt: now.toISOString(),
-        },
-        '',
-        env,
-        fetchFn,
-      ).catch(() => {});
-      summary.results.push({ uid, status: 'error', error: err?.message || 'Unknown error' });
-    }
+    dueQueue.push({ uid, doc, yyyymmdd });
   }
 
+  let cursor = 0;
+  const workerCount = Math.min(MAX_CONCURRENT_STREAK_POSTS, dueQueue.length);
+
+  const workers = Array.from({ length: workerCount }, async () => {
+    while (cursor < dueQueue.length) {
+      const currentIdx = cursor++;
+      const item = dueQueue[currentIdx];
+      if (!item) break;
+      const { uid, doc, yyyymmdd } = item;
+
+      try {
+        const res = await executeBlackStreakPostForDoc(
+          { uid, doc, windhubIdToken: '', env, now },
+          fetchFn,
+        );
+        summary.posted++;
+        summary.results.push({
+          uid,
+          status: 'posted',
+          source: res.postedSource,
+          driveFile: res.postedDriveFile?.name || '',
+          momentId: res.momentId,
+          yyyymmdd,
+        });
+      } catch (err) {
+        summary.failed++;
+        await upsertLocketAccountDoc(
+          uid,
+          {
+            ...doc,
+            lastPostAt: now.toISOString(),
+            lastPostStatus: 'error',
+            lastPostError: err?.message || 'Lỗi không xác định',
+            updatedAt: now.toISOString(),
+          },
+          '',
+          env,
+          fetchFn,
+        ).catch(() => {});
+        summary.results.push({ uid, status: 'error', error: err?.message || 'Unknown error' });
+      }
+    }
+  });
+
+  await Promise.all(workers);
   return summary;
 }

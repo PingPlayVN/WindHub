@@ -7,7 +7,7 @@ const FIREBASE_JWKS_URL =
   'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 
 let firebaseJwksCache = { keys: null, expiresAt: 0 };
-let serviceTokenCache = { token: '', expiresAt: 0, clientEmail: '' };
+const serviceTokenCacheMap = new Map();
 
 function parseJwtParts(token) {
   if (!token || typeof token !== 'string') return null;
@@ -137,9 +137,14 @@ function pemToArrayBuffer(pem) {
 }
 
 /**
- * Tạo Google OAuth2 Access Token (scope Firestore) từ `env.FIREBASE_SERVICE_ACCOUNT_JSON` (nếu có).
+ * Tạo Google OAuth2 Access Token từ `env.FIREBASE_SERVICE_ACCOUNT_JSON` (nếu có).
+ * Mặc định cấp scope Firestore (`datastore`), có thể truyền scope `drive.readonly` để đọc thư mục Google Drive công khai.
  */
-export async function getServiceAccountAccessToken(env = {}, fetchFn = fetch) {
+export async function getServiceAccountAccessToken(
+  env = {},
+  fetchFn = fetch,
+  scope = 'https://www.googleapis.com/auth/datastore',
+) {
   if (!env.FIREBASE_SERVICE_ACCOUNT_JSON) return '';
 
   const sa =
@@ -151,13 +156,11 @@ export async function getServiceAccountAccessToken(env = {}, fetchFn = fetch) {
     throw new Error('FIREBASE_SERVICE_ACCOUNT_JSON thiếu client_email hoặc private_key.');
   }
 
+  const cacheKey = `${sa.client_email}::${scope}`;
   const now = Date.now();
-  if (
-    serviceTokenCache.token &&
-    serviceTokenCache.clientEmail === sa.client_email &&
-    serviceTokenCache.expiresAt > now + 60_000
-  ) {
-    return serviceTokenCache.token;
+  const cached = serviceTokenCacheMap.get(cacheKey);
+  if (cached && cached.token && cached.expiresAt > now + 60_000) {
+    return cached.token;
   }
 
   const iat = Math.floor(now / 1000);
@@ -169,7 +172,7 @@ export async function getServiceAccountAccessToken(env = {}, fetchFn = fetch) {
     encoder.encode(
       JSON.stringify({
         iss: sa.client_email,
-        scope: 'https://www.googleapis.com/auth/datastore',
+        scope,
         aud: 'https://oauth2.googleapis.com/token',
         iat,
         exp,
@@ -203,10 +206,10 @@ export async function getServiceAccountAccessToken(env = {}, fetchFn = fetch) {
   }
 
   const tokenJson = await tokenRes.json();
-  serviceTokenCache = {
+  const entry = {
     token: tokenJson.access_token,
-    clientEmail: sa.client_email,
     expiresAt: now + (Number(tokenJson.expires_in) || 3600) * 1000,
   };
-  return serviceTokenCache.token;
+  serviceTokenCacheMap.set(cacheKey, entry);
+  return entry.token;
 }
