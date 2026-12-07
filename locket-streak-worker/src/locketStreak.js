@@ -4,8 +4,15 @@
 import { decryptJsonPayload, encryptJsonPayload } from './crypto.js';
 import { listLocketAccountDocs, upsertLocketAccountDoc } from './firestore.js';
 import { downloadAndProcessDriveImageWebp, listDriveFolderImages } from './googleDrive.js';
-import { loginLocketWithEmail, refreshLocketIdToken } from './locketAuth.js';
-import { renderWindHubStreakTicketWebp } from './streakCardRenderer.js';
+import {
+  fetchLocketUserProfile,
+  loginLocketWithEmail,
+  refreshLocketIdToken,
+} from './locketAuth.js';
+import {
+  renderWindHubStreakTicketWebp,
+  resolveLocketDisplayName,
+} from './streakCardRenderer.js';
 
 const MAX_CONCURRENT_STREAK_POSTS = 2; // Giới hạn tối đa 2 ảnh xử lý song song để bảo vệ 512MB RAM Render Free
 
@@ -435,6 +442,41 @@ export async function executeBlackStreakPostForDoc(
   const isPrivate = doc.isPrivate !== false;
   const autoDelete = Boolean(doc.autoDelete);
 
+  // Tự động đồng bộ lại Tên hiển thị (first_name + last_name) nếu tài khoản cũ đang lưu trống hoặc trùng username
+  let resolvedDisplayName = String(doc.displayName || '').trim();
+  let resolvedUsername = String(doc.username || '').trim();
+  let resolvedAvatarUrl = String(doc.avatarUrl || '').trim();
+  if (
+    localId &&
+    (!resolvedDisplayName ||
+      resolvedDisplayName.startsWith('@') ||
+      (resolvedUsername && resolvedDisplayName.toLowerCase() === resolvedUsername.toLowerCase()))
+  ) {
+    const freshProfile = await fetchLocketUserProfile(
+      {
+        localId,
+        idToken,
+        firestoreBase: env.LOCKET_FIRESTORE_BASE,
+        locketApiBase: env.LOCKET_API_BASE,
+      },
+      fetchFn,
+    );
+    if (freshProfile?.displayName) {
+      resolvedDisplayName = freshProfile.displayName;
+    }
+    if (freshProfile?.username) {
+      resolvedUsername = freshProfile.username;
+    }
+    if (freshProfile?.avatarUrl) {
+      resolvedAvatarUrl = freshProfile.avatarUrl;
+    }
+  }
+  const effectiveDisplayName = resolveLocketDisplayName(
+    resolvedDisplayName,
+    resolvedUsername,
+    'Người dùng Locket',
+  );
+
   const liveStreak = await fetchCurrentLocketStreak(
     { idToken, locketApiBase: env.LOCKET_API_BASE },
     fetchFn,
@@ -489,8 +531,8 @@ export async function executeBlackStreakPostForDoc(
       if (targetIdx >= 0) {
         const fileItem = folder.files[targetIdx];
         cardBytes = await downloadAndProcessDriveImageWebp(fileItem, env, fetchFn, {
-          displayName: doc.displayName || doc.username || 'Người dùng Locket',
-          username: doc.username || '',
+          displayName: effectiveDisplayName,
+          username: resolvedUsername,
           siteUrl: doc.siteUrl || env.PUBLIC_SITE_URL || 'https://windhub.vercel.app',
         });
         postedSource = 'drive';
@@ -518,8 +560,8 @@ export async function executeBlackStreakPostForDoc(
     postedSource = 'ticket';
     try {
       cardBytes = await renderWindHubStreakTicketWebp({
-        username: doc.username || '',
-        displayName: doc.displayName || '',
+        username: resolvedUsername,
+        displayName: effectiveDisplayName,
         streakCount: displayStreakCount,
         scheduleTime: doc.scheduleTime || '20:00',
         siteUrl: doc.siteUrl || env.PUBLIC_SITE_URL || 'https://windhub.vercel.app/extensions',
@@ -561,6 +603,9 @@ export async function executeBlackStreakPostForDoc(
 
   const updatedFields = {
     ...doc,
+    username: resolvedUsername || doc.username || '',
+    displayName: resolvedDisplayName || doc.displayName || '',
+    avatarUrl: resolvedAvatarUrl || doc.avatarUrl || '',
     driveNextIndex: nextDriveIndex,
     driveCachedTotal,
     ...(postedDriveFile

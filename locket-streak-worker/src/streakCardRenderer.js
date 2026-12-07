@@ -47,20 +47,28 @@ function buildQrSvgPath(targetUrl, x, y, size) {
   return d;
 }
 
+export function resolveLocketDisplayName(
+  displayName = '',
+  username = '',
+  fallback = 'Người dùng Locket',
+) {
+  const cleanDisplay = String(displayName || '').replace(/^@+/, '').trim();
+  if (cleanDisplay) return cleanDisplay;
+  const cleanUsername = String(username || '').replace(/^@+/, '').trim();
+  return cleanUsername || fallback;
+}
+
 export function buildStreakTicketSvg({
   username = '',
   displayName = '',
-  streakCount = 1,
   scheduleTime = '20:00',
   siteUrl = 'https://windhub.vercel.app/extensions',
   date = new Date(),
   timeZone = 'Asia/Ho_Chi_Minh',
 } = {}) {
-  const rawHandle = (username || displayName || 'windhub_user').replace(/^@+/, '').trim();
-  const safeHandle = rawHandle.length > 18 ? `${rawHandle.slice(0, 17)}…` : rawHandle;
-  const handleText = `@${safeHandle}`;
+  const rawName = resolveLocketDisplayName(displayName, username, 'Người dùng Locket');
+  const safeName = rawName.length > 20 ? `${rawName.slice(0, 19)}…` : rawName;
   const weekdayLabel = getVietnameseWeekdayLabel(date, timeZone);
-  const safeStreak = Math.max(1, Number(streakCount) || 1);
   const safeTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(scheduleTime || ''))
     ? scheduleTime
     : '20:00';
@@ -80,8 +88,8 @@ export function buildStreakTicketSvg({
     cleanSiteUrl = 'https://windhub.vercel.app/extensions';
   }
 
-  // Tính chiều rộng pill @username động theo độ dài ký tự
-  const handlePillW = Math.max(118, Math.min(280, Math.round(handleText.length * 14.5 + 34)));
+  // Tính chiều rộng pill Tên hiển thị động theo độ dài ký tự tiếng Việt
+  const handlePillW = Math.max(124, Math.min(340, Math.round(safeName.length * 14.8 + 38)));
   const handlePillX = 248;
   const afterHandleX = handlePillX + handlePillW + 14;
 
@@ -172,32 +180,28 @@ export function buildStreakTicketSvg({
       <text x="155" y="298" font-family="Be Vietnam Pro" font-weight="700" font-size="22" fill="#231B18" letter-spacing="0.5">XÁC NHẬN GIỮ CHUỖI</text>
 
       <!-- Check-in Badge -->
-      <rect x="780" y="271" width="166" height="38" rx="19" fill="#FFF7F2" stroke="#E59872" stroke-width="1.8"/>
-      <text x="863" y="296" text-anchor="middle" font-family="Be Vietnam Pro" font-weight="700" font-size="16" fill="#D96B38" letter-spacing="0.6">CHECK-IN #${safeStreak}</text>
+      <rect x="762" y="271" width="184" height="38" rx="19" fill="#FFF7F2" stroke="#E59872" stroke-width="1.8"/>
+      <text x="854" y="296" text-anchor="middle" font-family="Be Vietnam Pro" font-weight="700" font-size="16" fill="#D96B38" letter-spacing="0.6">AUTO CHECK-IN</text>
 
       <line x1="136" y1="334" x2="946" y2="334" stroke="#F4E6DC" stroke-width="1.5"/>
 
       <!-- Confirmation Prose -->
       <text x="136" y="405" font-family="Be Vietnam Pro" font-weight="400" font-size="25" fill="#4B403B">Tài khoản</text>
       <rect x="${handlePillX}" y="374" width="${handlePillW}" height="42" rx="11" fill="#FCECE2"/>
-      <text x="${handlePillX + handlePillW / 2}" y="403" text-anchor="middle" font-family="Be Vietnam Pro" font-weight="700" font-size="23" fill="#DE6B37">${escapeXml(handleText)}</text>
+      <text x="${handlePillX + handlePillW / 2}" y="403" text-anchor="middle" font-family="Be Vietnam Pro" font-weight="700" font-size="23" fill="#DE6B37">${escapeXml(safeName)}</text>
       <text x="${afterHandleX}" y="405" font-family="Be Vietnam Pro" font-weight="400" font-size="25" fill="#4B403B">đã được duy trì</text>
 
       <text x="136" y="466" font-family="Be Vietnam Pro" font-weight="400" font-size="25" fill="#4B403B">chuỗi Locket cùng</text>
       <rect x="358" y="435" width="136" height="42" rx="11" fill="#FCECE2"/>
       <text x="426" y="464" text-anchor="middle" font-family="Be Vietnam Pro" font-weight="700" font-size="23" fill="#DE6B37">WindHub</text>
 
-      <!-- 3-Column Info Box -->
+      <!-- 2-Column Info Box (Tên hiển thị & Khung giờ hẹn) -->
       <rect x="136" y="546" width="810" height="106" rx="22" fill="#FCF7F4" stroke="#F1E4DC" stroke-width="1.5"/>
-      <text x="172" y="584" font-family="Be Vietnam Pro" font-weight="700" font-size="15" fill="#8C7E76" letter-spacing="1">TÀI KHOẢN</text>
-      <text x="172" y="622" font-family="Be Vietnam Pro" font-weight="700" font-size="23" fill="#2A201D">${escapeXml(handleText)}</text>
+      <text x="172" y="584" font-family="Be Vietnam Pro" font-weight="700" font-size="15" fill="#8C7E76" letter-spacing="1">TÊN HIỂN THỊ</text>
+      <text x="172" y="622" font-family="Be Vietnam Pro" font-weight="700" font-size="23" fill="#2A201D">${escapeXml(safeName)}</text>
 
-      <text x="466" y="584" font-family="Be Vietnam Pro" font-weight="700" font-size="15" fill="#8C7E76" letter-spacing="1">CHUỖI HIỆN TẠI</text>
-      <path d="M477 602c1.6 5.5 7.2 8.4 7.2 15.2 0 4.6-3.4 8.2-7.2 8.2-4 0-7.2-3.4-7.2-7.8 0-3.1 1.4-5.8 3.4-8 0 2.3 1.4 3.4 2.8 3.4 1.2 0 1.8-.9 1.5-2.7-.2-1.6-.7-4.7-.5-8.1z" fill="#F29C1F"/>
-      <text x="495" y="622" font-family="Be Vietnam Pro" font-weight="700" font-size="23" fill="#2A201D">${safeStreak} ngày</text>
-
-      <text x="742" y="584" font-family="Be Vietnam Pro" font-weight="700" font-size="15" fill="#8C7E76" letter-spacing="1">KHUNG GIỜ</text>
-      <text x="742" y="622" font-family="Be Vietnam Pro" font-weight="700" font-size="23" fill="#2A201D">${escapeXml(safeTime)}</text>
+      <text x="910" y="584" text-anchor="end" font-family="Be Vietnam Pro" font-weight="700" font-size="15" fill="#8C7E76" letter-spacing="1">KHUNG GIỜ HẸN</text>
+      <text x="910" y="622" text-anchor="end" font-family="Be Vietnam Pro" font-weight="700" font-size="23" fill="#2A201D">${escapeXml(safeTime)} (GMT+7)</text>
 
       <!-- Dashed Perforation -->
       <line x1="120" y1="704" x2="960" y2="704" stroke="#E4CFC3" stroke-width="3" stroke-dasharray="8 8"/>
@@ -263,7 +267,7 @@ export function buildDriveWatermarkBannerSvg({
   siteUrl = 'https://windhub.vercel.app',
   canvasSize = 960,
 } = {}) {
-  const rawName = String(displayName || username || 'Người dùng Locket').trim();
+  const rawName = resolveLocketDisplayName(displayName, username, 'Người dùng Locket');
   const safeName = rawName.length > 22 ? `${rawName.slice(0, 21)}…` : rawName;
 
   let cleanSiteUrl = String(siteUrl || 'https://windhub.vercel.app').trim();

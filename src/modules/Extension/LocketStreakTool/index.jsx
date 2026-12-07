@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
+import {
+  memo,
+  startTransition,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   Check,
   CheckCircle2,
@@ -39,6 +47,32 @@ const DEFAULT_WORKER_URL =
   import.meta.env.VITE_LOCKET_STREAK_WORKER_URL || 'https://locketwindhub-backend.onrender.com';
 
 const PRESET_TIMES = ['00:05', '07:00', '12:00', '18:00', '20:00', '22:00', '23:30'];
+const DRIVE_QUEUE_PAGE_SIZE = 8;
+
+function resolveLocketDisplayName(displayName, username, fallback = 'Người dùng Locket') {
+  const cleanDisplay = String(displayName || '').replace(/^@+/, '').trim();
+  if (cleanDisplay) return cleanDisplay;
+  const cleanUsername = String(username || '').replace(/^@+/, '').trim();
+  return cleanUsername || fallback;
+}
+
+function getDriveThumbSrc(file) {
+  if (!file) return '';
+  if (file.thumbUrl) return file.thumbUrl;
+  if (file.id) {
+    return `https://drive.google.com/thumbnail?id=${encodeURIComponent(file.id)}&sz=w160`;
+  }
+  return file.previewUrl || '';
+}
+
+function getDriveStageSrc(file) {
+  if (!file) return '';
+  if (file.previewUrl) return file.previewUrl;
+  if (file.id) {
+    return `https://drive.google.com/thumbnail?id=${encodeURIComponent(file.id)}&sz=w640`;
+  }
+  return '';
+}
 
 function getCurrentSiteExtensionsUrl() {
   if (typeof window === 'undefined') return 'https://windhub.vercel.app/extensions';
@@ -160,7 +194,11 @@ function computeNextScheduleStatus(nowMs, scheduleTime, lastStreakDateVN, streak
   };
 }
 
-function StreakTimePicker({ value, onChange, label = 'Giờ hẹn giữ chuỗi hằng ngày' }) {
+const StreakTimePicker = memo(function StreakTimePicker({
+  value,
+  onChange,
+  label = 'Giờ hẹn giữ chuỗi hằng ngày',
+}) {
   const { hour, minute } = parseHHMM(value);
 
   const adjustHour = (delta) => onChange(formatHHMM(hour + delta, minute));
@@ -276,11 +314,16 @@ function StreakTimePicker({ value, onChange, label = 'Giờ hẹn giữ chuỗi 
       </div>
     </div>
   );
-}
+});
 
-function WindHubStreakTicketPreview({ username, displayName, scheduleTime, siteUrl, nowMs }) {
-  const handle = `@${(username || displayName || 'windhub_user').replace(/^@+/, '')}`;
-  const weekday = getVietnameseWeekday(nowMs);
+const WindHubStreakTicketPreview = memo(function WindHubStreakTicketPreview({
+  username,
+  displayName,
+  scheduleTime,
+  siteUrl,
+  weekday,
+}) {
+  const displayLabel = resolveLocketDisplayName(displayName, username, 'Người dùng Locket');
   const host = getDisplayHost(siteUrl);
 
   return (
@@ -325,8 +368,8 @@ function WindHubStreakTicketPreview({ username, displayName, scheduleTime, siteU
 
           <p className="text-xs leading-relaxed text-[#4B403B]">
             Tài khoản{' '}
-            <span className="inline-block rounded-md bg-[#FCECE2] px-1.5 py-0.5 font-bold text-[#DE6B37]">
-              {handle}
+            <span className="inline-block max-w-full truncate align-bottom rounded-md bg-[#FCECE2] px-1.5 py-0.5 font-bold text-[#DE6B37]">
+              {displayLabel}
             </span>{' '}
             đã được duy trì chuỗi Locket cùng{' '}
             <span className="inline-block rounded-md bg-[#FCECE2] px-1.5 py-0.5 font-bold text-[#DE6B37]">
@@ -337,9 +380,11 @@ function WindHubStreakTicketPreview({ username, displayName, scheduleTime, siteU
           <div className="grid grid-cols-2 gap-2 rounded-xl border border-[#F1E4DC] bg-[#FCF7F4] px-3 py-2 text-[10px]">
             <div className="min-w-0">
               <span className="block truncate font-bold uppercase tracking-wide text-[#8C7E76]">
-                Tài khoản
+                Tên hiển thị
               </span>
-              <strong className="mt-0.5 block truncate text-[11px] text-[#2A201D]">{handle}</strong>
+              <strong className="mt-0.5 block truncate text-[11px] text-[#2A201D]">
+                {displayLabel}
+              </strong>
             </div>
             <div className="min-w-0 text-right">
               <span className="block truncate font-bold uppercase tracking-wide text-[#8C7E76]">
@@ -379,32 +424,203 @@ function WindHubStreakTicketPreview({ username, displayName, scheduleTime, siteU
       </div>
     </div>
   );
-}
+});
+
+/**
+ * Hàng đợi ảnh Google Drive phân trang nhẹ (tối đa 8 ảnh thu nhỏ 160px trên DOM mỗi thời điểm)
+ * giúp giao diện mượt 60fps ngay cả khi thư mục có hàng trăm/nghìn ảnh.
+ */
+const DrivePhotoQueuePager = memo(function DrivePhotoQueuePager({
+  driveFiles,
+  driveTotal,
+  driveNextIndex,
+  onSelectIndex,
+}) {
+  const count = driveFiles.length;
+  const totalPages = Math.max(1, Math.ceil(count / DRIVE_QUEUE_PAGE_SIZE));
+  const targetPage = Math.min(
+    totalPages - 1,
+    Math.floor(Math.max(0, driveNextIndex) / DRIVE_QUEUE_PAGE_SIZE),
+  );
+  const [pageState, setPageState] = useState({
+    syncedIndex: driveNextIndex,
+    syncedCount: count,
+    page: targetPage,
+  });
+  const [jumpInput, setJumpInput] = useState('');
+
+  const currentPage =
+    pageState.syncedIndex === driveNextIndex && pageState.syncedCount === count
+      ? Math.min(totalPages - 1, Math.max(0, pageState.page))
+      : targetPage;
+
+  const pageSlice = useMemo(() => {
+    const start = currentPage * DRIVE_QUEUE_PAGE_SIZE;
+    return driveFiles.slice(start, start + DRIVE_QUEUE_PAGE_SIZE).map((item, offset) => ({
+      item,
+      absIndex: start + offset,
+    }));
+  }, [driveFiles, currentPage]);
+
+  const goToPage = (nextPage) => {
+    const clamped = Math.min(totalPages - 1, Math.max(0, nextPage));
+    setPageState({
+      syncedIndex: driveNextIndex,
+      syncedCount: count,
+      page: clamped,
+    });
+  };
+
+  const handleJumpSubmit = (e) => {
+    e.preventDefault();
+    const num = Number.parseInt(jumpInput, 10);
+    if (!Number.isFinite(num) || count === 0) return;
+    const targetIdx = Math.min(count - 1, Math.max(0, num - 1));
+    onSelectIndex(targetIdx);
+    setJumpInput('');
+  };
+
+  if (count === 0) return null;
+
+  return (
+    <div className="space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+        <span className="font-semibold text-[var(--os-text-primary)]">
+          Ảnh sẽ tự đăng tiếp theo:{' '}
+          <strong className="font-mono text-amber-600 dark:text-amber-400">
+            Ảnh #{Math.min(driveNextIndex + 1, driveTotal || count)}/{driveTotal || count}
+          </strong>
+        </span>
+
+        <div className="flex items-center gap-2">
+          {driveNextIndex > 0 ? (
+            <button
+              type="button"
+              onClick={() => onSelectIndex(0)}
+              className="os-focus-ring inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-semibold text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 cursor-pointer"
+            >
+              <RotateCcw size={11} aria-hidden="true" />
+              <span>Về ảnh #1</span>
+            </button>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Lưới cố định tối đa 8 thumbnail 160px mỗi trang — không mount hàng loạt ảnh gây lag */}
+      <div className="grid grid-cols-4 sm:grid-cols-8 gap-2" style={{ contain: 'content' }}>
+        {pageSlice.map(({ item, absIndex }) => {
+          const isNext = absIndex === driveNextIndex;
+          const isPostedBefore = absIndex < driveNextIndex;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onSelectIndex(absIndex)}
+              title={`Chọn đăng tiếp từ #${absIndex + 1}: ${item.name}`}
+              className={`os-focus-ring relative aspect-square w-full overflow-hidden rounded-[var(--radius-sm)] border bg-black/25 transition-colors cursor-pointer ${
+                isNext
+                  ? 'border-2 border-amber-400 ring-2 ring-amber-400/35'
+                  : isPostedBefore
+                    ? 'border-[var(--os-border-subtle)] opacity-55 hover:opacity-90'
+                    : 'border-[var(--os-border-default)] hover:border-amber-400/70'
+              }`}
+            >
+              <img
+                src={getDriveThumbSrc(item)}
+                alt={item.name}
+                width={64}
+                height={64}
+                loading="lazy"
+                decoding="async"
+                fetchPriority="low"
+                referrerPolicy="no-referrer"
+                className="h-full w-full object-cover"
+              />
+              <span
+                className={`absolute top-1 left-1 rounded px-1 py-0.2 font-mono text-[9px] font-black ${
+                  isNext ? 'locket-gold-pill' : 'bg-black/75 text-white'
+                }`}
+              >
+                {isNext ? 'TIẾP' : `#${absIndex + 1}`}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {totalPages > 1 ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[11px]">
+          <div className="inline-flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => goToPage(currentPage - 1)}
+              disabled={currentPage === 0}
+              className="os-focus-ring inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--os-border-default)] bg-[var(--os-surface-1)] px-2 py-1 font-semibold text-[var(--os-text-secondary)] hover:text-[var(--os-text-primary)] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              aria-label="Trang ảnh trước"
+            >
+              <ChevronLeft size={13} />
+              <span>Trước</span>
+            </button>
+            <span className="px-1.5 font-mono text-[11px] font-bold text-[var(--os-text-secondary)]">
+              Trang {currentPage + 1}/{totalPages}
+            </span>
+            <button
+              type="button"
+              onClick={() => goToPage(currentPage + 1)}
+              disabled={currentPage >= totalPages - 1}
+              className="os-focus-ring inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--os-border-default)] bg-[var(--os-surface-1)] px-2 py-1 font-semibold text-[var(--os-text-secondary)] hover:text-[var(--os-text-primary)] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              aria-label="Trang ảnh kế tiếp"
+            >
+              <span>Sau</span>
+              <ChevronRight size={13} />
+            </button>
+          </div>
+
+          <form onSubmit={handleJumpSubmit} className="inline-flex items-center gap-1.5">
+            <input
+              type="number"
+              min={1}
+              max={count}
+              value={jumpInput}
+              onChange={(e) => setJumpInput(e.target.value)}
+              placeholder={`Tới #1-${count}`}
+              aria-label="Nhập số thứ tự ảnh muốn nhảy tới"
+              className="w-24 rounded-[var(--radius-sm)] border border-[var(--os-border-default)] bg-[var(--os-surface-1)] px-2 py-1 font-mono text-[11px] text-[var(--os-text-primary)] outline-none focus:border-amber-500"
+            />
+            <button
+              type="submit"
+              className="os-focus-ring rounded-[var(--radius-sm)] border border-amber-500/40 bg-amber-500/12 px-2 py-1 font-semibold text-amber-600 dark:text-amber-300 hover:bg-amber-500/20 cursor-pointer"
+            >
+              Đến
+            </button>
+          </form>
+        </div>
+      ) : null}
+    </div>
+  );
+});
 
 /**
  * Khung Locket Camera iOS 1:1 kèm xem trước Banner ép góc dưới bên phải (chỉ áp dụng cho ảnh Google Drive).
  */
-function LocketViewfinderStage({
+const LocketViewfinderStage = memo(function LocketViewfinderStage({
   photoSource,
-  account,
+  displayName,
+  username,
+  hasSavedDriveFolder,
   scheduleTime,
   siteUrl,
-  nowMs,
+  weekday,
   isPrivate,
-  driveFiles,
-  driveTotal,
-  driveNextIndex,
+  activeDriveFile,
+  driveFileCount,
+  totalCount,
+  safeIndex,
   onChangeDriveIndex,
   onPostNow,
   postingNow,
 }) {
-  const totalCount = driveTotal || driveFiles.length || Number(account?.driveCachedTotal || 0);
-  const safeIndex =
-    driveFiles.length > 0
-      ? Math.min(Math.max(0, driveNextIndex), driveFiles.length - 1)
-      : Math.max(0, driveNextIndex);
-  const activeDriveFile = driveFiles.length > 0 ? driveFiles[safeIndex] : null;
-  const displayName = (account?.displayName || account?.username || 'Người dùng Locket').trim();
+  const resolvedName = resolveLocketDisplayName(displayName, username, 'Người dùng Locket');
   const originLink = getDisplayOriginUrl(siteUrl);
 
   return (
@@ -446,10 +662,10 @@ function LocketViewfinderStage({
           {activeDriveFile ? (
             <img
               key={activeDriveFile.id}
-              src={activeDriveFile.previewUrl}
+              src={getDriveStageSrc(activeDriveFile)}
               alt={`Ảnh sắp đăng: ${activeDriveFile.name}`}
               className="h-full w-full object-cover"
-              loading="lazy"
+              decoding="async"
               referrerPolicy="no-referrer"
             />
           ) : (
@@ -459,7 +675,7 @@ function LocketViewfinderStage({
               </span>
               <div className="space-y-1">
                 <p className="text-sm font-bold text-white">
-                  {account?.driveFolderId
+                  {hasSavedDriveFolder
                     ? `Đã lưu thư mục Drive (${totalCount || '?'} ảnh)`
                     : 'Chưa gắn link thư mục Google Drive'}
                 </p>
@@ -475,7 +691,7 @@ function LocketViewfinderStage({
           {activeDriveFile ? (
             <div className="pointer-events-none absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
               <span className="locket-glass-caption truncate rounded-full px-2.5 py-1 font-mono text-[10px] font-bold">
-                #{safeIndex + 1}/{totalCount || driveFiles.length} · {activeDriveFile.name}
+                #{safeIndex + 1}/{totalCount || driveFileCount} · {activeDriveFile.name}
               </span>
             </div>
           ) : null}
@@ -483,7 +699,7 @@ function LocketViewfinderStage({
           {/* Burned-in Bottom-Right Banner Preview (chỉ dành cho ảnh Google Drive) */}
           <div
             aria-label="Xem trước banner ép góc dưới bên phải"
-            className="pointer-events-none absolute right-3 bottom-3 max-w-[88%] rounded-xl border border-amber-300/45 bg-[#120F0D]/82 px-2.5 py-1.5 shadow-lg backdrop-blur-[2px]"
+            className="pointer-events-none absolute right-3 bottom-3 max-w-[88%] rounded-xl border border-amber-300/45 bg-[#120F0D]/85 px-2.5 py-1.5 shadow-lg"
           >
             <div className="flex items-center gap-2">
               <span className="locket-gold-pill flex size-6 shrink-0 items-center justify-center rounded-md">
@@ -491,7 +707,7 @@ function LocketViewfinderStage({
               </span>
               <div className="min-w-0 leading-tight">
                 <p className="truncate text-[10px] text-[#FAF5EB]">
-                  <strong className="font-bold text-[#FFD25F]">{displayName}</strong> đã dùng tính năng giữ chuỗi tự động
+                  <strong className="font-bold text-[#FFD25F]">{resolvedName}</strong> đã dùng tính năng giữ chuỗi tự động
                 </p>
                 <p className="truncate font-mono text-[9.5px] font-bold text-white/95">
                   {originLink}
@@ -502,21 +718,21 @@ function LocketViewfinderStage({
         </div>
       ) : (
         <WindHubStreakTicketPreview
-          username={account?.username}
-          displayName={account?.displayName}
+          username={username}
+          displayName={displayName}
           scheduleTime={scheduleTime}
           siteUrl={siteUrl}
-          nowMs={nowMs}
+          weekday={weekday}
         />
       )}
 
       {/* Locket iOS Camera Action Row (Prev / Shutter Post Now / Next) */}
       <div className="flex items-center justify-between gap-2 pt-1">
-        {photoSource === 'drive' && driveFiles.length > 1 ? (
+        {photoSource === 'drive' && driveFileCount > 1 ? (
           <button
             type="button"
             onClick={() =>
-              onChangeDriveIndex((safeIndex - 1 + driveFiles.length) % driveFiles.length)
+              onChangeDriveIndex((safeIndex - 1 + driveFileCount) % driveFileCount)
             }
             className="os-focus-ring inline-flex size-10 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white hover:bg-white/18 cursor-pointer"
             aria-label="Chọn ảnh trước đó"
@@ -547,10 +763,10 @@ function LocketViewfinderStage({
           </span>
         </button>
 
-        {photoSource === 'drive' && driveFiles.length > 1 ? (
+        {photoSource === 'drive' && driveFileCount > 1 ? (
           <button
             type="button"
-            onClick={() => onChangeDriveIndex((safeIndex + 1) % driveFiles.length)}
+            onClick={() => onChangeDriveIndex((safeIndex + 1) % driveFileCount)}
             className="os-focus-ring inline-flex size-10 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white hover:bg-white/18 cursor-pointer"
             aria-label="Bỏ qua sang ảnh kế tiếp"
             title="Chuyển sang ảnh tiếp theo"
@@ -563,7 +779,7 @@ function LocketViewfinderStage({
       </div>
     </div>
   );
-}
+});
 
 function readStoredWorkerUrl() {
   try {
@@ -630,12 +846,18 @@ function LocketStreakWorkspace({ embedded = false }) {
   const [serverHealth, setServerHealth] = useState(null);
 
   const siteUrl = getCurrentSiteExtensionsUrl();
+  const deferredInspectTimerRef = useRef(null);
 
   useEffect(() => {
     const timer = setInterval(() => {
       setNowMs(Date.now());
     }, 30_000);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      if (deferredInspectTimerRef.current) {
+        clearTimeout(deferredInspectTimerRef.current);
+      }
+    };
   }, []);
 
   const inspectDriveFolder = useCallback(
@@ -665,17 +887,20 @@ function LocketStreakWorkspace({ embedded = false }) {
         if (!res.ok || !json.ok) {
           throw new Error(json?.error || 'Không đọc được thư mục Google Drive.');
         }
-        setDriveFiles(Array.isArray(json.files) ? json.files : []);
-        setDriveTotal(Number(json.totalImages || 0));
-        if (json.folderUrl) {
-          setDriveFolderUrl(json.folderUrl);
-        }
-        if (json.savedToFirestore && json.account) {
-          setAccount(json.account);
-          setPhotoSource('drive');
-          setStreakEnabled(Boolean(json.account.streakEnabled));
-          setDriveNextIndex(Math.max(0, Number(json.account.driveNextIndex || 0)));
-        }
+        const incomingFiles = Array.isArray(json.files) ? json.files : [];
+        startTransition(() => {
+          setDriveFiles(incomingFiles);
+          setDriveTotal(Number(json.totalImages || 0));
+          if (json.folderUrl) {
+            setDriveFolderUrl(json.folderUrl);
+          }
+          if (json.savedToFirestore && json.account) {
+            setAccount(json.account);
+            setPhotoSource('drive');
+            setStreakEnabled(Boolean(json.account.streakEnabled));
+            setDriveNextIndex(Math.max(0, Number(json.account.driveNextIndex || 0)));
+          }
+        });
         if (!silent) {
           if (json.totalImages > 0) {
             toast.success(
@@ -703,18 +928,26 @@ function LocketStreakWorkspace({ embedded = false }) {
   const applyAccountToState = useCallback(
     (acc) => {
       if (!acc) return;
+      const isDriveMode = acc.photoSource === 'drive';
       setStreakEnabled(Boolean(acc.streakEnabled));
       setScheduleTime(acc.scheduleTime || '20:00');
       setIsPrivate(acc.isPrivate !== false);
       setAutoDelete(Boolean(acc.autoDelete));
-      setPhotoSource(acc.photoSource === 'drive' ? 'drive' : 'ticket');
+      setPhotoSource(isDriveMode ? 'drive' : 'ticket');
       setDriveFolderUrl(acc.driveFolderUrl || '');
       setDriveNextIndex(Math.max(0, Number(acc.driveNextIndex || 0)));
       setDriveWhenFinished(acc.driveWhenFinished === 'ticket' ? 'ticket' : 'loop');
       setDriveTotal(Math.max(0, Number(acc.driveCachedTotal || 0)));
 
-      if (acc.driveFolderUrl) {
-        void inspectDriveFolder(acc.driveFolderUrl, { silent: true, autoSave: false });
+      if (deferredInspectTimerRef.current) {
+        clearTimeout(deferredInspectTimerRef.current);
+        deferredInspectTimerRef.current = null;
+      }
+      // Trì hoãn nạp danh sách ảnh sau khi cửa sổ nổi mở xong và chỉ tự nạp khi đang ở chế độ Drive
+      if (isDriveMode && acc.driveFolderUrl) {
+        deferredInspectTimerRef.current = setTimeout(() => {
+          void inspectDriveFolder(acc.driveFolderUrl, { silent: true, autoSave: false });
+        }, 180);
       }
     },
     [inspectDriveFolder],
@@ -982,6 +1215,38 @@ function LocketStreakWorkspace({ embedded = false }) {
     account?.lastStreakDateVN,
     streakEnabled,
   );
+  const currentWeekday = getVietnameseWeekday(nowMs);
+  const accountDisplayName = resolveLocketDisplayName(
+    account?.displayName,
+    account?.username,
+    'Tài khoản Locket',
+  );
+  const effectiveDriveCount =
+    driveTotal || driveFiles.length || Number(account?.driveCachedTotal || 0);
+  const safeDriveIndex =
+    driveFiles.length > 0
+      ? Math.min(Math.max(0, driveNextIndex), driveFiles.length - 1)
+      : Math.max(0, driveNextIndex);
+  const activeDriveFile = driveFiles.length > 0 ? driveFiles[safeDriveIndex] : null;
+
+  const handleSelectDriveIndex = useCallback((idx) => {
+    setDriveNextIndex(idx);
+  }, []);
+
+  const handleSwitchPhotoSource = useCallback(
+    (nextSource) => {
+      setPhotoSource(nextSource);
+      if (
+        nextSource === 'drive' &&
+        driveFolderUrl.trim() &&
+        driveFiles.length === 0 &&
+        !inspectingDrive
+      ) {
+        void inspectDriveFolder(driveFolderUrl, { silent: true, autoSave: false });
+      }
+    },
+    [driveFolderUrl, driveFiles.length, inspectingDrive, inspectDriveFolder],
+  );
 
   const isDriveSavedInFirestore = Boolean(
     account?.photoSource === 'drive' && account?.driveFolderId,
@@ -1091,14 +1356,14 @@ function LocketStreakWorkspace({ embedded = false }) {
                   {account.avatarUrl ? (
                     <img
                       src={account.avatarUrl}
-                      alt={account.displayName || 'Locket Avatar'}
+                      alt={accountDisplayName}
                       width={48}
                       height={48}
                       className="size-11 sm:size-12 rounded-full border-2 border-amber-400 object-cover shadow-sm"
                     />
                   ) : (
                     <div className="locket-gold-pill flex size-11 sm:size-12 items-center justify-center rounded-full text-base font-black">
-                      {(account.displayName || 'L')[0].toUpperCase()}
+                      {(accountDisplayName || 'L')[0].toUpperCase()}
                     </div>
                   )}
                   <span
@@ -1112,7 +1377,7 @@ function LocketStreakWorkspace({ embedded = false }) {
                 <div className="min-w-0 space-y-0.5">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <h4 className="truncate text-sm sm:text-base font-extrabold text-[var(--os-text-primary)]">
-                      {account.displayName || 'Tài khoản Locket'}
+                      {accountDisplayName}
                     </h4>
                     <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/12 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
                       <CloudCheck size={11} aria-hidden="true" />
@@ -1121,7 +1386,6 @@ function LocketStreakWorkspace({ embedded = false }) {
                   </div>
 
                   <p className="truncate font-mono text-xs text-[var(--os-text-secondary)]">
-                    {account.username ? `@${account.username} · ` : ''}
                     {account.locketEmailMasked}
                   </p>
                 </div>
@@ -1172,15 +1436,18 @@ function LocketStreakWorkspace({ embedded = false }) {
             <div className="lg:col-span-5 space-y-2">
               <LocketViewfinderStage
                 photoSource={photoSource}
-                account={account}
+                displayName={account.displayName}
+                username={account.username}
+                hasSavedDriveFolder={Boolean(account.driveFolderId)}
                 scheduleTime={scheduleTime}
                 siteUrl={siteUrl}
-                nowMs={nowMs}
+                weekday={currentWeekday}
                 isPrivate={isPrivate}
-                driveFiles={driveFiles}
-                driveTotal={driveTotal}
-                driveNextIndex={driveNextIndex}
-                onChangeDriveIndex={setDriveNextIndex}
+                activeDriveFile={activeDriveFile}
+                driveFileCount={driveFiles.length}
+                totalCount={effectiveDriveCount}
+                safeIndex={safeDriveIndex}
+                onChangeDriveIndex={handleSelectDriveIndex}
                 onPostNow={handlePostStreakNow}
                 postingNow={postingNow}
               />
@@ -1227,8 +1494,8 @@ function LocketStreakWorkspace({ embedded = false }) {
                     type="button"
                     role="tab"
                     aria-selected={photoSource === 'ticket'}
-                    onClick={() => setPhotoSource('ticket')}
-                    className={`os-focus-ring flex items-center justify-center gap-2 rounded-[var(--radius-sm)] px-3 py-2 text-xs font-bold transition-all cursor-pointer ${
+                    onClick={() => handleSwitchPhotoSource('ticket')}
+                    className={`os-focus-ring flex items-center justify-center gap-2 rounded-[var(--radius-sm)] px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
                       photoSource === 'ticket'
                         ? 'bg-[var(--os-surface-1)] text-[var(--os-text-primary)] shadow-sm ring-1 ring-amber-500/40'
                         : 'text-[var(--os-text-secondary)] hover:text-[var(--os-text-primary)]'
@@ -1242,8 +1509,8 @@ function LocketStreakWorkspace({ embedded = false }) {
                     type="button"
                     role="tab"
                     aria-selected={photoSource === 'drive'}
-                    onClick={() => setPhotoSource('drive')}
-                    className={`os-focus-ring flex items-center justify-center gap-2 rounded-[var(--radius-sm)] px-3 py-2 text-xs font-bold transition-all cursor-pointer ${
+                    onClick={() => handleSwitchPhotoSource('drive')}
+                    className={`os-focus-ring flex items-center justify-center gap-2 rounded-[var(--radius-sm)] px-3 py-2 text-xs font-bold transition-colors cursor-pointer ${
                       photoSource === 'drive'
                         ? 'bg-[var(--os-surface-1)] text-[var(--os-text-primary)] shadow-sm ring-1 ring-amber-500/40'
                         : 'text-[var(--os-text-secondary)] hover:text-[var(--os-text-primary)]'
@@ -1322,68 +1589,13 @@ function LocketStreakWorkspace({ embedded = false }) {
                     </div>
                   ) : null}
 
-                  {/* Ordered Photo Filmstrip Queue */}
-                  {driveFiles.length > 0 ? (
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                        <span className="font-semibold text-[var(--os-text-primary)]">
-                          Ảnh sẽ tự đăng tiếp theo:{' '}
-                          <strong className="font-mono text-amber-600 dark:text-amber-400">
-                            Ảnh #{Math.min(driveNextIndex + 1, driveTotal || driveFiles.length)}
-                          </strong>
-                        </span>
-                        {driveNextIndex > 0 ? (
-                          <button
-                            type="button"
-                            onClick={() => setDriveNextIndex(0)}
-                            className="os-focus-ring inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-semibold text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 cursor-pointer"
-                          >
-                            <RotateCcw size={11} aria-hidden="true" />
-                            <span>Đặt lại từ ảnh #1</span>
-                          </button>
-                        ) : null}
-                      </div>
-
-                      <div className="flex gap-2 overflow-x-auto pb-1.5 pt-0.5">
-                        {driveFiles.map((file, idx) => {
-                          const isNext = idx === driveNextIndex;
-                          const isPostedBefore = idx < driveNextIndex;
-                          return (
-                            <button
-                              key={file.id}
-                              type="button"
-                              onClick={() => setDriveNextIndex(idx)}
-                              title={`Chọn đăng tiếp từ #${idx + 1}: ${file.name}`}
-                              className={`os-focus-ring group relative size-16 sm:size-18 shrink-0 overflow-hidden rounded-[var(--radius-sm)] border transition-all cursor-pointer ${
-                                isNext
-                                  ? 'border-2 border-amber-400 ring-2 ring-amber-400/40 scale-[1.02]'
-                                  : isPostedBefore
-                                    ? 'border-[var(--os-border-subtle)] opacity-55 hover:opacity-90'
-                                    : 'border-[var(--os-border-default)] hover:border-amber-400/70'
-                              }`}
-                            >
-                              <img
-                                src={file.previewUrl}
-                                alt={file.name}
-                                width={72}
-                                height={72}
-                                loading="lazy"
-                                referrerPolicy="no-referrer"
-                                className="h-full w-full object-cover"
-                              />
-                              <span
-                                className={`absolute top-1 left-1 rounded px-1 py-0.2 font-mono text-[9px] font-black ${
-                                  isNext ? 'locket-gold-pill' : 'bg-black/70 text-white'
-                                }`}
-                              >
-                                {isNext ? 'TIẾP' : `#${idx + 1}`}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ) : null}
+                  {/* Paginated 8-item Photo Queue Grid (chống lag khi thư mục có nhiều ảnh) */}
+                  <DrivePhotoQueuePager
+                    driveFiles={driveFiles}
+                    driveTotal={driveTotal}
+                    driveNextIndex={driveNextIndex}
+                    onSelectIndex={handleSelectDriveIndex}
+                  />
 
                   {/* When Folder Finishes */}
                   <div className="space-y-1.5">

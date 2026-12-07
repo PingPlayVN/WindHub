@@ -108,13 +108,23 @@ export async function refreshLocketIdToken({ refreshToken, locketApiKey, secureT
 }
 
 /**
- * Lấy thông tin hiển thị (username, họ tên, avatar) từ Firestore của Locket (`locket-4252a`).
+ * Lấy thông tin hiển thị (họ tên hiển thị, username, avatar) từ Firestore của Locket (`locket-4252a`)
+ * kèm fallback sang `fetchUserV2` nếu Firestore không trả đủ `first_name` / `last_name`.
  */
-export async function fetchLocketUserProfile({ localId, idToken, firestoreBase }, fetchFn = fetch) {
+export async function fetchLocketUserProfile(
+  { localId, idToken, firestoreBase, locketApiBase },
+  fetchFn = fetch,
+) {
   const base = (
     firestoreBase || 'https://firestore.googleapis.com/v1/projects/locket-4252a/databases'
   ).replace(/\/+$/, '');
   const url = `${base}/(default)/documents/users/${encodeURIComponent(localId)}`;
+
+  let username = '';
+  let firstName = '';
+  let lastName = '';
+  let avatarUrl = '';
+  let gotAnyProfile = false;
 
   try {
     const res = await fetchFn(url, {
@@ -125,22 +135,60 @@ export async function fetchLocketUserProfile({ localId, idToken, firestoreBase }
         Accept: 'application/json',
       },
     });
-    if (!res.ok) return null;
-
-    const doc = await res.json();
-    const f = doc?.fields || {};
-    const firstName = f.first_name?.stringValue || '';
-    const lastName = f.last_name?.stringValue || '';
-    const fullName = `${firstName} ${lastName}`.trim();
-
-    return {
-      username: f.username?.stringValue || '',
-      firstName,
-      lastName,
-      displayName: fullName || f.username?.stringValue || '',
-      avatarUrl: f.profile_picture_url?.stringValue || '',
-    };
+    if (res.ok) {
+      const doc = await res.json();
+      const f = doc?.fields || {};
+      username = f.username?.stringValue || '';
+      firstName = f.first_name?.stringValue || '';
+      lastName = f.last_name?.stringValue || '';
+      avatarUrl = f.profile_picture_url?.stringValue || '';
+      gotAnyProfile = Boolean(username || firstName || lastName || avatarUrl);
+    }
   } catch {
-    return null;
+    // Fallback sang fetchUserV2 bên dưới
   }
+
+  const fullNameFromFs = `${firstName} ${lastName}`.trim();
+  if (!fullNameFromFs) {
+    const apiBase = (locketApiBase || 'https://api.locketcamera.com').replace(/\/+$/, '');
+    try {
+      const rpcRes = await fetchFn(`${apiBase}/fetchUserV2`, {
+        method: 'POST',
+        headers: {
+          ...LOCKET_IOS_HEADERS,
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({
+          data: {
+            user_uid: localId,
+            analytics: { platform: 'ios', ios_version: '2.68.0.2523' },
+          },
+        }),
+      });
+      if (rpcRes.ok) {
+        const rpcBody = await rpcRes.json().catch(() => null);
+        const u = rpcBody?.result?.data;
+        if (u && typeof u === 'object') {
+          firstName = u.first_name || firstName;
+          lastName = u.last_name || lastName;
+          username = u.username || username;
+          avatarUrl = u.profile_picture_url || u.thumbnail_url || avatarUrl;
+          gotAnyProfile = true;
+        }
+      }
+    } catch {
+      // Bỏ qua nếu môi trường test không mock fetchUserV2
+    }
+  }
+
+  if (!gotAnyProfile) return null;
+
+  const fullName = `${firstName} ${lastName}`.trim();
+  return {
+    username,
+    firstName,
+    lastName,
+    displayName: fullName || username || '',
+    avatarUrl,
+  };
 }

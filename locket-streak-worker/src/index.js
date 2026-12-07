@@ -306,7 +306,13 @@ export function createWorkerHandler(fetchFn = fetch) {
             folderUrl: inspected.folderUrl,
             source: inspected.source,
             totalImages: inspected.totalImages,
-            files: inspected.files.slice(0, 48),
+            files: inspected.files.map((f) => ({
+              id: f.id,
+              name: f.name,
+              index: f.index,
+              thumbUrl: f.thumbUrl,
+              previewUrl: f.previewUrl,
+            })),
             savedToFirestore,
             account: savedAccount,
           },
@@ -456,6 +462,7 @@ export function createWorkerHandler(fetchFn = fetch) {
             localId: authRes.localId,
             idToken: authRes.idToken,
             firestoreBase: env.LOCKET_FIRESTORE_BASE,
+            locketApiBase: env.LOCKET_API_BASE,
           },
           fetchFn,
         );

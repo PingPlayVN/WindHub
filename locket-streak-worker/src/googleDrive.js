@@ -257,7 +257,8 @@ export async function listDriveFolderImages(rawFolderInput, env = {}, fetchFn = 
     name: item.name,
     index: idx,
     mimeType: item.mimeType || 'image/jpeg',
-    previewUrl: buildDrivePreviewUrl(item.id, 480),
+    thumbUrl: buildDrivePreviewUrl(item.id, 160),
+    previewUrl: buildDrivePreviewUrl(item.id, 640),
     fullThumbUrl: item.thumbnailLink
       ? item.thumbnailLink.replace(/=s\d+.*$/, '=s1080')
       : buildDrivePreviewUrl(item.id, 1080),

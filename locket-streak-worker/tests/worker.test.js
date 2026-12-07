@@ -233,22 +233,24 @@ test('Node HTTP server adapter (for Render Free Tier) serves /health over real H
   }
 });
 
-test('WindHub Streak Ticket SVG & 1080x1080 WebP renderer produces valid branded card', async () => {
+test('WindHub Streak Ticket SVG & 1080x1080 WebP renderer produces valid branded card with Locket display name', async () => {
   const svg = buildStreakTicketSvg({
     username: 'pingplay',
-    streakCount: 7,
+    displayName: 'Ping Play',
     scheduleTime: '20:30',
     siteUrl: 'https://windhub.vercel.app/extensions',
   });
-  assert.ok(svg.includes('@pingplay'));
+  assert.ok(svg.includes('Ping Play'));
+  assert.equal(svg.includes('@pingplay'), false, 'Ticket must render Locket displayName instead of @username');
+  assert.ok(svg.includes('TÊN HIỂN THỊ'));
+  assert.ok(svg.includes('AUTO CHECK-IN'));
   assert.ok(svg.includes('WindHub'));
-  assert.ok(svg.includes('CHECK-IN #7'));
   assert.ok(svg.includes('20:30'));
   assert.ok(svg.includes('windhub.vercel.app'));
 
   const webp = await renderWindHubStreakTicketWebp({
     username: 'pingplay',
-    streakCount: 7,
+    displayName: 'Ping Play',
     scheduleTime: '20:30',
     siteUrl: 'https://windhub.vercel.app/extensions',
   });
@@ -598,6 +600,7 @@ test('Google Drive folder parser, natural sort & sequential daily photo queue wi
   assert.equal(inspectJson.account.driveFolderId, '1ValidPublicFolderId12345');
   assert.equal(inspectJson.totalImages, 2);
   assert.equal(inspectJson.files[0].name, '01_sunrise.jpg');
+  assert.ok(inspectJson.files[0].thumbUrl.includes('sz=w160'));
   assert.equal(inspectJson.files[1].name, '02_beach.jpg');
 
   // Save config with Google Drive queue enabled (any caption fields sent are locked out)
