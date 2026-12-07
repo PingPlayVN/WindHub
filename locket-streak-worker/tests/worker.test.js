@@ -13,7 +13,12 @@ import {
 import { createWorkerHandler } from '../src/index.js';
 import { buildLocketOverlays, getBlackSquareWebpBytes, md5Hex } from '../src/locketStreak.js';
 import { createNodeHttpServer } from '../src/server.js';
-import { buildStreakTicketSvg, renderWindHubStreakTicketWebp } from '../src/streakCardRenderer.js';
+import {
+  buildDriveWatermarkBannerSvg,
+  buildStreakTicketSvg,
+  renderDriveWatermarkBannerPng,
+  renderWindHubStreakTicketWebp,
+} from '../src/streakCardRenderer.js';
 
 function makeMockFirebaseJwt({ sub = 'windhub_user_1', email = 'user@windhub.app' } = {}) {
   const enc = new TextEncoder();
@@ -562,23 +567,40 @@ test('Google Drive folder parser, natural sort & sequential daily photo queue wi
   const handler = createWorkerHandler(mockFetch);
   const folderLink = 'https://drive.google.com/drive/folders/1ValidPublicFolderId12345?usp=sharing';
 
-  // Inspect endpoint returns ordered files
+  // Inspect endpoint returns ordered files AND auto-saves Drive link straight to Firestore
+  const bannerSvg = buildDriveWatermarkBannerSvg({
+    displayName: 'Drive User',
+    siteUrl: 'https://windhub.vercel.app/extensions',
+  });
+  assert.ok(bannerSvg.includes('Drive User'));
+  assert.ok(bannerSvg.includes('đã dùng tính năng giữ chuỗi tự động'));
+  assert.ok(bannerSvg.includes('https://windhub.vercel.app'));
+
+  const bannerPng = await renderDriveWatermarkBannerPng({
+    displayName: 'Drive User',
+    siteUrl: 'https://windhub.vercel.app/extensions',
+  });
+  assert.ok(bannerPng.byteLength > 1000, 'Watermark banner PNG must render cleanly');
+
   const inspectRes = await handler(
     new Request('https://worker.test/api/locket/drive/inspect', {
       method: 'POST',
       headers: { Authorization: `Bearer ${windhubJwt}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ driveFolderUrl: folderLink }),
+      body: JSON.stringify({ driveFolderUrl: folderLink, autoSave: true }),
     }),
     env,
   );
   assert.equal(inspectRes.status, 200);
   const inspectJson = await inspectRes.json();
   assert.equal(inspectJson.ok, true);
+  assert.equal(inspectJson.savedToFirestore, true);
+  assert.equal(inspectJson.account.photoSource, 'drive');
+  assert.equal(inspectJson.account.driveFolderId, '1ValidPublicFolderId12345');
   assert.equal(inspectJson.totalImages, 2);
   assert.equal(inspectJson.files[0].name, '01_sunrise.jpg');
   assert.equal(inspectJson.files[1].name, '02_beach.jpg');
 
-  // Save config with Google Drive queue enabled
+  // Save config with Google Drive queue enabled (any caption fields sent are locked out)
   const saveRes = await handler(
     new Request('https://worker.test/api/locket/streak/config', {
       method: 'POST',
@@ -587,14 +609,15 @@ test('Google Drive folder parser, natural sort & sequential daily photo queue wi
         photoSource: 'drive',
         driveFolderUrl: folderLink,
         driveWhenFinished: 'loop',
-        driveOverlayMode: 'streak',
+        driveOverlayMode: 'caption',
+        driveCaptionText: 'should_be_ignored',
       }),
     }),
     env,
   );
   assert.equal(saveRes.status, 200);
 
-  // Day 1 post -> posts 01_sunrise.jpg (index 0) and advances driveNextIndex to 1
+  // Day 1 post -> posts 01_sunrise.jpg (index 0) with burned-in corner banner and NO Locket overlays
   const post1 = await (
     await handler(
       new Request('https://worker.test/api/locket/streak/post-now', {
@@ -607,8 +630,11 @@ test('Google Drive folder parser, natural sort & sequential daily photo queue wi
   assert.equal(post1.postedSource, 'drive');
   assert.equal(post1.postedDriveFile.name, '01_sunrise.jpg');
   assert.equal(post1.account.driveNextIndex, 1);
-  assert.equal(postedPayloads[0].data.overlays[0].overlay_id, 'caption:streak');
-  assert.equal(postedPayloads[0].data.overlays[0].data.text, '10');
+  assert.equal(
+    postedPayloads[0].data.overlays,
+    undefined,
+    'Google Drive posts must burn banner into image instead of attaching Locket caption overlays',
+  );
 
   // Day 2 post -> posts 02_beach.jpg (index 1) and loops driveNextIndex back to 0!
   const post2 = await (

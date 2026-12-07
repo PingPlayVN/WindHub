@@ -3,6 +3,7 @@
 // và nén vuông 960x960 WebP siêu nhẹ cho Render Free (512 MB RAM, sharp.cache(false)).
 
 import { getServiceAccountAccessToken } from './firebaseAuth.js';
+import { renderDriveWatermarkBannerPng } from './streakCardRenderer.js';
 
 const DRIVE_READONLY_SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
 const IMAGE_EXTENSIONS_RE = /\.(jpe?g|png|webp|heic|heif|avif|gif|bmp)$/i;
@@ -307,9 +308,15 @@ async function fetchCandidateImageBytes(url, headers = {}, fetchFn = fetch) {
 }
 
 /**
- * Tải đúng 1 tấm ảnh từ Google Drive vào RAM và cắt vuông 960x960 WebP qua `sharp` (tắt cache để bảo vệ 512MB RAM).
+ * Tải đúng 1 tấm ảnh từ Google Drive vào RAM, cắt vuông 960x960, ép banner thương hiệu nhỏ
+ * ở góc dưới bên phải vào thẳng ảnh và xuất WebP qua `sharp` (tắt cache để bảo vệ 512MB RAM).
  */
-export async function downloadAndProcessDriveImageWebp(fileItem, env = {}, fetchFn = fetch) {
+export async function downloadAndProcessDriveImageWebp(
+  fileItem,
+  env = {},
+  fetchFn = fetch,
+  watermarkOpts = null,
+) {
   if (!fileItem?.id) {
     throw new Error('Thiếu ID file ảnh Google Drive.');
   }
@@ -376,11 +383,22 @@ export async function downloadAndProcessDriveImageWebp(fileItem, env = {}, fetch
   if (typeof sharp === 'function') {
     sharp.cache(false);
     sharp.concurrency(1);
-    const outBuf = await sharp(rawBytes, { failOn: 'none', limitInputPixels: 64_000_000 })
+
+    let pipeline = sharp(rawBytes, { failOn: 'none', limitInputPixels: 64_000_000 })
       .rotate()
-      .resize(960, 960, { fit: 'cover', position: 'centre' })
-      .webp({ quality: 84, effort: 3 })
-      .toBuffer();
+      .resize(960, 960, { fit: 'cover', position: 'centre' });
+
+    if (watermarkOpts) {
+      const bannerPng = await renderDriveWatermarkBannerPng({
+        displayName: watermarkOpts.displayName || '',
+        username: watermarkOpts.username || '',
+        siteUrl: watermarkOpts.siteUrl || 'https://windhub.vercel.app',
+        canvasSize: 960,
+      });
+      pipeline = pipeline.composite([{ input: bannerPng, top: 0, left: 0 }]);
+    }
+
+    const outBuf = await pipeline.webp({ quality: 86, effort: 3 }).toBuffer();
     return new Uint8Array(outBuf.buffer, outBuf.byteOffset, outBuf.byteLength);
   }
 

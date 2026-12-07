@@ -488,7 +488,11 @@ export async function executeBlackStreakPostForDoc(
 
       if (targetIdx >= 0) {
         const fileItem = folder.files[targetIdx];
-        cardBytes = await downloadAndProcessDriveImageWebp(fileItem, env, fetchFn);
+        cardBytes = await downloadAndProcessDriveImageWebp(fileItem, env, fetchFn, {
+          displayName: doc.displayName || doc.username || 'Người dùng Locket',
+          username: doc.username || '',
+          siteUrl: doc.siteUrl || env.PUBLIC_SITE_URL || 'https://windhub.vercel.app',
+        });
         postedSource = 'drive';
         postedDriveFile = {
           id: fileItem.id,
@@ -500,11 +504,8 @@ export async function executeBlackStreakPostForDoc(
           whenFinished === 'loop'
             ? (targetIdx + 1) % folder.files.length
             : targetIdx + 1;
-        overlays = buildLocketOverlays({
-          overlayMode: doc.driveOverlayMode || 'streak',
-          streakCount: displayStreakCount,
-          captionText: doc.driveCaptionText || '',
-        });
+        // Không gắn caption/streak overlay của Locket vì banner đã được ép thẳng vào góc dưới phải của ảnh Drive
+        overlays = [];
       }
     } catch (driveErr) {
       driveWarning = driveErr?.message || 'Không lấy được ảnh từ Google Drive, đã dùng Thẻ WindHub dự phòng.';

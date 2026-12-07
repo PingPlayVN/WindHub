@@ -69,10 +69,6 @@ function toSafeAccountSummary(doc) {
     driveNextIndex: Math.max(0, Number(doc.driveNextIndex || 0)),
     driveCachedTotal: Math.max(0, Number(doc.driveCachedTotal || 0)),
     driveWhenFinished: doc.driveWhenFinished === 'ticket' ? 'ticket' : 'loop',
-    driveOverlayMode: ['streak', 'caption', 'none'].includes(doc.driveOverlayMode)
-      ? doc.driveOverlayMode
-      : 'streak',
-    driveCaptionText: doc.driveCaptionText || '',
     lastDriveFileName: doc.lastDriveFileName || '',
     lastDriveFileId: doc.lastDriveFileId || '',
     lastPostSource: doc.lastPostSource || '',
@@ -138,15 +134,9 @@ function mergeDriveConfigPatch(existing = {}, body = {}) {
     next.driveWhenFinished = 'loop';
   }
 
-  if (['streak', 'caption', 'none'].includes(body?.driveOverlayMode)) {
-    next.driveOverlayMode = body.driveOverlayMode;
-  } else if (!next.driveOverlayMode) {
-    next.driveOverlayMode = 'streak';
-  }
-
-  if (typeof body?.driveCaptionText === 'string') {
-    next.driveCaptionText = body.driveCaptionText.trim().slice(0, 140);
-  }
+  // Khóa caption người dùng: ảnh Drive dùng banner góc dưới phải ép trực tiếp vào ảnh
+  next.driveOverlayMode = 'none';
+  next.driveCaptionText = '';
 
   return next;
 }
@@ -265,6 +255,50 @@ export function createWorkerHandler(fetchFn = fetch) {
             corsHeaders,
           );
         }
+
+        let savedAccount = null;
+        let savedToFirestore = false;
+        if (body?.autoSave !== false) {
+          try {
+            const existing = await getLocketAccountDoc(
+              windhubUser.uid,
+              windhubIdToken,
+              env,
+              fetchFn,
+            );
+            if (existing && existing.encryptedCredentials) {
+              const folderChanged = existing.driveFolderId !== inspected.folderId;
+              const nextDoc = {
+                ...existing,
+                photoSource: 'drive',
+                driveFolderId: inspected.folderId,
+                driveFolderUrl: inspected.folderUrl,
+                driveCachedTotal: inspected.totalImages,
+                driveNextIndex: folderChanged
+                  ? 0
+                  : Math.max(0, Number(existing.driveNextIndex || 0)),
+                driveWhenFinished: existing.driveWhenFinished === 'ticket' ? 'ticket' : 'loop',
+                driveOverlayMode: 'none',
+                driveCaptionText: '',
+                streakEnabled: true,
+                siteUrl: sanitizeSiteUrl(body?.siteUrl, existing.siteUrl || ''),
+                updatedAt: new Date().toISOString(),
+              };
+              const saved = await upsertLocketAccountDoc(
+                windhubUser.uid,
+                nextDoc,
+                windhubIdToken,
+                env,
+                fetchFn,
+              );
+              savedAccount = toSafeAccountSummary(saved);
+              savedToFirestore = true;
+            }
+          } catch (saveErr) {
+            console.warn('[locket-streak] autoSave drive folder warn:', saveErr?.message || saveErr);
+          }
+        }
+
         return jsonResponse(
           {
             ok: true,
@@ -273,6 +307,8 @@ export function createWorkerHandler(fetchFn = fetch) {
             source: inspected.source,
             totalImages: inspected.totalImages,
             files: inspected.files.slice(0, 48),
+            savedToFirestore,
+            account: savedAccount,
           },
           200,
           corsHeaders,

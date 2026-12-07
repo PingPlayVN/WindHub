@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  CalendarDays,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -8,17 +7,16 @@ import {
   ChevronRight,
   ChevronUp,
   Clock3,
+  CloudCheck,
   Eye,
   EyeOff,
   Flame,
   FolderHeart,
   FolderSync,
-  Image as ImageIcon,
   KeyRound,
   Lock,
   LogIn,
   LogOut,
-  Plus,
   QrCode,
   RefreshCw,
   Repeat,
@@ -26,7 +24,6 @@ import {
   Send,
   Server,
   ShieldCheck,
-  Sparkles,
   Ticket,
   Trash2,
   Users,
@@ -62,6 +59,18 @@ function getDisplayHost(siteUrl) {
   return 'windhub.vercel.app';
 }
 
+function getDisplayOriginUrl(siteUrl) {
+  try {
+    const parsed = new URL(siteUrl);
+    if (parsed.host && !parsed.host.includes('localhost') && !parsed.host.includes('127.0.0.1')) {
+      return `${parsed.protocol}//${parsed.host}`;
+    }
+  } catch {
+    // Fallback to default origin
+  }
+  return 'https://windhub.vercel.app';
+}
+
 function getVnDateParts(ms) {
   const formatter = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Ho_Chi_Minh',
@@ -81,8 +90,6 @@ function getVnDateParts(ms) {
   const minute = Number(parts.minute || 0);
   return {
     yyyymmdd: `${parts.year}${parts.month}${parts.day}`,
-    dayNum: Number(parts.day || 1),
-    monthNum: Number(parts.month || 1),
     weekdayEn: parts.weekday || 'Mon',
     minutesOfDay: hour * 60 + minute,
   };
@@ -100,19 +107,6 @@ function getVietnameseWeekday(ms) {
     Sun: 'CHỦ NHẬT',
   };
   return map[weekdayEn] || 'HÔM NAY';
-}
-
-function getShortWeekdayLabel(weekdayEn) {
-  const map = {
-    Mon: 'T2',
-    Tue: 'T3',
-    Wed: 'T4',
-    Thu: 'T5',
-    Fri: 'T6',
-    Sat: 'T7',
-    Sun: 'CN',
-  };
-  return map[weekdayEn] || 'HN';
 }
 
 function parseHHMM(value) {
@@ -159,109 +153,11 @@ function computeNextScheduleStatus(nowMs, scheduleTime, lastStreakDateVN, streak
   const timeLabel = hrs > 0 ? `${hrs}g ${String(mins).padStart(2, '0')}p` : `${mins} phút`;
   return {
     postedToday,
-    badgeText: postedToday ? `Đã giữ hôm nay · Kế tiếp sau ${timeLabel}` : `Còn ${timeLabel} tới giờ đăng`,
+    badgeText: postedToday
+      ? `Đã đăng hôm nay · Kế tiếp sau ${timeLabel}`
+      : `Tự động đăng sau ${timeLabel}`,
     tone: postedToday ? 'success' : 'gold',
   };
-}
-
-function buildSevenDayStreakRibbon(nowMs, lastStreakDateVN, lastStreakCount) {
-  const todayParts = getVnDateParts(nowMs);
-  const streakLen = Math.max(0, Number(lastStreakCount) || 0);
-  const days = [];
-
-  for (let offset = 6; offset >= 0; offset -= 1) {
-    const dayMs = nowMs - offset * 86_400_000;
-    const parts = getVnDateParts(dayMs);
-    const isToday = offset === 0;
-
-    let isCompleted = false;
-    if (streakLen > 0 && lastStreakDateVN) {
-      if (lastStreakDateVN === todayParts.yyyymmdd) {
-        isCompleted = offset < streakLen;
-      } else {
-        const yesterdayParts = getVnDateParts(nowMs - 86_400_000);
-        if (lastStreakDateVN === yesterdayParts.yyyymmdd) {
-          isCompleted = offset >= 1 && offset <= streakLen;
-        }
-      }
-    }
-
-    days.push({
-      key: parts.yyyymmdd,
-      shortDay: getShortWeekdayLabel(parts.weekdayEn),
-      dayNum: parts.dayNum,
-      isToday,
-      isCompleted,
-      needsTodayCheckIn: isToday && !isCompleted,
-    });
-  }
-
-  return days;
-}
-
-/**
- * Dải Lịch Chuỗi 7 Ngày lấy cảm hứng từ Locket Calendar (viền vàng Locket cho ngày giữ chuỗi & dấu + hôm nay).
- */
-function LocketSevenDayRibbon({ nowMs, lastStreakDateVN, lastStreakCount, scheduleTime }) {
-  const days = buildSevenDayStreakRibbon(nowMs, lastStreakDateVN, lastStreakCount);
-
-  return (
-    <div className="rounded-[var(--radius-lg)] border border-[var(--os-border-default)] bg-[var(--os-surface-1)] p-3 sm:p-3.5">
-      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--os-text-primary)]">
-          <CalendarDays size={14} className="text-amber-500" aria-hidden="true" />
-          <span>Nhịp chuỗi 7 ngày gần nhất</span>
-        </span>
-        <span className="font-mono text-[11px] text-[var(--os-text-muted)]">
-          Hẹn hằng ngày · <strong className="text-[var(--os-text-primary)]">{scheduleTime}</strong>
-        </span>
-      </div>
-
-      <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
-        {days.map((d) => (
-          <div
-            key={d.key}
-            className={`relative flex flex-col items-center justify-between rounded-[var(--radius-sm)] px-1 py-2 text-center transition-colors select-none ${
-              d.isCompleted
-                ? 'border-2 border-amber-400 bg-amber-500/12 text-[var(--os-text-primary)] shadow-xs'
-                : d.needsTodayCheckIn
-                  ? 'border-2 border-dashed border-amber-400/80 bg-amber-500/[0.06] text-[var(--os-text-primary)]'
-                  : 'border border-[var(--os-border-subtle)] bg-[var(--os-surface-2)]/70 text-[var(--os-text-muted)]'
-            }`}
-          >
-            <span className="font-mono text-[10px] font-bold uppercase tracking-tight">
-              {d.isToday ? 'H.Nay' : d.shortDay}
-            </span>
-
-            <span className="my-1 flex size-6 sm:size-7 items-center justify-center rounded-full">
-              {d.isCompleted ? (
-                <span className="locket-gold-pill flex size-6 sm:size-7 items-center justify-center rounded-full">
-                  <Flame size={13} fill="currentColor" aria-hidden="true" />
-                </span>
-              ) : d.needsTodayCheckIn ? (
-                <span className="flex size-6 sm:size-7 items-center justify-center rounded-full bg-amber-500/20 text-amber-500">
-                  <Plus size={14} strokeWidth={3} aria-hidden="true" />
-                </span>
-              ) : (
-                <span className="font-mono text-xs font-bold">{d.dayNum}</span>
-              )}
-            </span>
-
-            <span className="font-mono text-[10px] font-semibold opacity-80">
-              {d.isCompleted ? (
-                <span className="inline-flex items-center gap-0.5 text-amber-600 dark:text-amber-400 font-bold">
-                  <Check size={10} strokeWidth={3} aria-hidden="true" />
-                  {d.dayNum}
-                </span>
-              ) : (
-                d.dayNum
-              )}
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
 }
 
 function StreakTimePicker({ value, onChange, label = 'Giờ hẹn giữ chuỗi hằng ngày' }) {
@@ -382,10 +278,9 @@ function StreakTimePicker({ value, onChange, label = 'Giờ hẹn giữ chuỗi 
   );
 }
 
-function WindHubStreakTicketPreview({ username, displayName, scheduleTime, streakCount, siteUrl, nowMs }) {
+function WindHubStreakTicketPreview({ username, displayName, scheduleTime, siteUrl, nowMs }) {
   const handle = `@${(username || displayName || 'windhub_user').replace(/^@+/, '')}`;
   const weekday = getVietnameseWeekday(nowMs);
-  const safeStreak = Math.max(1, Number(streakCount) || 1);
   const host = getDisplayHost(siteUrl);
 
   return (
@@ -424,7 +319,7 @@ function WindHubStreakTicketPreview({ username, displayName, scheduleTime, strea
               </span>
             </div>
             <span className="rounded-full border border-[#E59872] bg-[#FFF7F2] px-2.5 py-0.5 text-[10px] font-bold text-[#D96B38]">
-              CHECK-IN #{safeStreak}
+              AUTO CHECK-IN
             </span>
           </div>
 
@@ -439,28 +334,19 @@ function WindHubStreakTicketPreview({ username, displayName, scheduleTime, strea
             </span>
           </p>
 
-          <div className="grid grid-cols-3 gap-1.5 rounded-xl border border-[#F1E4DC] bg-[#FCF7F4] px-2.5 py-2 text-[10px]">
+          <div className="grid grid-cols-2 gap-2 rounded-xl border border-[#F1E4DC] bg-[#FCF7F4] px-3 py-2 text-[10px]">
             <div className="min-w-0">
               <span className="block truncate font-bold uppercase tracking-wide text-[#8C7E76]">
                 Tài khoản
               </span>
               <strong className="mt-0.5 block truncate text-[11px] text-[#2A201D]">{handle}</strong>
             </div>
-            <div className="min-w-0">
+            <div className="min-w-0 text-right">
               <span className="block truncate font-bold uppercase tracking-wide text-[#8C7E76]">
-                Chuỗi
-              </span>
-              <strong className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-[#2A201D]">
-                <Flame size={12} className="shrink-0 text-[#F29C1F]" fill="currentColor" />
-                <span className="truncate">{safeStreak} ngày</span>
-              </strong>
-            </div>
-            <div className="min-w-0">
-              <span className="block truncate font-bold uppercase tracking-wide text-[#8C7E76]">
-                Khung giờ
+                Khung giờ hẹn
               </span>
               <strong className="mt-0.5 block font-mono text-[11px] text-[#2A201D]">
-                {scheduleTime}
+                {scheduleTime} (GMT+7)
               </strong>
             </div>
           </div>
@@ -496,7 +382,7 @@ function WindHubStreakTicketPreview({ username, displayName, scheduleTime, strea
 }
 
 /**
- * Khung Locket Camera iOS 1:1 kèm Caption Pill lơ lửng & Nút bấm chụp Locket Shutter.
+ * Khung Locket Camera iOS 1:1 kèm xem trước Banner ép góc dưới bên phải (chỉ áp dụng cho ảnh Google Drive).
  */
 function LocketViewfinderStage({
   photoSource,
@@ -509,25 +395,21 @@ function LocketViewfinderStage({
   driveTotal,
   driveNextIndex,
   onChangeDriveIndex,
-  driveOverlayMode,
-  driveCaptionText,
   onPostNow,
   postingNow,
 }) {
-  const streakDisplay = Math.max(1, Number(account?.lastStreakCount) || 1);
   const totalCount = driveTotal || driveFiles.length || Number(account?.driveCachedTotal || 0);
   const safeIndex =
     driveFiles.length > 0
       ? Math.min(Math.max(0, driveNextIndex), driveFiles.length - 1)
       : Math.max(0, driveNextIndex);
   const activeDriveFile = driveFiles.length > 0 ? driveFiles[safeIndex] : null;
-  const resolvedCaption = String(driveCaptionText || '')
-    .replace(/\{streak\}/gi, String(streakDisplay))
-    .trim();
+  const displayName = (account?.displayName || account?.username || 'Người dùng Locket').trim();
+  const originLink = getDisplayOriginUrl(siteUrl);
 
   return (
     <div className="locket-viewfinder p-3 sm:p-4 text-white space-y-3">
-      {/* Top iOS Locket Glass Pills */}
+      {/* Top iOS Locket Glass Pills (không hiển thị số chuỗi) */}
       <div className="flex items-center justify-between gap-2">
         <span className="locket-glass-caption inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold">
           {isPrivate ? (
@@ -543,13 +425,22 @@ function LocketViewfinderStage({
           )}
         </span>
 
-        <span className="locket-gold-pill inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-mono text-[11px] font-extrabold">
-          <Flame size={12} fill="currentColor" aria-hidden="true" />
-          <span>{streakDisplay} ngày</span>
+        <span className="locket-gold-pill inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-mono text-[10px] font-extrabold">
+          {photoSource === 'drive' ? (
+            <>
+              <FolderHeart size={12} aria-hidden="true" />
+              <span>Google Drive · {scheduleTime}</span>
+            </>
+          ) : (
+            <>
+              <Ticket size={12} aria-hidden="true" />
+              <span>Thẻ WindHub · {scheduleTime}</span>
+            </>
+          )}
         </span>
       </div>
 
-      {/* Main 1:1 Locket Camera Frame or Ticket */}
+      {/* Main 1:1 Locket Camera Frame or WindHub Ticket */}
       {photoSource === 'drive' ? (
         <div className="relative aspect-square w-full overflow-hidden rounded-[26px] sm:rounded-[30px] border border-white/15 bg-black/55 shadow-lg">
           {activeDriveFile ? (
@@ -569,18 +460,18 @@ function LocketViewfinderStage({
               <div className="space-y-1">
                 <p className="text-sm font-bold text-white">
                   {account?.driveFolderId
-                    ? `Thư mục đã gắn (${totalCount || '?'} ảnh)`
-                    : 'Chưa nạp ảnh xem trước từ Google Drive'}
+                    ? `Đã lưu thư mục Drive (${totalCount || '?'} ảnh)`
+                    : 'Chưa gắn link thư mục Google Drive'}
                 </p>
                 <p className="text-xs leading-relaxed text-white/70">
-                  Dán link thư mục Google Drive công khai bên phải rồi bấm{' '}
-                  <strong className="text-amber-300">Kiểm tra & Nạp ảnh</strong> để xem trước thứ tự đăng.
+                  Dán link thư mục Google Drive công khai rồi bấm{' '}
+                  <strong className="text-amber-300">Lưu & Nạp thư mục</strong> để tự động đăng mỗi ngày 1 tấm theo thứ tự.
                 </p>
               </div>
             </div>
           )}
 
-          {/* Top-left file order chip inside camera frame */}
+          {/* Top-left file order chip */}
           {activeDriveFile ? (
             <div className="pointer-events-none absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
               <span className="locket-glass-caption truncate rounded-full px-2.5 py-1 font-mono text-[10px] font-bold">
@@ -589,28 +480,31 @@ function LocketViewfinderStage({
             </div>
           ) : null}
 
-          {/* Floating Locket Overlay Pill at bottom of square photo */}
-          {driveOverlayMode === 'streak' ? (
-            <div className="pointer-events-none absolute inset-x-3 bottom-3.5 flex justify-center">
-              <span className="locket-gold-pill inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-black tracking-tight">
-                <Flame size={16} fill="currentColor" aria-hidden="true" />
-                <span>{streakDisplay}</span>
+          {/* Burned-in Bottom-Right Banner Preview (chỉ dành cho ảnh Google Drive) */}
+          <div
+            aria-label="Xem trước banner ép góc dưới bên phải"
+            className="pointer-events-none absolute right-3 bottom-3 max-w-[88%] rounded-xl border border-amber-300/45 bg-[#120F0D]/82 px-2.5 py-1.5 shadow-lg backdrop-blur-[2px]"
+          >
+            <div className="flex items-center gap-2">
+              <span className="locket-gold-pill flex size-6 shrink-0 items-center justify-center rounded-md">
+                <Flame size={12} fill="currentColor" aria-hidden="true" />
               </span>
+              <div className="min-w-0 leading-tight">
+                <p className="truncate text-[10px] text-[#FAF5EB]">
+                  <strong className="font-bold text-[#FFD25F]">{displayName}</strong> đã dùng tính năng giữ chuỗi tự động
+                </p>
+                <p className="truncate font-mono text-[9.5px] font-bold text-white/95">
+                  {originLink}
+                </p>
+              </div>
             </div>
-          ) : driveOverlayMode === 'caption' && resolvedCaption ? (
-            <div className="pointer-events-none absolute inset-x-3 bottom-3.5 flex justify-center">
-              <span className="locket-glass-caption max-w-full truncate rounded-full px-4 py-1.5 text-xs sm:text-sm font-bold">
-                {resolvedCaption}
-              </span>
-            </div>
-          ) : null}
+          </div>
         </div>
       ) : (
         <WindHubStreakTicketPreview
           username={account?.username}
           displayName={account?.displayName}
           scheduleTime={scheduleTime}
-          streakCount={streakDisplay}
           siteUrl={siteUrl}
           nowMs={nowMs}
         />
@@ -645,7 +539,7 @@ function LocketViewfinderStage({
             <Send size={13} aria-hidden="true" />
             <span>
               {postingNow
-                ? 'Đang gửi lên Locket...'
+                ? 'Đang ép banner & đăng...'
                 : photoSource === 'drive'
                   ? 'Đăng tấm này ngay'
                   : 'Đăng giữ chuỗi ngay'}
@@ -721,13 +615,11 @@ function LocketStreakWorkspace({ embedded = false }) {
   const [isPrivate, setIsPrivate] = useState(true);
   const [autoDelete, setAutoDelete] = useState(false);
 
-  // Google Drive Sequential Photo Queue State
+  // Google Drive Sequential Photo Queue State (Persisted in Firestore `locket_streak_accounts/{uid}`)
   const [photoSource, setPhotoSource] = useState('ticket'); // 'ticket' | 'drive'
   const [driveFolderUrl, setDriveFolderUrl] = useState('');
   const [driveNextIndex, setDriveNextIndex] = useState(0);
   const [driveWhenFinished, setDriveWhenFinished] = useState('loop'); // 'loop' | 'ticket'
-  const [driveOverlayMode, setDriveOverlayMode] = useState('streak'); // 'streak' | 'caption' | 'none'
-  const [driveCaptionText, setDriveCaptionText] = useState('');
   const [driveFiles, setDriveFiles] = useState([]);
   const [driveTotal, setDriveTotal] = useState(0);
   const [inspectingDrive, setInspectingDrive] = useState(false);
@@ -747,7 +639,7 @@ function LocketStreakWorkspace({ embedded = false }) {
   }, []);
 
   const inspectDriveFolder = useCallback(
-    async (targetUrl, { silent = false } = {}) => {
+    async (targetUrl, { silent = false, autoSave = true } = {}) => {
       const cleaned = String(targetUrl || '').trim();
       if (!cleaned) {
         if (!silent) toast.error('Vui lòng dán link thư mục Google Drive trước.');
@@ -763,7 +655,11 @@ function LocketStreakWorkspace({ embedded = false }) {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${token}`,
           },
-          body: JSON.stringify({ driveFolderUrl: cleaned }),
+          body: JSON.stringify({
+            driveFolderUrl: cleaned,
+            autoSave,
+            siteUrl,
+          }),
         });
         const json = await res.json().catch(() => ({}));
         if (!res.ok || !json.ok) {
@@ -774,11 +670,21 @@ function LocketStreakWorkspace({ embedded = false }) {
         if (json.folderUrl) {
           setDriveFolderUrl(json.folderUrl);
         }
+        if (json.savedToFirestore && json.account) {
+          setAccount(json.account);
+          setPhotoSource('drive');
+          setStreakEnabled(Boolean(json.account.streakEnabled));
+          setDriveNextIndex(Math.max(0, Number(json.account.driveNextIndex || 0)));
+        }
         if (!silent) {
           if (json.totalImages > 0) {
-            toast.success(`Đã tìm thấy ${json.totalImages} ảnh theo thứ tự trong thư mục Google Drive!`);
+            toast.success(
+              json.savedToFirestore
+                ? `Đã lưu thư mục (${json.totalImages} ảnh) lên Firestore! Hệ thống sẽ tự đăng đúng giờ hẹn.`
+                : `Đã tìm thấy ${json.totalImages} ảnh theo thứ tự trong thư mục Google Drive!`,
+            );
           } else {
-            toast.warning('Thư mục hợp lệ nhưng chưa có ảnh nào bên trong.');
+            toast.warning('Thư mục hợp lệ nhưng hiện chưa có ảnh nào bên trong.');
           }
         }
         return json;
@@ -791,7 +697,7 @@ function LocketStreakWorkspace({ embedded = false }) {
         setInspectingDrive(false);
       }
     },
-    [workerUrl],
+    [workerUrl, siteUrl],
   );
 
   const applyAccountToState = useCallback(
@@ -805,16 +711,10 @@ function LocketStreakWorkspace({ embedded = false }) {
       setDriveFolderUrl(acc.driveFolderUrl || '');
       setDriveNextIndex(Math.max(0, Number(acc.driveNextIndex || 0)));
       setDriveWhenFinished(acc.driveWhenFinished === 'ticket' ? 'ticket' : 'loop');
-      setDriveOverlayMode(
-        ['streak', 'caption', 'none'].includes(acc.driveOverlayMode)
-          ? acc.driveOverlayMode
-          : 'streak',
-      );
-      setDriveCaptionText(acc.driveCaptionText || '');
       setDriveTotal(Math.max(0, Number(acc.driveCachedTotal || 0)));
 
       if (acc.driveFolderUrl) {
-        void inspectDriveFolder(acc.driveFolderUrl, { silent: true });
+        void inspectDriveFolder(acc.driveFolderUrl, { silent: true, autoSave: false });
       }
     },
     [inspectDriveFolder],
@@ -987,8 +887,6 @@ function LocketStreakWorkspace({ embedded = false }) {
           driveNextIndex,
           driveCachedTotal: driveTotal,
           driveWhenFinished,
-          driveOverlayMode,
-          driveCaptionText,
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -1001,8 +899,8 @@ function LocketStreakWorkspace({ embedded = false }) {
       }
       toast.success(
         photoSource === 'drive'
-          ? 'Đã lưu lịch đăng ảnh tự động từ Google Drive!'
-          : 'Đã lưu cấu hình tự động giữ chuỗi!',
+          ? 'Đã lưu link Google Drive & giờ hẹn lên Firestore!'
+          : 'Đã lưu cấu hình tự động giữ chuỗi lên Firestore!',
       );
     } catch (err) {
       const msg = err?.message || 'Lỗi khi lưu cấu hình.';
@@ -1037,8 +935,6 @@ function LocketStreakWorkspace({ embedded = false }) {
           driveNextIndex,
           driveCachedTotal: driveTotal,
           driveWhenFinished,
-          driveOverlayMode,
-          driveCaptionText,
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -1056,7 +952,7 @@ function LocketStreakWorkspace({ embedded = false }) {
       if (json.postedSource === 'drive' && json.postedDriveFile) {
         const f = json.postedDriveFile;
         toast.success(
-          `📸 Đã đăng ảnh "${f.name}" (#${f.index + 1}/${f.total}) từ Google Drive lên Locket!`,
+          `📸 Đã ép banner & đăng ảnh "${f.name}" (#${f.index + 1}/${f.total}) từ Google Drive lên Locket!`,
         );
       } else if (json.driveWarning) {
         toast.warning(`Đã giữ chuỗi bằng Thẻ WindHub dự phòng (${json.driveWarning})`);
@@ -1087,6 +983,10 @@ function LocketStreakWorkspace({ embedded = false }) {
     streakEnabled,
   );
 
+  const isDriveSavedInFirestore = Boolean(
+    account?.photoSource === 'drive' && account?.driveFolderId,
+  );
+
   return (
     <div className="space-y-3.5 sm:space-y-4">
       {/* Compact Vault & Endpoint Bar */}
@@ -1100,7 +1000,7 @@ function LocketStreakWorkspace({ embedded = false }) {
             <div className="flex min-w-0 items-center gap-2 text-xs text-[var(--os-text-secondary)]">
               <ShieldCheck size={15} className="shrink-0 text-amber-500" aria-hidden="true" />
               <span className="truncate font-medium">
-                Két mã hóa AES-256-GCM · Google Drive & Thẻ WindHub
+                Két mã hóa AES-256-GCM · Đồng bộ tự động trên Cloud Firestore
               </span>
             </div>
           ) : (
@@ -1113,7 +1013,7 @@ function LocketStreakWorkspace({ embedded = false }) {
                   Locket Auto Streak Studio
                 </h3>
                 <p className="text-xs text-[var(--os-text-secondary)]">
-                  Đăng ảnh tuần tự từ Google Drive hoặc Thẻ WindHub · Mã hóa AES-256-GCM
+                  Đăng ảnh tuần tự từ Google Drive hoặc Thẻ WindHub · Lưu trực tiếp trên Firestore
                 </p>
               </div>
             </div>
@@ -1166,7 +1066,7 @@ function LocketStreakWorkspace({ embedded = false }) {
               Đăng nhập WindHub để kích hoạt Giữ Chuỗi Locket
             </h4>
             <p className="text-xs leading-relaxed text-white/75">
-              Tự động đăng mỗi ngày 1 tấm ảnh theo thứ tự từ thư mục Google Drive cá nhân hoặc Thẻ Check-in WindHub. Mọi thông tin xác thực được khóa riêng bằng AES-256-GCM.
+              Lưu link thư mục Google Drive lên Cloud Firestore để hệ thống tự động bốc từng tấm ảnh theo thứ tự đăng đúng giờ mỗi ngày.
             </p>
           </div>
           <Button
@@ -1180,10 +1080,10 @@ function LocketStreakWorkspace({ embedded = false }) {
           </Button>
         </div>
       ) : checkingStatus ? (
-        <LoadingState label="Đang đồng bộ trạng thái chuỗi Locket..." />
+        <LoadingState label="Đang đồng bộ cấu hình Locket từ Firestore..." />
       ) : connected && account ? (
         <div className="space-y-3.5 sm:space-y-4">
-          {/* 1. Locket Profile & Gold Streak Pill Bar */}
+          {/* 1. Locket Profile & Schedule Status Bar (Không hiển thị số chuỗi) */}
           <div className="rounded-[var(--radius-lg)] border border-[var(--os-border-default)] bg-[var(--os-surface-1)] p-3.5 sm:p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-3">
@@ -1203,7 +1103,7 @@ function LocketStreakWorkspace({ embedded = false }) {
                   )}
                   <span
                     className="absolute -right-0.5 -bottom-0.5 flex size-4 items-center justify-center rounded-full bg-emerald-500 text-white ring-2 ring-[var(--os-surface-1)]"
-                    title="Đã mã hóa AES-256-GCM"
+                    title="Đã lưu trên Firestore (AES-256-GCM)"
                   >
                     <Check size={10} strokeWidth={3} aria-hidden="true" />
                   </span>
@@ -1214,9 +1114,9 @@ function LocketStreakWorkspace({ embedded = false }) {
                     <h4 className="truncate text-sm sm:text-base font-extrabold text-[var(--os-text-primary)]">
                       {account.displayName || 'Tài khoản Locket'}
                     </h4>
-                    <span className="locket-gold-pill inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-black">
-                      <Flame size={11} fill="currentColor" aria-hidden="true" />
-                      <span>{Math.max(1, Number(account.lastStreakCount) || 1)} ngày</span>
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/12 px-2 py-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                      <CloudCheck size={11} aria-hidden="true" />
+                      <span>Firestore Sync</span>
                     </span>
                   </div>
 
@@ -1267,17 +1167,9 @@ function LocketStreakWorkspace({ embedded = false }) {
             </div>
           </div>
 
-          {/* 2. Locket 7-Day Streak Calendar Ribbon */}
-          <LocketSevenDayRibbon
-            nowMs={nowMs}
-            lastStreakDateVN={account.lastStreakDateVN}
-            lastStreakCount={account.lastStreakCount}
-            scheduleTime={scheduleTime}
-          />
-
-          {/* 3. Main Studio Split: Locket Viewfinder Stage + Source/Schedule Controls */}
+          {/* 2. Main Studio Split: Locket Viewfinder Stage + Source/Schedule Controls */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-start">
-            <div className="lg:col-span-5 space-y-2.5">
+            <div className="lg:col-span-5 space-y-2">
               <LocketViewfinderStage
                 photoSource={photoSource}
                 account={account}
@@ -1289,11 +1181,15 @@ function LocketStreakWorkspace({ embedded = false }) {
                 driveTotal={driveTotal}
                 driveNextIndex={driveNextIndex}
                 onChangeDriveIndex={setDriveNextIndex}
-                driveOverlayMode={driveOverlayMode}
-                driveCaptionText={driveCaptionText}
                 onPostNow={handlePostStreakNow}
                 postingNow={postingNow}
               />
+
+              {photoSource === 'drive' ? (
+                <p className="px-1 text-[11px] leading-relaxed text-[var(--os-text-muted)]">
+                  Banner nhỏ ở góc dưới bên phải sẽ được máy chủ ép trực tiếp vào ảnh khi đăng từ Google Drive.
+                </p>
+              ) : null}
 
               {account.lastDriveFileName && account.lastPostSource === 'drive' ? (
                 <div className="flex items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--os-border-subtle)] bg-[var(--os-surface-1)] px-3 py-2 text-[11px] text-[var(--os-text-secondary)]">
@@ -1315,10 +1211,10 @@ function LocketStreakWorkspace({ embedded = false }) {
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-[var(--os-text-primary)]">
-                    Nguồn ảnh giữ chuỗi mỗi ngày
+                    Nguồn ảnh giữ chuỗi tự động
                   </span>
                   <span className="rounded-full bg-amber-500/12 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-600 dark:text-amber-300">
-                    100% Free
+                    Lưu Cloud Firestore
                   </span>
                 </div>
 
@@ -1369,11 +1265,11 @@ function LocketStreakWorkspace({ embedded = false }) {
                     >
                       <span className="inline-flex items-center gap-1.5">
                         <FolderSync size={14} className="text-amber-500" aria-hidden="true" />
-                        <span>Link thư mục Google Drive chứa ảnh</span>
+                        <span>Link thư mục Google Drive (lưu lên Firestore)</span>
                       </span>
                       {driveTotal > 0 ? (
                         <span className="font-mono text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
-                          {driveTotal} ảnh sẵn sàng
+                          {driveTotal} ảnh theo thứ tự
                         </span>
                       ) : null}
                     </label>
@@ -1393,17 +1289,28 @@ function LocketStreakWorkspace({ embedded = false }) {
                         size="sm"
                         icon={<RefreshCw size={13} className={inspectingDrive ? 'animate-spin' : ''} />}
                         disabled={inspectingDrive}
-                        onClick={() => void inspectDriveFolder(driveFolderUrl)}
+                        onClick={() => void inspectDriveFolder(driveFolderUrl, { autoSave: true })}
                         className="w-full sm:w-auto shrink-0"
                       >
-                        {inspectingDrive ? 'Đang quét...' : 'Kiểm tra & Nạp ảnh'}
+                        {inspectingDrive ? 'Đang lưu & quét...' : 'Lưu & Nạp thư mục'}
                       </Button>
                     </div>
 
-                    <p className="text-[11px] leading-relaxed text-[var(--os-text-secondary)]">
-                      Mở quyền thư mục trên Google Drive: <strong>Chia sẻ</strong> →{' '}
-                      <strong>Bất kỳ ai có đường liên kết (Người xem)</strong>. Hệ thống tự xếp ảnh theo thứ tự tên file (<code>1.jpg</code>, <code>2.jpg</code>, …, <code>10.jpg</code>).
-                    </p>
+                    {isDriveSavedInFirestore ? (
+                      <div className="flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                        <CloudCheck size={14} className="shrink-0" aria-hidden="true" />
+                        <span>
+                          Đã lưu link thư mục trên <strong>Firestore</strong> · Tự động chạy lúc{' '}
+                          <strong className="font-mono">{account.scheduleTime || scheduleTime}</strong> mỗi ngày.
+                        </span>
+                      </div>
+                    ) : (
+                      <p className="text-[11px] leading-relaxed text-[var(--os-text-secondary)]">
+                        Mở quyền thư mục Google Drive: <strong>Chia sẻ</strong> →{' '}
+                        <strong>Bất kỳ ai có đường liên kết (Người xem)</strong>, sau đó bấm{' '}
+                        <strong>Lưu & Nạp thư mục</strong> để lưu thẳng lên Firestore.
+                      </p>
+                    )}
                   </div>
 
                   {driveInspectError ? (
@@ -1420,7 +1327,7 @@ function LocketStreakWorkspace({ embedded = false }) {
                     <div className="space-y-2">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
                         <span className="font-semibold text-[var(--os-text-primary)]">
-                          Hàng đợi đăng tiếp từ:{' '}
+                          Ảnh sẽ tự đăng tiếp theo:{' '}
                           <strong className="font-mono text-amber-600 dark:text-amber-400">
                             Ảnh #{Math.min(driveNextIndex + 1, driveTotal || driveFiles.length)}
                           </strong>
@@ -1466,9 +1373,7 @@ function LocketStreakWorkspace({ embedded = false }) {
                               />
                               <span
                                 className={`absolute top-1 left-1 rounded px-1 py-0.2 font-mono text-[9px] font-black ${
-                                  isNext
-                                    ? 'locket-gold-pill'
-                                    : 'bg-black/70 text-white'
+                                  isNext ? 'locket-gold-pill' : 'bg-black/70 text-white'
                                 }`}
                               >
                                 {isNext ? 'TIẾP' : `#${idx + 1}`}
@@ -1479,50 +1384,6 @@ function LocketStreakWorkspace({ embedded = false }) {
                       </div>
                     </div>
                   ) : null}
-
-                  {/* Locket Overlay Badge Style */}
-                  <div className="space-y-2">
-                    <span className="block text-xs font-bold text-[var(--os-text-primary)]">
-                      Nhãn hiển thị trên ảnh Locket
-                    </span>
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {[
-                        { id: 'streak', label: 'Chuỗi Vàng', icon: Flame },
-                        { id: 'caption', label: 'Caption chữ', icon: Sparkles },
-                        { id: 'none', label: 'Ảnh trơn', icon: ImageIcon },
-                      ].map((opt) => {
-                        const IconComp = opt.icon;
-                        const active = driveOverlayMode === opt.id;
-                        return (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            onClick={() => setDriveOverlayMode(opt.id)}
-                            className={`os-focus-ring flex items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border px-2.5 py-2 text-[11px] font-bold transition-colors cursor-pointer ${
-                              active
-                                ? 'border-amber-500 bg-amber-500/15 text-[var(--os-text-primary)]'
-                                : 'border-[var(--os-border-default)] bg-[var(--os-surface-1)] text-[var(--os-text-secondary)] hover:text-[var(--os-text-primary)]'
-                            }`}
-                          >
-                            <IconComp size={13} className="shrink-0 text-amber-500" aria-hidden="true" />
-                            <span className="truncate">{opt.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {driveOverlayMode === 'caption' ? (
-                      <input
-                        type="text"
-                        maxLength={120}
-                        value={driveCaptionText}
-                        onChange={(e) => setDriveCaptionText(e.target.value)}
-                        aria-label="Nội dung caption đính kèm ảnh Locket"
-                        placeholder="Ví dụ: Kỷ niệm ngày #{streak} ✨ (dùng {streak} để chèn số ngày)"
-                        className="w-full rounded-[var(--radius-sm)] border border-[var(--os-border-default)] bg-[var(--os-surface-1)] px-3 py-2 text-xs text-[var(--os-text-primary)] outline-none focus:border-amber-500"
-                      />
-                    ) : null}
-                  </div>
 
                   {/* When Folder Finishes */}
                   <div className="space-y-1.5">
@@ -1632,7 +1493,7 @@ function LocketStreakWorkspace({ embedded = false }) {
                   icon={<CheckCircle2 size={14} />}
                   className="w-full sm:w-auto"
                 >
-                  {savingConfig ? 'Đang lưu...' : 'Lưu cấu hình giữ chuỗi'}
+                  {savingConfig ? 'Đang lưu lên Firestore...' : 'Lưu cấu hình giữ chuỗi'}
                 </Button>
               </div>
             </div>
@@ -1650,11 +1511,9 @@ function LocketStreakWorkspace({ embedded = false }) {
                 <Flame size={22} fill="currentColor" aria-hidden="true" />
               </span>
               <div>
-                <h4 className="text-sm font-extrabold text-white">
-                  Liên kết tài khoản Locket
-                </h4>
+                <h4 className="text-sm font-extrabold text-white">Liên kết tài khoản Locket</h4>
                 <p className="text-xs text-white/75">
-                  Hỗ trợ tự động đăng ảnh theo thứ tự từ Google Drive hoặc Thẻ Check-in WindHub.
+                  Hỗ trợ lưu link thư mục Google Drive lên Firestore để tự động đăng ảnh theo thứ tự mỗi ngày.
                 </p>
               </div>
             </div>
@@ -1769,7 +1628,7 @@ function LocketStreakTool({ embedded = false }) {
           </span>
           <div>
             <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-500">
-              Google Drive Queue · AES-256-GCM
+              Google Drive Queue · Firestore Sync
             </span>
             <h3 className="text-base font-bold text-[var(--os-text-primary)]">
               Locket Auto Streak
@@ -1777,7 +1636,7 @@ function LocketStreakTool({ embedded = false }) {
           </div>
         </div>
         <p className="mt-3 text-xs leading-relaxed text-[var(--os-text-secondary)]">
-          Tự động giữ chuỗi Locket mỗi ngày bằng hàng đợi ảnh theo thứ tự từ thư mục Google Drive hoặc Thẻ Check-in WindHub.
+          Lưu link thư mục Google Drive lên Firestore để tự động đăng mỗi ngày 1 tấm ảnh theo thứ tự hoặc dùng Thẻ Check-in WindHub.
         </p>
       </button>
 

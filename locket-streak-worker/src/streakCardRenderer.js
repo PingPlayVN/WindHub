@@ -252,6 +252,113 @@ export async function renderWindHubStreakTicketWebp(opts = {}) {
   return new Uint8Array(webpBuffer);
 }
 
+/**
+ * Tạo SVG banner nhỏ ở góc dưới bên phải (960x960) dành riêng cho ảnh lấy từ Google Drive:
+ * Dòng 1: "[Tên hiển thị Locket] đã dùng tính năng giữ chuỗi tự động"
+ * Dòng 2: Link trang web (ví dụ: https://windhub.vercel.app)
+ */
+export function buildDriveWatermarkBannerSvg({
+  displayName = '',
+  username = '',
+  siteUrl = 'https://windhub.vercel.app',
+  canvasSize = 960,
+} = {}) {
+  const rawName = String(displayName || username || 'Người dùng Locket').trim();
+  const safeName = rawName.length > 22 ? `${rawName.slice(0, 21)}…` : rawName;
+
+  let cleanSiteUrl = String(siteUrl || 'https://windhub.vercel.app').trim();
+  if (!/^https?:\/\//i.test(cleanSiteUrl)) {
+    cleanSiteUrl = `https://${cleanSiteUrl}`;
+  }
+  let displayOrigin = 'https://windhub.vercel.app';
+  try {
+    const parsed = new URL(cleanSiteUrl);
+    if (parsed.host && !parsed.host.includes('127.0.0.1') && !parsed.host.includes('localhost')) {
+      displayOrigin = `${parsed.protocol}//${parsed.host}`;
+    }
+  } catch {
+    displayOrigin = 'https://windhub.vercel.app';
+  }
+
+  const suffixText = ' đã dùng tính năng giữ chuỗi tự động';
+  const fullLine1Len = safeName.length + suffixText.length;
+  const estTextW = Math.max(Math.round(fullLine1Len * 9.5), Math.round(displayOrigin.length * 9.8));
+  const bannerW = Math.max(380, Math.min(canvasSize - 80, estTextW + 84));
+  const bannerH = 72;
+  const margin = 40; // Chừa khoảng an toàn khỏi góc bo tròn của widget Locket trên iOS/Android
+  const bannerX = canvasSize - margin - bannerW;
+  const bannerY = canvasSize - margin - bannerH;
+  const textX = bannerX + 60;
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${canvasSize}" height="${canvasSize}" viewBox="0 0 ${canvasSize} ${canvasSize}">
+  <defs>
+    <linearGradient id="whDriveGold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFD25F"/>
+      <stop offset="100%" stop-color="#EAA900"/>
+    </linearGradient>
+    <filter id="whBannerShadow" x="-10%" y="-15%" width="120%" height="135%">
+      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#000000" flood-opacity="0.42"/>
+    </filter>
+  </defs>
+
+  <g filter="url(#whBannerShadow)">
+    <rect
+      x="${bannerX}"
+      y="${bannerY}"
+      width="${bannerW}"
+      height="${bannerH}"
+      rx="18"
+      fill="#120F0D"
+      fill-opacity="0.80"
+      stroke="#FFD25F"
+      stroke-opacity="0.48"
+      stroke-width="1.5"
+    />
+
+    <!-- Biểu tượng lửa vàng nhỏ bên trái banner -->
+    <rect x="${bannerX + 13}" y="${bannerY + 17}" width="38" height="38" rx="11" fill="url(#whDriveGold)"/>
+    <path
+      d="M${bannerX + 32} ${bannerY + 24}c1.6 5.3 7.1 8.1 7.1 14.6 0 4.5-3.3 8-7.1 8-4 0-7.1-3.3-7.1-7.6 0-3 1.3-5.6 3.4-7.8 0 2.2 1.3 3.2 2.6 3.2 1.1 0 1.7-.8 1.5-2.6-.2-1.6-.7-4.5-.4-7.8z"
+      fill="#1F1400"
+    />
+
+    <!-- Dòng 1: [Tên hiển thị Locket] đã dùng tính năng giữ chuỗi tự động -->
+    <text x="${textX}" y="${bannerY + 31}" font-family="Be Vietnam Pro" font-size="18">
+      <tspan font-weight="700" fill="#FFD25F">${escapeXml(safeName)}</tspan><tspan font-weight="400" fill="#FAF5EB">${escapeXml(suffixText)}</tspan>
+    </text>
+
+    <!-- Dòng 2: Link trang web -->
+    <text x="${textX}" y="${bannerY + 55}" font-family="Be Vietnam Pro" font-weight="700" font-size="16" fill="#FFFFFF" fill-opacity="0.92" letter-spacing="0.2">
+      ${escapeXml(displayOrigin)}
+    </text>
+  </g>
+</svg>`;
+}
+
+/**
+ * Render lớp phủ PNG trong suốt 960x960 chứa banner góc dưới bên phải để ép thẳng vào ảnh Google Drive.
+ */
+export async function renderDriveWatermarkBannerPng(opts = {}) {
+  const canvasSize = opts.canvasSize || 960;
+  const svg = buildDriveWatermarkBannerSvg({ ...opts, canvasSize });
+  const { Resvg } = await import('@resvg/resvg-js');
+
+  const __dirname = path.dirname(fileURLToPath(import.meta.url));
+  const fontsDir = path.resolve(__dirname, '..', 'assets', 'fonts');
+  const regularFont = path.join(fontsDir, 'BeVietnamPro-Regular.ttf');
+  const boldFont = path.join(fontsDir, 'BeVietnamPro-Bold.ttf');
+
+  const resvg = new Resvg(svg, {
+    fitTo: { mode: 'width', value: canvasSize },
+    font: {
+      fontFiles: [regularFont, boldFont],
+      loadSystemFonts: false,
+      defaultFontFamily: 'Be Vietnam Pro',
+    },
+  });
+  return resvg.render().asPng();
+}
+
 let cachedRendererHealth = null;
 
 export async function checkCardRendererHealth() {
