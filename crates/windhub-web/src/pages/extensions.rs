@@ -237,7 +237,7 @@ pub fn ExtensionsPage() -> impl IntoView {
                                 </p>
                             </div>
 
-                            <div style="min-width:240px;flex:0 1 280px;">
+                            <div style="min-width:min(100%, 220px);flex:1 1 240px;">
                                 <input
                                     type="search"
                                     class="wh-input"
@@ -277,7 +277,7 @@ pub fn ExtensionsPage() -> impl IntoView {
                         </div>
 
                         {/* Extension Cards Grid (Zero nested interactive elements inside <article>) */}
-                        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(300px, 1fr));gap:14px;">
+                        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 275px), 1fr));gap:14px;">
                             {move || {
                                 let cat = filter_cat.get();
                                 let q = search_q.get().to_lowercase();
@@ -1050,7 +1050,7 @@ fn LocketStreakWorkspace() -> impl IntoView {
                             </div>
 
                             {/* Split Studio: Left 1:1 Viewfinder Stage | Right Source & Schedule Controls */}
-                            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(300px, 1fr));gap:16px;align-items:start;">
+                            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 275px), 1fr));gap:16px;align-items:start;">
                                 {/* Left 1:1 Viewfinder Stage */}
                                 <div class="wh-card" style="padding:16px;display:flex;flex-direction:column;gap:14px;">
                                     <div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;">
@@ -1146,19 +1146,16 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                                                 </strong>
                                                             </div>
 
-                                                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 12px;border-radius:11px;background:#f5f5f5;border:1px solid #e5e5e5;font-size:10.5px;">
-                                                                <div>
+                                                            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:11px;background:#f5f5f5;border:1px solid #e5e5e5;font-size:10.5px;">
+                                                                <div style="min-width:0;">
                                                                     <div style="color:#737373;font-weight:800;">"TÊN HIỂN THỊ"</div>
                                                                     <div style="font-weight:800;color:#080808;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
                                                                         {acc_name}
                                                                     </div>
                                                                 </div>
-                                                                <div style="text-align:right;">
-                                                                    <div style="color:#737373;font-weight:800;">"KHUNG GIỜ HẸN"</div>
-                                                                    <div class="wh-mono" style="font-weight:800;color:#080808;">
-                                                                        {move || format!("{} (GMT+7)", schedule_time.get())}
-                                                                    </div>
-                                                                </div>
+                                                                <span style="padding:3px 8px;border-radius:999px;background:rgba(255,106,0,0.12);color:#ff6a00;font-weight:800;font-size:9.5px;flex-shrink:0;">
+                                                                    "WINDHUB VERIFIED"
+                                                                </span>
                                                             </div>
 
                                                             <div style="border-top:1.5px dashed #d4d4d4;padding-top:10px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
@@ -1270,7 +1267,7 @@ fn LocketStreakWorkspace() -> impl IntoView {
 
                                     {/* Google Drive Sequential Queue + 8-Item Windowed Pager + When-Finished Selector */}
                                     <Show when=move || photo_source.get() == "drive">
-                                        <div class="wh-card" style="padding:15px;border-color:var(--wh-orange-border);display:flex;flex-direction:column;gap:12px;">
+                                        <div class="wh-card wh-panel-enter" style="padding:15px;border-color:var(--wh-orange-border);display:flex;flex-direction:column;gap:12px;">
                                             <label style="font-size:12.5px;font-weight:700;">
                                                 "Link thư mục Google Drive công khai (lưu thẳng lên Cloud Firestore)"
                                             </label>
@@ -1278,7 +1275,7 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                                 <input
                                                     type="url"
                                                     class="wh-input wh-mono"
-                                                    style="flex:1;min-width:190px;"
+                                                    style="flex:1;min-width:min(100%, 170px);"
                                                     placeholder="https://drive.google.com/drive/folders/..."
                                                     prop:value=move || drive_url.get()
                                                     on:input=move |ev| drive_url.set(event_target_value(&ev))
@@ -2354,7 +2351,7 @@ fn LocketCelebWorkspace() -> impl IntoView {
                                 <input
                                     type="url"
                                     class="wh-input wh-mono"
-                                    style="flex:1;min-width:220px;"
+                                    style="flex:1;min-width:min(100%, 190px);"
                                     placeholder="https://locketwindhub-sendrequest-backend.onrender.com"
                                     prop:value=move || worker_input.get()
                                     on:input=move |ev| worker_input.set(event_target_value(&ev))
@@ -2383,7 +2380,7 @@ fn LocketCelebWorkspace() -> impl IntoView {
                                 <input
                                     type="password"
                                     class="wh-input wh-mono"
-                                    style="flex:2;min-width:200px;"
+                                    style="flex:2;min-width:min(100%, 180px);"
                                     placeholder="Dán chuỗi LOCKET_APP_CHECK_DEVICE_TOKEN..."
                                     prop:value=move || device_token_input.get()
                                     on:input=move |ev| device_token_input.set(event_target_value(&ev))
@@ -2391,7 +2388,7 @@ fn LocketCelebWorkspace() -> impl IntoView {
                                 <input
                                     type="password"
                                     class="wh-input wh-mono"
-                                    style="flex:1;min-width:140px;"
+                                    style="flex:1;min-width:min(100%, 130px);"
                                     placeholder="X-Collab-Key (nếu có)"
                                     prop:value=move || collab_key_input.get()
                                     on:input=move |ev| collab_key_input.set(event_target_value(&ev))
@@ -2461,12 +2458,12 @@ fn LocketCelebWorkspace() -> impl IntoView {
                                 type="email"
                                 required=true
                                 class="wh-input"
-                                style="flex:1;min-width:180px;"
+                                style="flex:1;min-width:min(100%, 165px);"
                                 placeholder="Email tài khoản Locket..."
                                 prop:value=move || email.get()
                                 on:input=move |ev| email.set(event_target_value(&ev))
                             />
-                            <div style="display:flex;gap:6px;flex:1;min-width:180px;">
+                            <div style="display:flex;gap:6px;flex:1;min-width:min(100%, 165px);">
                                 <input
                                     type=move || if show_pw.get() { "text" } else { "password" }
                                     required=true
@@ -2501,7 +2498,7 @@ fn LocketCelebWorkspace() -> impl IntoView {
                         return view! { <span /> }.into_any();
                     };
                     view! {
-                        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(160px, 1fr));gap:10px;">
+                        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 150px), 1fr));gap:10px;">
                             <div class="wh-surface-inset" style="padding:12px 14px;">
                                 <div class="wh-mono" style="font-size:10px;color:var(--wh-text-secondary);">"TỔNG BẠN BÈ"</div>
                                 <div style="font-size:20px;font-weight:800;">{own.total_friends}</div>
@@ -2629,7 +2626,7 @@ fn LocketCelebWorkspace() -> impl IntoView {
                             .collect();
 
                         view! {
-                            <div style="display:flex;flex-direction:column;gap:12px;">
+                            <div class="wh-panel-enter" style="display:flex;flex-direction:column;gap:12px;">
                                 <input
                                     type="search"
                                     class="wh-input"
@@ -2652,7 +2649,7 @@ fn LocketCelebWorkspace() -> impl IntoView {
                                     }.into_any()
                                 } else {
                                     view! {
-                                        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(290px, 1fr));gap:10px;">
+                                        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 265px), 1fr));gap:10px;">
                                             {filtered
                                                 .into_iter()
                                                 .map(|c| view! { <CelebrityCardView item=c busy_uid=busy_uid on_add=handle_add_friend /> })
@@ -2665,7 +2662,7 @@ fn LocketCelebWorkspace() -> impl IntoView {
                     }
 
                     "lookup" => view! {
-                        <div style="display:flex;flex-direction:column;gap:14px;">
+                        <div class="wh-panel-enter" style="display:flex;flex-direction:column;gap:14px;">
                             <form
                                 on:submit=move |ev: web_sys::SubmitEvent| {
                                     ev.prevent_default();
@@ -2709,7 +2706,7 @@ fn LocketCelebWorkspace() -> impl IntoView {
                                 <input
                                     type="text"
                                     class="wh-input"
-                                    style="flex:1;min-width:230px;"
+                                    style="flex:1;min-width:min(100%, 195px);"
                                     placeholder="Nhập @username, link https://locket.cam/... hoặc UID..."
                                     prop:value=move || lookup_query.get()
                                     on:input=move |ev| lookup_query.set(event_target_value(&ev))
@@ -2739,7 +2736,7 @@ fn LocketCelebWorkspace() -> impl IntoView {
                     }.into_any(),
 
                     "requests" => view! {
-                        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(290px, 1fr));gap:14px;">
+                        <div class="wh-panel-enter" style="display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 265px), 1fr));gap:14px;">
                             {/* Incoming Requests */}
                             <div class="wh-card" style="padding:16px;display:flex;flex-direction:column;gap:10px;">
                                 <div style="display:flex;align-items:center;justify-content:space-between;">
@@ -3032,7 +3029,7 @@ fn LocketCelebWorkspace() -> impl IntoView {
                                     }.into_any()
                                 } else {
                                     view! {
-                                        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(290px, 1fr));gap:10px;">
+                                        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 265px), 1fr));gap:10px;">
                                             {items
                                                 .into_iter()
                                                 .map(|c| view! { <CelebrityCardView item=c busy_uid=busy_uid on_add=handle_add_friend /> })
@@ -3125,7 +3122,7 @@ fn FacebookAnalyzerWorkspace() -> impl IntoView {
                 <input
                     type="text"
                     class="wh-input wh-mono"
-                    style="flex:1;min-width:220px;"
+                    style="flex:1;min-width:min(100%, 190px);"
                     placeholder="Dán link Facebook, Username hoặc dãy số UID..."
                     prop:value=move || input_url.get()
                     on:input=move |ev| input_url.set(event_target_value(&ev))
@@ -3188,7 +3185,7 @@ fn FacebookAnalyzerWorkspace() -> impl IntoView {
                 if let Some(v) = res.story_id.clone() { fields.push(("STORY ID", v)); }
 
                 view! {
-                    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(290px, 1fr));gap:14px;">
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 265px), 1fr));gap:14px;">
                         <div class="wh-card" style="padding:18px;display:flex;flex-direction:column;gap:12px;">
                             <div style="display:flex;align-items:center;justify-content:space-between;">
                                 <span class="wh-badge wh-badge-solid-orange">{res.entity_type}</span>
@@ -3478,7 +3475,7 @@ fn AnimeFinderWorkspace() -> impl IntoView {
                     <input
                         type="url"
                         class="wh-input wh-mono"
-                        style="flex:1;min-width:210px;"
+                        style="flex:1;min-width:min(100%, 185px);"
                         placeholder="Hoặc dán URL ảnh trực tiếp (https://.../frame.jpg)..."
                         prop:value=move || image_url_input.get()
                         on:input=move |ev| image_url_input.set(event_target_value(&ev))
@@ -3524,7 +3521,7 @@ fn AnimeFinderWorkspace() -> impl IntoView {
                     }.into_any()
                 } else {
                     view! {
-                        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:12px;">
+                        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 260px), 1fr));gap:12px;">
                             {hits
                                 .into_iter()
                                 .enumerate()

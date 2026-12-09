@@ -245,7 +245,8 @@ test('WindHub Streak Ticket SVG & 1080x1080 WebP renderer produces valid branded
   assert.ok(svg.includes('TÊN HIỂN THỊ'));
   assert.ok(svg.includes('AUTO CHECK-IN'));
   assert.ok(svg.includes('WindHub'));
-  assert.ok(svg.includes('20:30'));
+  assert.equal(svg.includes('KHUNG GIỜ HẸN'), false, 'Ticket must not display scheduled time box');
+  assert.equal(svg.includes('20:30'), false, 'Ticket must not display scheduled time value');
   assert.ok(svg.includes('windhub.vercel.app'));
 
   const webp = await renderWindHubStreakTicketWebp({

@@ -214,7 +214,7 @@ pub fn DashboardPage() -> impl IntoView {
                         </p>
                     </div>
 
-                    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:9px;">
+                    <div class="wh-hero-actions">
                         <button
                             type="button"
                             class="wh-btn wh-btn-primary"
@@ -350,7 +350,7 @@ pub fn DashboardPage() -> impl IntoView {
                 ];
 
                 view! {
-                    <section style="display:grid;grid-template-columns:repeat(auto-fit, minmax(210px, 1fr));gap:12px;">
+                    <section style="display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 155px), 1fr));gap:12px;">
                         {widgets
                             .into_iter()
                             .enumerate()
@@ -575,7 +575,7 @@ pub fn DashboardPage() -> impl IntoView {
                         <div class="wh-mono" style="font-size:10px;font-weight:800;color:var(--wh-orange);letter-spacing:0.08em;">
                             "ECOSYSTEM // KÊNH CHÍNH THỨC"
                         </div>
-                        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(190px, 1fr));gap:8px;">
+                        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 190px), 1fr));gap:8px;">
                             <a
                                 href="https://github.com/PingPlayVN"
                                 target="_blank"

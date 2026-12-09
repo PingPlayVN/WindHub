@@ -122,6 +122,35 @@ pub fn route_breadcrumb(current: &str) -> (&'static str, &'static str) {
     }
 }
 
+/// Authentic WindHub Brand Logo (`WindHubLogo.jsx` parity: `/windhub-192.png` dark / `/hamster.png` light + `Wind[hub]` pill wordmark)
+#[component]
+pub fn WindHubBrandLogo(#[prop(into)] collapsed: Signal<bool>) -> impl IntoView {
+    let ctx = expect_context::<AppContext>();
+
+    view! {
+        <span style="display:inline-flex;align-items:center;gap:10px;min-width:0;">
+            <span class="wh-logo-emblem">
+                <img
+                    src=move || {
+                        if ctx.theme.get().resolved_theme == "light" {
+                            "/hamster.png"
+                        } else {
+                            "/windhub-192.png"
+                        }
+                    }
+                    alt="WindHub"
+                />
+            </span>
+            <Show when=move || !collapsed.get()>
+                <span class="wh-logo-wordmark">
+                    <span>"Wind"</span>
+                    <span class="wh-logo-hub-pill">"hub"</span>
+                </span>
+            </Show>
+        </span>
+    }
+}
+
 #[component]
 pub fn DesktopSidebar() -> impl IntoView {
     let ctx = expect_context::<AppContext>();
@@ -137,30 +166,24 @@ pub fn DesktopSidebar() -> impl IntoView {
                     type="button"
                     class="wh-brand-btn"
                     on:click=move |_| ctx.navigate("/")
+                    title="Trang chủ WindHub"
+                    aria-label="Trang chủ WindHub"
                 >
-                    <span class="wh-brand-mark">"W"</span>
-                    <Show when=move || !ctx.sidebar_collapsed.get()>
-                        <div style="text-align:left;min-width:0;">
-                            <div style="font-weight:800;font-size:15px;letter-spacing:-0.025em;line-height:1.15;color:var(--wh-text-primary);">
-                                "WindHub"
-                            </div>
-                            <div class="wh-mono" style="font-size:10px;font-weight:700;color:var(--wh-orange);letter-spacing:0.06em;">
-                                "RUST · WASM OS"
-                            </div>
-                        </div>
-                    </Show>
+                    <WindHubBrandLogo collapsed=ctx.sidebar_collapsed />
                 </button>
 
-                <button
-                    type="button"
-                    class="wh-btn wh-btn-ghost wh-btn-sm"
-                    on:click=move |_| ctx.toggle_sidebar()
-                    title="Thu gọn / Mở rộng thanh bên"
-                    aria-label="Thu gọn hoặc mở rộng thanh bên"
-                    style="padding:0 7px;"
-                >
-                    <Icon name="panel-left" size=15 />
-                </button>
+                <Show when=move || !ctx.sidebar_collapsed.get()>
+                    <button
+                        type="button"
+                        class="wh-btn wh-btn-ghost wh-btn-sm"
+                        on:click=move |_| ctx.toggle_sidebar()
+                        title="Thu gọn thanh bên"
+                        aria-label="Thu gọn thanh bên"
+                        style="padding:0 7px;flex-shrink:0;"
+                    >
+                        <Icon name="panel-left-close" size=16 />
+                    </button>
+                </Show>
             </div>
 
             <nav class="wh-sidebar-nav">
@@ -240,6 +263,20 @@ pub fn DesktopSidebar() -> impl IntoView {
             </nav>
 
             <div class="wh-sidebar-footer">
+                <Show when=move || ctx.sidebar_collapsed.get()>
+                    <button
+                        type="button"
+                        class="wh-nav-item"
+                        on:click=move |_| ctx.toggle_sidebar()
+                        title="Mở rộng thanh bên"
+                        aria-label="Mở rộng thanh bên"
+                    >
+                        <span class="wh-nav-icon" style="color:var(--wh-orange);">
+                            <Icon name="panel-left-open" size=17 />
+                        </span>
+                    </button>
+                </Show>
+
                 <button
                     type="button"
                     class="wh-nav-item"
@@ -301,11 +338,7 @@ pub fn MobileSlideDrawer() -> impl IntoView {
                                 ctx.navigate("/");
                             }
                         >
-                            <span class="wh-brand-mark">"W"</span>
-                            <div style="text-align:left;">
-                                <div style="font-weight:800;font-size:15px;color:var(--wh-text-primary);">"WindHub"</div>
-                                <div class="wh-mono" style="font-size:10px;font-weight:700;color:var(--wh-orange);">"RUST · WASM OS"</div>
-                            </div>
+                            <WindHubBrandLogo collapsed=Signal::derive(|| false) />
                         </button>
 
                         <button
@@ -433,11 +466,11 @@ pub fn TopCommandBar() -> impl IntoView {
 
     view! {
         <header class="wh-topbar">
-            <div style="display:flex;align-items:center;gap:9px;min-width:0;">
+            <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
                 <button
                     type="button"
                     class="wh-btn wh-btn-sm wh-mobile-menu-btn"
-                    style="padding:0 9px;"
+                    style="padding:0;width:34px;min-height:34px;flex-shrink:0;"
                     on:click=move |_| ctx.mobile_drawer_open.set(true)
                     aria-label="Mở menu điều hướng"
                     title="Menu điều hướng"
@@ -445,10 +478,31 @@ pub fn TopCommandBar() -> impl IntoView {
                     <Icon name="menu" size=16 />
                 </button>
 
+                <button
+                    type="button"
+                    class="wh-brand-btn wh-mobile-menu-btn"
+                    style="padding:0;flex-shrink:0;"
+                    on:click=move |_| ctx.navigate("/")
+                    aria-label="Trang chủ WindHub"
+                >
+                    <span class="wh-logo-emblem" style="width:30px;height:30px;border-radius:9px;">
+                        <img
+                            src=move || {
+                                if ctx.theme.get().resolved_theme == "light" {
+                                    "/hamster.png"
+                                } else {
+                                    "/windhub-192.png"
+                                }
+                            }
+                            alt="WindHub"
+                        />
+                    </span>
+                </button>
+
                 {move || {
                     let (group, current) = route_breadcrumb(&ctx.path.get());
                     view! {
-                        <nav aria-label="Breadcrumb" style="display:flex;align-items:center;gap:7px;min-width:0;font-size:13px;">
+                        <nav aria-label="Breadcrumb" style="display:flex;align-items:center;gap:7px;min-width:0;font-size:13px;overflow:hidden;">
                             <span class="wh-hide-mobile" style="color:var(--wh-text-secondary);white-space:nowrap;font-weight:500;">{group}</span>
                             <span class="wh-hide-mobile" style="color:var(--wh-orange);font-weight:800;">"/"</span>
                             <span style="font-weight:800;color:var(--wh-text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
@@ -459,7 +513,7 @@ pub fn TopCommandBar() -> impl IntoView {
                 }}
             </div>
 
-            <div style="display:flex;align-items:center;gap:8px;">
+            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
                 <button
                     type="button"
                     class="wh-btn wh-search-trigger"
@@ -478,7 +532,7 @@ pub fn TopCommandBar() -> impl IntoView {
                 <Show when=move || !ctx.pwa_state.get().is_installed>
                     <button
                         type="button"
-                        class="wh-btn wh-btn-sm"
+                        class="wh-btn wh-btn-sm wh-topbar-pwa"
                         on:click=on_install_click
                         title="Cài đặt ứng dụng WindHub (PWA)"
                         aria-label="Cài đặt ứng dụng WindHub"
@@ -497,18 +551,18 @@ pub fn TopCommandBar() -> impl IntoView {
                     on:click=move |_| ctx.toggle_theme()
                     title="Chuyển chế độ Đen Tuyền / Sáng"
                     aria-label="Chuyển chế độ Đen Tuyền hoặc Sáng"
-                    style="padding:0 10px;"
+                    style="padding:0;width:34px;min-height:34px;"
                 >
                     {move || {
                         if ctx.theme.get().resolved_theme == "dark" {
                             view! {
-                                <span style="color:var(--wh-orange);display:inline-flex;">
+                                <span class="wh-celebrate" style="color:var(--wh-orange);display:inline-flex;">
                                     <Icon name="sun" size=15 />
                                 </span>
                             }.into_any()
                         } else {
                             view! {
-                                <span style="color:var(--wh-orange);display:inline-flex;">
+                                <span class="wh-celebrate" style="color:var(--wh-orange);display:inline-flex;">
                                     <Icon name="moon" size=15 />
                                 </span>
                             }.into_any()
@@ -734,7 +788,7 @@ pub fn UserProfileControlModal() -> impl IntoView {
                                     {if auth.signed_in {
                                         let uid_for_copy = uid.clone();
                                         view! {
-                                            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:10px;">
+                                            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 175px), 1fr));gap:10px;">
                                                 <div class="wh-surface-inset" style="padding:11px 13px;display:flex;align-items:center;gap:10px;border-color:var(--wh-orange-border);">
                                                     <span style="color:var(--wh-orange);display:inline-flex;">
                                                         <Icon name="coins" size=18 />
@@ -1000,7 +1054,7 @@ pub fn AdminShortcutsModal() -> impl IntoView {
                         </button>
                     </div>
 
-                    <div style="padding:18px;display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:10px;">
+                    <div style="padding:18px;display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 220px), 1fr));gap:10px;">
                         {ADMIN_SHORTCUTS
                             .iter()
                             .map(|(action, keys)| {

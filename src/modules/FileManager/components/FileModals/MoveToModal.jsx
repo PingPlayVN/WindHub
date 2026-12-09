@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { ArrowRight, Folder, FolderCheck, FolderInput } from 'lucide-react';
+import { ArrowRight, FolderCheck, FolderInput } from 'lucide-react';
 import { Button, Modal } from '@/components/os';
 import { getDescendantIds } from '../../utils/fileUtils';
+import { WindFolderGlyph } from '../FileGlyphs';
 
 export default function MoveToModal({
   showMoveModal,
@@ -71,8 +72,8 @@ export default function MoveToModal({
             }`}
           >
             <div className="flex items-center gap-3 min-w-0">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-amber-500/12 text-amber-500 border border-amber-500/20">
-                <Folder size={18} />
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-orange-500/12 border border-orange-500/20">
+                <WindFolderGlyph size="sm" />
               </span>
               <span className="truncate text-sm">Thư mục gốc (Root)</span>
             </div>
@@ -98,8 +99,8 @@ export default function MoveToModal({
               }`}
             >
               <div className="flex items-center gap-3 min-w-0">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-sky-500/12 text-sky-500 border border-sky-500/20">
-                  <Folder size={18} />
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-orange-500/10 border border-orange-500/20">
+                  <WindFolderGlyph size="sm" />
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">{folder.name}</p>

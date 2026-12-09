@@ -35,6 +35,8 @@ test('Compiled Leptos WebAssembly binary validates & exports mount_windhub_lepto
     'toolId', // Deep-link query compatibility (?toolId= / ?tool=)
     'wh-inline-workspace-bar', // Inline Tool & Extension Workspace Bar (no floating window)
     'wh-mobile-drawer', // Mobile Slide-Over Navigation Drawer
+    '/windhub-192.png', // Authentic WindHub brand logo asset
+    'wh-logo-hub-pill', // Authentic Wind[hub] brand wordmark
   ]) {
     assert.equal(
       wasmUtf8.includes(parityMarker),
@@ -43,7 +45,7 @@ test('Compiled Leptos WebAssembly binary validates & exports mount_windhub_lepto
     );
   }
 
-  for (const forbiddenAttrPrefix of ['attr:data-', 'attr:aria-', 'wh-studio-window']) {
+  for (const forbiddenAttrPrefix of ['attr:data-', 'attr:aria-', 'wh-studio-window', 'KHUNG GIỜ HẸN']) {
     assert.equal(
       wasmUtf8.includes(forbiddenAttrPrefix),
       false,

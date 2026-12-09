@@ -195,13 +195,13 @@ export function buildStreakTicketSvg({
       <rect x="358" y="435" width="136" height="42" rx="11" fill="#FCECE2"/>
       <text x="426" y="464" text-anchor="middle" font-family="Be Vietnam Pro" font-weight="700" font-size="23" fill="#DE6B37">WindHub</text>
 
-      <!-- 2-Column Info Box (Tên hiển thị & Khung giờ hẹn) -->
+      <!-- Display Name Info Box (No scheduled time shown on image) -->
       <rect x="136" y="546" width="810" height="106" rx="22" fill="#FCF7F4" stroke="#F1E4DC" stroke-width="1.5"/>
       <text x="172" y="584" font-family="Be Vietnam Pro" font-weight="700" font-size="15" fill="#8C7E76" letter-spacing="1">TÊN HIỂN THỊ</text>
       <text x="172" y="622" font-family="Be Vietnam Pro" font-weight="700" font-size="23" fill="#2A201D">${escapeXml(safeName)}</text>
 
-      <text x="910" y="584" text-anchor="end" font-family="Be Vietnam Pro" font-weight="700" font-size="15" fill="#8C7E76" letter-spacing="1">KHUNG GIỜ HẸN</text>
-      <text x="910" y="622" text-anchor="end" font-family="Be Vietnam Pro" font-weight="700" font-size="23" fill="#2A201D">${escapeXml(safeTime)} (GMT+7)</text>
+      <rect x="708" y="580" width="204" height="38" rx="19" fill="#FCECE2"/>
+      <text x="810" y="605" text-anchor="middle" font-family="Be Vietnam Pro" font-weight="700" font-size="15" fill="#DE6B37" letter-spacing="0.8">WINDHUB VERIFIED</text>
 
       <!-- Dashed Perforation -->
       <line x1="120" y1="704" x2="960" y2="704" stroke="#E4CFC3" stroke-width="3" stroke-dasharray="8 8"/>

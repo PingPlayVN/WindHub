@@ -202,7 +202,7 @@ pub fn ToolsHubPage() -> impl IntoView {
                                 </p>
                             </div>
 
-                            <div style="min-width:240px;flex:0 1 280px;">
+                            <div style="min-width:min(100%, 220px);flex:1 1 240px;">
                                 <input
                                     type="search"
                                     class="wh-input"
@@ -242,7 +242,7 @@ pub fn ToolsHubPage() -> impl IntoView {
                         </div>
 
                         {/* Tool Cards Grid (Zero nested interactive elements inside <article>) */}
-                        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(300px, 1fr));gap:14px;">
+                        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 280px), 1fr));gap:14px;">
                             {move || {
                                 let cat = filter_cat.get();
                                 let q = search_q.get().to_lowercase();
@@ -529,7 +529,7 @@ fn CasioSpellWorkspace() -> impl IntoView {
 
             {/* Inline Collapsible Hex Character Lookup Table */}
             <Show when=move || show_hex_modal.get()>
-                <div class="wh-card" style="padding:16px;border-color:var(--wh-orange-border);display:flex;flex-direction:column;gap:12px;">
+                <div class="wh-card wh-panel-enter" style="padding:16px;border-color:var(--wh-orange-border);display:flex;flex-direction:column;gap:12px;">
                     <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
                         <div style="font-weight:800;font-size:14px;">
                             "Bảng tra cứu mã Hex Casio fx-580VN X (Nhấn vào ô để chép Hex)"
@@ -589,7 +589,7 @@ fn CasioSpellWorkspace() -> impl IntoView {
             </Show>
 
             {/* Input Workbench + Authentic ClassWiz LCD Screen */}
-            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(290px, 1fr));gap:16px;align-items:start;">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 270px), 1fr));gap:16px;align-items:start;">
                 {/* Left Input / Presets */}
                 <div class="wh-card" style="padding:18px;display:flex;flex-direction:column;gap:14px;">
                     {move || match mode.get().as_str() {
@@ -826,7 +826,7 @@ fn CasioSpellWorkspace() -> impl IntoView {
             {move || {
                 if mode.get() == "snake" {
                     view! {
-                        <div style="display:flex;flex-direction:column;gap:14px;">
+                        <div class="wh-panel-enter" style="display:flex;flex-direction:column;gap:14px;">
                             {SNAKE_STEPS
                                 .iter()
                                 .map(|(title, desc, keys)| {
@@ -858,7 +858,7 @@ fn CasioSpellWorkspace() -> impl IntoView {
 
                             <div class="wh-card" style="padding:18px;display:flex;flex-direction:column;gap:12px;border-color:var(--wh-orange-border);">
                                 <div style="font-weight:800;font-size:14.5px;">"7 Khối Mã Máy Hex Rắn Săn Mồi (672 bytes)"</div>
-                                <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:10px;">
+                                <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 260px), 1fr));gap:10px;">
                                     {SNAKE_HEX_BLOCKS
                                         .iter()
                                         .map(|(blk_title, hex_body)| {
@@ -929,7 +929,7 @@ fn CasioSpellWorkspace() -> impl IntoView {
                                     let raw_out = compiled.get().raw_terminal_output;
                                     view! {
                                         <pre
-                                            class="wh-mono wh-card"
+                                            class="wh-mono wh-card wh-panel-enter"
                                             style="margin:0;padding:18px;background:#000000;border-color:var(--wh-orange-border);color:var(--wh-orange-secondary);font-size:12.5px;line-height:1.6;white-space:pre-wrap;overflow-x:auto;"
                                         >
                                             {raw_out}
@@ -939,7 +939,7 @@ fn CasioSpellWorkspace() -> impl IntoView {
                                 "hex" => {
                                     let bd = compiled.get().breakdown;
                                     view! {
-                                        <div class="wh-card" style="overflow:hidden;">
+                                        <div class="wh-card wh-panel-enter" style="overflow:hidden;">
                                             <div style="overflow-x:auto;">
                                                 <table style="width:100%;border-collapse:collapse;font-size:12.5px;">
                                                     <thead>
@@ -2131,7 +2131,7 @@ fn VocabularyWorkspace() -> impl IntoView {
             {/* Active Tab Content */}
             {move || match tab.get().as_str() {
                 "import" => view! {
-                    <div class="wh-card" style="padding:18px;display:flex;flex-direction:column;gap:12px;">
+                    <div class="wh-card wh-panel-enter" style="padding:18px;display:flex;flex-direction:column;gap:12px;">
                         <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
                             <span style="font-size:13px;color:var(--wh-text-secondary);">
                                 "Dán danh sách mỗi dòng 1 cặp từ (hỗ trợ dấu ->, :, -, | hoặc Tab, tự lọc tiêu đề & trùng lặp):"
@@ -2172,10 +2172,10 @@ fn VocabularyWorkspace() -> impl IntoView {
                 .into_any(),
 
                 "list" => view! {
-                    <div class="wh-card" style="padding:18px;display:flex;flex-direction:column;gap:14px;">
+                    <div class="wh-card wh-panel-enter" style="padding:18px;display:flex;flex-direction:column;gap:14px;">
                         <form
                             on:submit=save_word_submit
-                            style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:8px;"
+                            style="display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 190px), 1fr));gap:8px;"
                         >
                             <input
                                 type="text"
@@ -2426,7 +2426,7 @@ fn VocabularyWorkspace() -> impl IntoView {
                                     <form on:submit=check_recall_answer style="display:flex;gap:9px;flex-wrap:wrap;">
                                         <input
                                             type="text"
-                                            style="flex:1;min-width:200px;"
+                                            style="flex:1;min-width:min(100%, 180px);"
                                             class={move || if feedback_kind.get() == "miss" && attempts_used.get() > 0 { "wh-input wh-input-error" } else { "wh-input" }}
                                             placeholder=placeholder_txt
                                             prop:value=move || answer_input.get()

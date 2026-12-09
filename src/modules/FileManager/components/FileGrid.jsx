@@ -1,6 +1,7 @@
 import { motion, AnimatePresence } from 'framer-motion';
-import { Folder as FolderIcon, FolderPlus, Link2 } from 'lucide-react';
+import { FolderPlus, Link2 } from 'lucide-react';
 import FileItem from './FileItem';
+import { WindFolderGlyph } from './FileGlyphs';
 import { FileCardSkeleton, FileRowSkeleton } from '@/components/ui/AsciiReveal';
 import { Button, EmptyState } from '@/components/os';
 
@@ -108,7 +109,7 @@ export default function FileGrid({
               className="flex h-full min-h-[260px] items-center justify-center"
             >
               <EmptyState
-                icon={<FolderIcon size={28} />}
+                icon={<WindFolderGlyph size="sm" />}
                 title="Thư mục này đang trống"
                 description={
                   isAdmin

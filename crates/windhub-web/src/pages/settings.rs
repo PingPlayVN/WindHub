@@ -101,7 +101,7 @@ pub fn SettingsPage() -> impl IntoView {
                     </p>
                 </div>
 
-                <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(210px, 1fr));gap:12px;">
+                <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 210px), 1fr));gap:12px;">
                     {[
                         ("dark", "Pure Black × Orange", "Nền đen tuyền #000000 & cam thương hiệu #FF6A00", "#000000", "#ff6a00"),
                         ("light", "Crisp Light × Orange", "Nền sáng sắc nét #FAFAFA & điểm nhấn cam #FF6A00", "#fafafa", "#ff6a00"),
@@ -280,7 +280,7 @@ pub fn SettingsPage() -> impl IntoView {
                                     </button>
                                 </div>
 
-                                <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:10px;">
+                                <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 220px), 1fr));gap:10px;">
                                     <div class="wh-surface-inset" style="padding:12px 15px;display:flex;align-items:center;gap:11px;border-color:var(--wh-orange-border);">
                                         <span style="color:var(--wh-orange);display:inline-flex;">
                                             <Icon name="coins" size=19 />
@@ -377,7 +377,7 @@ pub fn SettingsPage() -> impl IntoView {
                     on:submit=on_save_p2p_name
                     style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;"
                 >
-                    <label style="flex:1;min-width:230px;display:flex;flex-direction:column;gap:6px;">
+                    <label style="flex:1;min-width:min(100%, 220px);display:flex;flex-direction:column;gap:6px;">
                         <span style="font-size:12.5px;font-weight:700;">"Tên thiết bị hiển thị trong mạng P2P Share"</span>
                         <input
                             type="text"
