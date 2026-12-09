@@ -12,8 +12,8 @@ use crate::{
         read_pwa_state_snapshot, read_theme_snapshot,
     },
     pages::{
-        dashboard::DashboardPage, extensions::ExtensionsPage, settings::SettingsPage,
-        tools_hub::ToolsHubPage,
+        admin::AdminManagementPage, dashboard::DashboardPage, extensions::ExtensionsPage,
+        settings::SettingsPage, tools_hub::ToolsHubPage,
     },
     shell::{
         AdminShortcutsModal, CommandPaletteModal, DesktopSidebar, IsolatedLegacyIsland,
@@ -161,6 +161,8 @@ pub fn WindHubApp() -> impl IntoView {
                                     view! { <div class="wh-page-enter"><ExtensionsPage /></div> }.into_any()
                                 } else if route.starts_with("/settings") {
                                     view! { <div class="wh-page-enter"><SettingsPage /></div> }.into_any()
+                                } else if route.starts_with("/admin") {
+                                    view! { <div class="wh-page-enter"><AdminManagementPage /></div> }.into_any()
                                 } else if route.starts_with("/entertainment") {
                                     // Protected Entertainment Hub mounted inside isolated boundary (untouched motion & styles)
                                     view! {

@@ -414,6 +414,10 @@ pub fn ExtensionsPage() -> impl IntoView {
 
 const DRIVE_PAGE_SIZE: usize = 8;
 
+fn default_true_bool() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default, rename_all = "camelCase")]
 struct LocketAccountSummary {
@@ -426,6 +430,8 @@ struct LocketAccountSummary {
     streak_enabled: bool,
     is_private: bool,
     auto_delete: bool,
+    #[serde(default = "default_true_bool")]
+    show_streak_on_image: bool,
     photo_source: String,
     drive_folder_id: String,
     drive_folder_url: String,
@@ -434,6 +440,7 @@ struct LocketAccountSummary {
     drive_when_finished: String,
     #[serde(rename = "lastStreakDateVN")]
     last_streak_date_vn: String,
+    last_streak_count: usize,
     last_post_status: String,
     last_drive_file_name: String,
     last_drive_warning: String,
@@ -513,12 +520,13 @@ fn LocketStreakWorkspace() -> impl IntoView {
     let save_password = RwSignal::new(true);
     let submitting = RwSignal::new(false);
 
-    // Config state (NO streak count display, NO user caption selector!)
+    // Config state (NO user caption selector; show_streak_on_image controls whether current streak day count appears on posted image)
     let photo_source = RwSignal::new("ticket".to_string()); // "ticket" | "drive"
     let schedule_time = RwSignal::new("20:00".to_string());
     let streak_enabled = RwSignal::new(true);
     let is_private = RwSignal::new(true);
     let auto_delete = RwSignal::new(false);
+    let show_streak_on_image = RwSignal::new(true);
 
     let drive_url = RwSignal::new(String::new());
     let drive_files = RwSignal::new(Vec::<DriveFileThumb>::new());
@@ -641,6 +649,7 @@ fn LocketStreakWorkspace() -> impl IntoView {
                         streak_enabled.set(acc.streak_enabled);
                         is_private.set(acc.is_private);
                         auto_delete.set(acc.auto_delete);
+                        show_streak_on_image.set(acc.show_streak_on_image);
                         photo_source.set(if is_drive {
                             "drive".to_string()
                         } else {
@@ -700,6 +709,7 @@ fn LocketStreakWorkspace() -> impl IntoView {
                     "scheduleTime": sch,
                     "timezone": "Asia/Ho_Chi_Minh",
                     "savePassword": sp,
+                    "showStreakOnImage": show_streak_on_image.get_untracked(),
                     "siteUrl": s_url
                 })
                 .to_string();
@@ -721,6 +731,7 @@ fn LocketStreakWorkspace() -> impl IntoView {
                         if let Ok(acc) =
                             serde_json::from_value::<LocketAccountSummary>(v["account"].clone())
                         {
+                            show_streak_on_image.set(acc.show_streak_on_image);
                             account.set(acc);
                         }
                         password.set(String::new());
@@ -753,6 +764,7 @@ fn LocketStreakWorkspace() -> impl IntoView {
                 "scheduleTime": schedule_time.get_untracked(),
                 "isPrivate": is_private.get_untracked(),
                 "autoDelete": auto_delete.get_untracked(),
+                "showStreakOnImage": show_streak_on_image.get_untracked(),
                 "siteUrl": s_url,
                 "photoSource": photo_source.get_untracked(),
                 "driveFolderUrl": drive_url.get_untracked().trim(),
@@ -782,6 +794,7 @@ fn LocketStreakWorkspace() -> impl IntoView {
                         if let Ok(acc) =
                             serde_json::from_value::<LocketAccountSummary>(v["account"].clone())
                         {
+                            show_streak_on_image.set(acc.show_streak_on_image);
                             account.set(acc);
                         }
                         ctx.toast("success", "Đã lưu cấu hình giữ chuỗi lên Cloud Firestore!");
@@ -804,6 +817,7 @@ fn LocketStreakWorkspace() -> impl IntoView {
                 "siteUrl": s_url,
                 "isPrivate": is_private.get_untracked(),
                 "autoDelete": auto_delete.get_untracked(),
+                "showStreakOnImage": show_streak_on_image.get_untracked(),
                 "photoSource": photo_source.get_untracked(),
                 "driveFolderUrl": drive_url.get_untracked().trim(),
                 "driveNextIndex": drive_next_index.get_untracked(),
@@ -1063,12 +1077,20 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                     </div>
 
                                     {move || {
-                                        let acc_name = account.get().resolved_display_name();
+                                        let acc = account.get();
+                                        let acc_name = acc.resolved_display_name();
+                                        let streak_days = acc.last_streak_count.max(1);
+                                        let show_streak = show_streak_on_image.get();
                                         if photo_source.get() == "drive" {
                                             let files = drive_files.get();
                                             let idx = drive_next_index.get();
                                             let active_file = files.get(idx).cloned();
                                             let total = drive_total.get().max(files.len());
+                                            let drive_line2 = if show_streak {
+                                                format!("{} · Chuỗi {} ngày", origin_for_banner, streak_days)
+                                            } else {
+                                                origin_for_banner.clone()
+                                            };
                                             view! {
                                                 <div
                                                     style="position:relative;aspect-ratio:1/1;width:100%;border-radius:20px;overflow:hidden;background:#000000;border:1.5px solid var(--wh-border-strong);"
@@ -1102,20 +1124,20 @@ fn LocketStreakWorkspace() -> impl IntoView {
 
                                                     {/* Burned-in Bottom-Right Watermark Banner Preview (Drive ONLY) */}
                                                     <div
-                                                        style="position:absolute;right:12px;bottom:12px;max-width:88%;padding:7px 11px;border-radius:12px;background:rgba(0,0,0,0.88);border:1.5px solid var(--wh-orange);color:#ffffff;"
+                                                        style="position:absolute;right:12px;bottom:12px;max-width:90%;padding:7px 11px;border-radius:12px;background:rgba(0,0,0,0.88);border:1.5px solid var(--wh-orange);color:#ffffff;"
                                                     >
                                                         <div style="font-size:10px;line-height:1.38;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
                                                             <strong style="color:var(--wh-orange);">{acc_name}</strong>
                                                             " đã dùng tính năng giữ chuỗi tự động"
                                                         </div>
-                                                        <div class="wh-mono" style="font-size:9.5px;font-weight:800;color:var(--wh-orange-light);">
-                                                            {origin_for_banner.clone()}
+                                                        <div class="wh-mono" style="font-size:9.5px;font-weight:800;color:var(--wh-orange-light);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                                                            {drive_line2}
                                                         </div>
                                                     </div>
                                                 </div>
                                             }.into_any()
                                         } else {
-                                            /* WindHub Streak Ticket Preview — Display Name + Crisp QR Icon */
+                                            /* WindHub Streak Ticket Preview — Display Name + Current Streak Day Count (replaces scheduled time) */
                                             view! {
                                                 <div style="padding:14px;border-radius:18px;background:#080808;border:1.5px solid var(--wh-orange-border);">
                                                     <div style="border-radius:14px;background:#ffffff;overflow:hidden;color:#111111;">
@@ -1146,16 +1168,32 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                                                 </strong>
                                                             </div>
 
-                                                            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:11px;background:#f5f5f5;border:1px solid #e5e5e5;font-size:10.5px;">
+                                                            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:11px;background:#f5f5f5;border:1px solid #e5e5e5;font-size:10.5px;">
                                                                 <div style="min-width:0;">
                                                                     <div style="color:#737373;font-weight:800;">"TÊN HIỂN THỊ"</div>
-                                                                    <div style="font-weight:800;color:#080808;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                                                                    <div style="font-weight:800;color:#080808;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
                                                                         {acc_name}
                                                                     </div>
                                                                 </div>
-                                                                <span style="padding:3px 8px;border-radius:999px;background:rgba(255,106,0,0.12);color:#ff6a00;font-weight:800;font-size:9.5px;flex-shrink:0;">
-                                                                    "WINDHUB VERIFIED"
-                                                                </span>
+                                                                {if show_streak {
+                                                                    view! {
+                                                                        <div style="text-align:right;flex-shrink:0;border-left:1px solid #e5e5e5;padding-left:12px;">
+                                                                            <div style="color:#737373;font-weight:800;">"SỐ CHUỖI HIỆN TẠI"</div>
+                                                                            <div style="display:inline-flex;align-items:center;gap:4px;font-weight:800;font-size:12.5px;color:#ff6a00;">
+                                                                                <Icon name="flame" size=12 />
+                                                                                <span>{format!("{} ngày", streak_days)}</span>
+                                                                            </div>
+                                                                        </div>
+                                                                    }
+                                                                    .into_any()
+                                                                } else {
+                                                                    view! {
+                                                                        <span style="padding:3px 8px;border-radius:999px;background:rgba(255,106,0,0.12);color:#ff6a00;font-weight:800;font-size:9.5px;flex-shrink:0;">
+                                                                            "WINDHUB VERIFIED"
+                                                                        </span>
+                                                                    }
+                                                                    .into_any()
+                                                                }}
                                                             </div>
 
                                                             <div style="border-top:1.5px dashed #d4d4d4;padding-top:10px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
@@ -1591,6 +1629,26 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                                 aria-checked=move || if streak_enabled.get() { "true" } else { "false" }
                                                 data-checked=move || if streak_enabled.get() { "true" } else { "false" }
                                                 on:click=move |_| streak_enabled.update(|v| *v = !*v)
+                                            >
+                                                <span class="wh-switch-thumb" />
+                                            </button>
+                                        </div>
+
+                                        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                                            <div style="min-width:0;">
+                                                <div style="font-size:13px;font-weight:700;">"Hiện số chuỗi ngày hiện tại trong ảnh"</div>
+                                                <div style="font-size:11px;color:var(--wh-text-secondary);">
+                                                    "Thay thế khung giờ bằng số ngày chuỗi Locket hiện tại trên ảnh đăng"
+                                                </div>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                role="switch"
+                                                aria-label="Hiện số chuỗi ngày hiện tại trong ảnh"
+                                                class=move || if show_streak_on_image.get() { "wh-switch is-checked" } else { "wh-switch" }
+                                                aria-checked=move || if show_streak_on_image.get() { "true" } else { "false" }
+                                                data-checked=move || if show_streak_on_image.get() { "true" } else { "false" }
+                                                on:click=move |_| show_streak_on_image.update(|v| *v = !*v)
                                             >
                                                 <span class="wh-switch-thumb" />
                                             </button>

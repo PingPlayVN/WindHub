@@ -90,6 +90,12 @@ extern "C" {
 
     #[wasm_bindgen(js_namespace = ["window", "__WINDHUB_BRIDGE__"], js_name = unmountIsolatedReactRoute)]
     pub fn unmount_isolated_react_route(container_id: &str);
+
+    #[wasm_bindgen(js_namespace = ["window", "__WINDHUB_BRIDGE__"], js_name = adminListUsersJson, catch)]
+    fn js_admin_list_users_json() -> Result<js_sys::Promise, JsValue>;
+
+    #[wasm_bindgen(js_namespace = ["window", "__WINDHUB_BRIDGE__"], js_name = adminExecuteCommandJson, catch)]
+    fn js_admin_execute_command_json(raw_command: &str) -> Result<js_sys::Promise, JsValue>;
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
@@ -487,4 +493,94 @@ pub fn js_err_to_string(err: JsValue) -> String {
         }
     }
     format!("{:?}", err)
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct AdminUserRecord {
+    pub uid: String,
+    pub display_name: String,
+    pub email: String,
+    pub avatar_url: String,
+    pub is_admin: bool,
+    pub balance: i64,
+    pub daily_streak: usize,
+    pub owned_skins_count: usize,
+    pub redeemed_codes_count: usize,
+    pub total_bets: usize,
+    pub total_won: i64,
+    pub locket_connected: bool,
+    pub locket_display_name: String,
+    pub locket_username: String,
+    pub locket_streak_enabled: bool,
+    pub locket_streak_count: usize,
+    pub locket_schedule_time: String,
+    pub updated_at_ms: f64,
+    pub updated_label: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct AdminUsersSnapshot {
+    pub ok: bool,
+    pub error: String,
+    pub total_users: usize,
+    pub total_balance: i64,
+    pub locket_count: usize,
+    pub admin_count: usize,
+    pub users: Vec<AdminUserRecord>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct AdminCommandResult {
+    pub ok: bool,
+    pub clear: bool,
+    pub refresh_users: bool,
+    pub level: String,
+    pub lines: Vec<String>,
+}
+
+pub async fn fetch_admin_users_snapshot() -> AdminUsersSnapshot {
+    let Ok(promise) = js_admin_list_users_json() else {
+        return AdminUsersSnapshot {
+            ok: false,
+            error: "Không khởi tạo được cầu nối Admin.".to_string(),
+            ..Default::default()
+        };
+    };
+    match JsFuture::from(promise).await {
+        Ok(val) => val
+            .as_string()
+            .and_then(|raw| serde_json::from_str::<AdminUsersSnapshot>(&raw).ok())
+            .unwrap_or_default(),
+        Err(err) => AdminUsersSnapshot {
+            ok: false,
+            error: js_err_to_string(err),
+            ..Default::default()
+        },
+    }
+}
+
+pub async fn run_admin_console_command(raw_command: &str) -> AdminCommandResult {
+    let Ok(promise) = js_admin_execute_command_json(raw_command) else {
+        return AdminCommandResult {
+            ok: false,
+            level: "error".to_string(),
+            lines: vec!["Không khởi tạo được cầu nối Console.".to_string()],
+            ..Default::default()
+        };
+    };
+    match JsFuture::from(promise).await {
+        Ok(val) => val
+            .as_string()
+            .and_then(|raw| serde_json::from_str::<AdminCommandResult>(&raw).ok())
+            .unwrap_or_default(),
+        Err(err) => AdminCommandResult {
+            ok: false,
+            level: "error".to_string(),
+            lines: vec![js_err_to_string(err)],
+            ..Default::default()
+        },
+    }
 }

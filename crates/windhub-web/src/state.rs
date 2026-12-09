@@ -287,8 +287,8 @@ fn load_favorites() -> Vec<String> {
     serde_json::from_str::<Vec<String>>(&raw).unwrap_or_default()
 }
 
-pub fn build_global_command_catalog() -> Vec<CommandItem> {
-    vec![
+pub fn build_global_command_catalog(is_admin: bool) -> Vec<CommandItem> {
+    let mut items = vec![
         CommandItem {
             id: "nav-dashboard".into(),
             title: "Tổng quan hệ thống".into(),
@@ -316,7 +316,11 @@ pub fn build_global_command_catalog() -> Vec<CommandItem> {
         CommandItem {
             id: "nav-extensions".into(),
             title: "Tiện ích mở rộng".into(),
-            subtitle: "Locket Auto Streak, Locket Celebrity Hub, Facebook OSINT, Anime Finder".into(),
+            subtitle: if is_admin {
+                "Locket Auto Streak, Locket Celebrity Hub, Facebook OSINT, Anime Finder".into()
+            } else {
+                "Locket Auto Streak, Facebook OSINT, Anime Frame Finder".into()
+            },
             category: "Điều hướng".into(),
             action_path: "/extensions".into(),
             keywords: "extensions tien ich osint locket".into(),
@@ -370,14 +374,6 @@ pub fn build_global_command_catalog() -> Vec<CommandItem> {
             keywords: "locket streak giu chuoi google drive".into(),
         },
         CommandItem {
-            id: "ext-locket-celeb".into(),
-            title: "Locket Celebrity Hub".into(),
-            subtitle: "Quét danh sách Celebrity, kiểm tra slot trống & quản lý lời mời kết bạn".into(),
-            category: "Tiện ích (Admin)".into(),
-            action_path: "/extensions?ext=locket-celebrity-hub".into(),
-            keywords: "locket celebrity celeb ket ban slot admin".into(),
-        },
-        CommandItem {
             id: "ext-fb".into(),
             title: "Facebook Analyzer v4.1".into(),
             subtitle: "Bóc tách UID, chuẩn hóa URL Facebook không cần Cookie (Rust WASM)".into(),
@@ -401,5 +397,26 @@ pub fn build_global_command_catalog() -> Vec<CommandItem> {
             action_path: "/settings".into(),
             keywords: "settings cai dat theme dark light p2p pwa".into(),
         },
-    ]
+    ];
+
+    if is_admin {
+        items.push(CommandItem {
+            id: "nav-admin-console".into(),
+            title: "Quản trị Admin & Web Console".into(),
+            subtitle: "Danh sách User, Tìm kiếm/Lọc User, Khung Console & Danh mục lệnh Admin".into(),
+            category: "Quản trị (Admin)".into(),
+            action_path: "/admin".into(),
+            keywords: "admin console user list quan tri lenh get_money dev_help giftcode".into(),
+        });
+        items.push(CommandItem {
+            id: "ext-locket-celeb".into(),
+            title: "Locket Celebrity Hub".into(),
+            subtitle: "Quét danh sách Celebrity, kiểm tra slot trống & quản lý lời mời kết bạn".into(),
+            category: "Tiện ích (Admin)".into(),
+            action_path: "/extensions?ext=locket-celebrity-hub".into(),
+            keywords: "locket celebrity celeb ket ban slot admin".into(),
+        });
+    }
+
+    items
 }

@@ -84,6 +84,13 @@ D:\Project\repo\node\WindHub_Backups\
 - **Protected Entertainment Verification:** `34/34` files SHA-256 verified (`0` diffs).
 - **Verification Status:** `PASS` (`120/120` root tests, `7/7` Locket Worker WebP tests, `0` lint warnings/errors, live `http://localhost:5173/` verified)
 
+### 9. `CP-V2-ADMIN-CONSOLE-STREAK-TOGGLE`
+- **Timestamp:** `2026-12-10T06:24:00+07:00`
+- **Migration Phase:** Removed Startup DevTools Console Log + Admin-Gated DevTools, Built Admin-Only Management Suite (`/admin`: Firestore User Directory + Search/Filter/Sort + Interactive Web Console + 16 Web Admin Commands Catalog), Replaced Scheduled Time on Locket Streak Ticket with Current Streak Day Count (`SỐ CHUỖI HIỆN TẠI`) + User Toggle (`showStreakOnImage`) (`checkpoints/v2-pre-admin-console-and-streak-toggle` & `checkpoints/v2-admin-console-streak-toggle`)
+- **Active Migration Branch:** `feat/rust-leptos-commercial-migration` (original `main` branch preserved untouched at `ad0b1431334f52adbd4f3c1538a3e671b8ad4555`)
+- **Protected Entertainment Verification:** `34/34` files SHA-256 verified (`0` diffs).
+- **Verification Status:** `PASS` (`120/120` root tests, `7/7` Locket Worker WebP & toggle tests, `0` lint warnings/errors, production WASM + Vite build verified)
+
 ## Safe Rollback Procedure (Zero Destructive Git Commands)
 
 Never execute `git reset --hard`, `git clean -fd`, or `git push --force`.

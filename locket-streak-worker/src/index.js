@@ -1,5 +1,5 @@
 // locket-streak-worker/src/index.js
-import { encryptJsonPayload, maskEmail } from './crypto.js';
+import { decryptJsonPayload, encryptJsonPayload, maskEmail } from './crypto.js';
 import { verifyWindHubFirebaseToken } from './firebaseAuth.js';
 import {
   deleteLocketAccountDoc,
@@ -11,8 +11,12 @@ import {
   extractDriveFolderId,
   listDriveFolderImages,
 } from './googleDrive.js';
-import { fetchLocketUserProfile, loginLocketWithEmail } from './locketAuth.js';
-import { executeBlackStreakPostForDoc, runDueStreakPosts } from './locketStreak.js';
+import { fetchLocketUserProfile, loginLocketWithEmail, refreshLocketIdToken } from './locketAuth.js';
+import {
+  executeBlackStreakPostForDoc,
+  fetchCurrentLocketStreak,
+  runDueStreakPosts,
+} from './locketStreak.js';
 import { checkCardRendererHealth } from './streakCardRenderer.js';
 
 function buildCorsHeaders(request, env) {
@@ -62,6 +66,7 @@ function toSafeAccountSummary(doc) {
     streakEnabled: Boolean(doc.streakEnabled),
     isPrivate: doc.isPrivate !== false,
     autoDelete: Boolean(doc.autoDelete),
+    showStreakOnImage: doc.showStreakOnImage !== false,
     siteUrl: doc.siteUrl || '',
     photoSource: doc.photoSource === 'drive' ? 'drive' : 'ticket',
     driveFolderId: doc.driveFolderId || '',
@@ -322,7 +327,46 @@ export function createWorkerHandler(fetchFn = fetch) {
       }
 
       if (request.method === 'GET' && path === '/api/locket/status') {
-        const doc = await getLocketAccountDoc(windhubUser.uid, windhubIdToken, env, fetchFn);
+        let doc = await getLocketAccountDoc(windhubUser.uid, windhubIdToken, env, fetchFn);
+        if (
+          doc &&
+          doc.encryptedCredentials &&
+          (!doc.lastStreakCount || Number(doc.lastStreakCount) <= 0) &&
+          env.ENCRYPTION_SECRET
+        ) {
+          try {
+            const creds = await decryptJsonPayload(doc.encryptedCredentials, env.ENCRYPTION_SECRET);
+            const refreshed = await refreshLocketIdToken(
+              {
+                refreshToken: creds.refreshToken,
+                locketApiKey: env.LOCKET_FIREBASE_API_KEY,
+                secureTokenBase: env.LOCKET_SECURETOKEN_BASE,
+              },
+              fetchFn,
+            );
+            const liveStreak = await fetchCurrentLocketStreak(
+              { idToken: refreshed.idToken, locketApiBase: env.LOCKET_API_BASE },
+              fetchFn,
+            );
+            if (liveStreak && typeof liveStreak.count === 'number' && liveStreak.count > 0) {
+              doc = await upsertLocketAccountDoc(
+                windhubUser.uid,
+                {
+                  ...doc,
+                  lastStreakCount: liveStreak.count,
+                  ...(liveStreak.lastUpdated && !doc.lastStreakDateVN
+                    ? { lastStreakDateVN: liveStreak.lastUpdated }
+                    : {}),
+                },
+                windhubIdToken,
+                env,
+                fetchFn,
+              );
+            }
+          } catch {
+            // Giữ nguyên doc đã lưu nếu Locket API tạm thời không phản hồi
+          }
+        }
         return jsonResponse(
           {
             ok: true,
@@ -368,6 +412,10 @@ export function createWorkerHandler(fetchFn = fetch) {
             typeof body?.autoDelete === 'boolean'
               ? body.autoDelete
               : Boolean(existing.autoDelete),
+          showStreakOnImage:
+            typeof body?.showStreakOnImage === 'boolean'
+              ? body.showStreakOnImage
+              : existing.showStreakOnImage !== false,
           siteUrl: sanitizeSiteUrl(body?.siteUrl, existing.siteUrl || ''),
           updatedAt: new Date().toISOString(),
         };
@@ -396,6 +444,9 @@ export function createWorkerHandler(fetchFn = fetch) {
           ...withDrive,
           ...(typeof body?.isPrivate === 'boolean' ? { isPrivate: body.isPrivate } : {}),
           ...(typeof body?.autoDelete === 'boolean' ? { autoDelete: body.autoDelete } : {}),
+          ...(typeof body?.showStreakOnImage === 'boolean'
+            ? { showStreakOnImage: body.showStreakOnImage }
+            : {}),
           siteUrl: sanitizeSiteUrl(body?.siteUrl, existing.siteUrl || ''),
         };
         const posted = await executeBlackStreakPostForDoc(
@@ -457,15 +508,24 @@ export function createWorkerHandler(fetchFn = fetch) {
           fetchFn,
         );
 
-        const profile = await fetchLocketUserProfile(
-          {
-            localId: authRes.localId,
-            idToken: authRes.idToken,
-            firestoreBase: env.LOCKET_FIRESTORE_BASE,
-            locketApiBase: env.LOCKET_API_BASE,
-          },
-          fetchFn,
-        );
+        const [profile, liveStreak] = await Promise.all([
+          fetchLocketUserProfile(
+            {
+              localId: authRes.localId,
+              idToken: authRes.idToken,
+              firestoreBase: env.LOCKET_FIRESTORE_BASE,
+              locketApiBase: env.LOCKET_API_BASE,
+            },
+            fetchFn,
+          ),
+          fetchCurrentLocketStreak(
+            {
+              idToken: authRes.idToken,
+              locketApiBase: env.LOCKET_API_BASE,
+            },
+            fetchFn,
+          ),
+        ]);
 
         const secretPayload = {
           email: authRes.email,
@@ -494,6 +554,10 @@ export function createWorkerHandler(fetchFn = fetch) {
           streakEnabled: true,
           isPrivate: body?.isPrivate !== false,
           autoDelete: Boolean(body?.autoDelete),
+          showStreakOnImage: body?.showStreakOnImage !== false,
+          ...(liveStreak && typeof liveStreak.count === 'number'
+            ? { lastStreakCount: Math.max(0, liveStreak.count) }
+            : {}),
           siteUrl: sanitizeSiteUrl(body?.siteUrl, ''),
           updatedAt: nowIso,
         };

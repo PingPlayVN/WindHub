@@ -394,6 +394,8 @@ export async function downloadAndProcessDriveImageWebp(
         displayName: watermarkOpts.displayName || '',
         username: watermarkOpts.username || '',
         siteUrl: watermarkOpts.siteUrl || 'https://windhub.vercel.app',
+        streakCount: watermarkOpts.streakCount || 0,
+        showStreakOnImage: Boolean(watermarkOpts.showStreakOnImage),
         canvasSize: 960,
       });
       pipeline = pipeline.composite([{ input: bannerPng, top: 0, left: 0 }]);

@@ -117,6 +117,8 @@ pub fn route_breadcrumb(current: &str) -> (&'static str, &'static str) {
         ("Khu vực bảo vệ", "Giải trí")
     } else if current.starts_with("/settings") {
         ("Hệ thống", "Cài đặt")
+    } else if current.starts_with("/admin") {
+        ("Hệ thống Quản trị", "Quản trị Admin & Console")
     } else {
         ("Không gian làm việc", "Tổng quan")
     }
@@ -277,6 +279,28 @@ pub fn DesktopSidebar() -> impl IntoView {
                     </button>
                 </Show>
 
+                <Show when=move || ctx.auth.get().is_admin>
+                    <button
+                        type="button"
+                        class="wh-nav-item"
+                        data-active=move || {
+                            if is_route_active("/admin", &ctx.path.get()) { "true" } else { "false" }
+                        }
+                        on:click=move |_| ctx.navigate("/admin")
+                        title="Quản trị Admin & Web Console"
+                    >
+                        <span class="wh-nav-icon" style="color:var(--wh-orange);">
+                            <Icon name="shield" size=17 />
+                        </span>
+                        <Show when=move || !ctx.sidebar_collapsed.get()>
+                            <span style="display:inline-flex;align-items:center;gap:6px;">
+                                <span>"Quản trị Admin"</span>
+                                <span class="wh-badge wh-badge-solid-orange" style="padding:1px 5px;font-size:9px;">"ROOT"</span>
+                            </span>
+                        </Show>
+                    </button>
+                </Show>
+
                 <button
                     type="button"
                     class="wh-nav-item"
@@ -386,6 +410,28 @@ pub fn MobileSlideDrawer() -> impl IntoView {
                     </nav>
 
                     <div class="wh-sidebar-footer">
+                        <Show when=move || ctx.auth.get().is_admin>
+                            <button
+                                type="button"
+                                class="wh-nav-item"
+                                data-active=move || {
+                                    if is_route_active("/admin", &ctx.path.get()) { "true" } else { "false" }
+                                }
+                                on:click=move |ev| {
+                                    ev.stop_propagation();
+                                    ctx.navigate("/admin");
+                                }
+                            >
+                                <span class="wh-nav-icon" style="color:var(--wh-orange);">
+                                    <Icon name="shield" size=17 />
+                                </span>
+                                <span style="display:inline-flex;align-items:center;gap:7px;">
+                                    <span>"Quản trị Admin & Console"</span>
+                                    <span class="wh-badge wh-badge-solid-orange" style="padding:1px 6px;font-size:9.5px;">"ADMIN"</span>
+                                </span>
+                            </button>
+                        </Show>
+
                         <button
                             type="button"
                             class="wh-nav-item"
@@ -926,6 +972,22 @@ pub fn UserProfileControlModal() -> impl IntoView {
                             </button>
 
                             <Show when=move || ctx.auth.get().is_admin>
+                                <button
+                                    type="button"
+                                    class="wh-btn wh-btn-primary"
+                                    style="width:100%;justify-content:space-between;"
+                                    on:click=move |ev| {
+                                        ev.stop_propagation();
+                                        ctx.profile_modal_open.set(false);
+                                        ctx.navigate("/admin");
+                                    }
+                                >
+                                    <span style="display:inline-flex;align-items:center;gap:8px;">
+                                        <Icon name="shield" size=15 />
+                                        <span>"Trung tâm Quản trị Admin & Web Console"</span>
+                                    </span>
+                                    <Icon name="arrow-up-right" size=14 />
+                                </button>
                                 <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
                                     <button
                                         type="button"
@@ -1399,7 +1461,6 @@ pub fn CommandPaletteModal() -> impl IntoView {
     let ctx = expect_context::<AppContext>();
     let query_sig = RwSignal::new(String::new());
     let selected_idx = RwSignal::new(0usize);
-    let catalog = StoredValue::new(build_global_command_catalog());
 
     view! {
         <Show when=move || ctx.cmd_open.get()>
@@ -1434,27 +1495,25 @@ pub fn CommandPaletteModal() -> impl IntoView {
                             }
                             on:keydown=move |ev| {
                                 let key = ev.key();
+                                let items = build_global_command_catalog(ctx.auth.get_untracked().is_admin);
                                 if key == "Escape" {
                                     ctx.cmd_open.set(false);
                                 } else if key == "ArrowDown" {
                                     ev.prevent_default();
-                                    let len = catalog.with_value(|items| rank_commands(items, &query_sig.get()).len());
+                                    let len = rank_commands(&items, &query_sig.get()).len();
                                     if len > 0 {
                                         selected_idx.update(|i| *i = (*i + 1) % len);
                                     }
                                 } else if key == "ArrowUp" {
                                     ev.prevent_default();
-                                    let len = catalog.with_value(|items| rank_commands(items, &query_sig.get()).len());
+                                    let len = rank_commands(&items, &query_sig.get()).len();
                                     if len > 0 {
                                         selected_idx.update(|i| *i = if *i == 0 { len - 1 } else { *i - 1 });
                                     }
                                 } else if key == "Enter" {
                                     ev.prevent_default();
-                                    let chosen = catalog.with_value(|items| {
-                                        let ranked = rank_commands(items, &query_sig.get());
-                                        ranked.get(selected_idx.get()).map(|c| c.action_path.clone())
-                                    });
-                                    if let Some(target_path) = chosen {
+                                    let ranked = rank_commands(&items, &query_sig.get());
+                                    if let Some(target_path) = ranked.get(selected_idx.get()).map(|c| c.action_path.clone()) {
                                         query_sig.set(String::new());
                                         selected_idx.set(0);
                                         ctx.navigate(&target_path);
@@ -1479,61 +1538,60 @@ pub fn CommandPaletteModal() -> impl IntoView {
                         {move || {
                             let q = query_sig.get();
                             let active_i = selected_idx.get();
-                            catalog.with_value(|items| {
-                                let ranked = rank_commands(items, &q);
-                                if ranked.is_empty() {
-                                    view! {
-                                        <div style="padding:32px 16px;text-align:center;color:var(--wh-text-secondary);font-size:13px;">
-                                            "Không tìm thấy lệnh hoặc công cụ phù hợp."
-                                        </div>
-                                    }
-                                    .into_any()
-                                } else {
-                                    view! {
-                                        <div style="display:flex;flex-direction:column;gap:4px;">
-                                            {ranked
-                                                .into_iter()
-                                                .enumerate()
-                                                .map(|(idx, cmd)| {
-                                                    let action_path = cmd.action_path.clone();
-                                                    let title = cmd.title.clone();
-                                                    let subtitle = cmd.subtitle.clone();
-                                                    let category = cmd.category.clone();
-                                                    let is_sel = idx == active_i;
-                                                    view! {
-                                                        <button
-                                                            type="button"
-                                                            class="wh-nav-item"
-                                                            data-active=if is_sel { "true" } else { "false" }
-                                                            style="justify-content:space-between;padding:10px 13px;"
-                                                            on:mouseenter=move |_| selected_idx.set(idx)
-                                                            on:click=move |ev| {
-                                                                ev.stop_propagation();
-                                                                query_sig.set(String::new());
-                                                                selected_idx.set(0);
-                                                                ctx.navigate(&action_path);
-                                                            }
-                                                        >
-                                                            <div style="min-width:0;">
-                                                                <div style="font-weight:700;color:var(--wh-text-primary);font-size:13.5px;">
-                                                                    {title}
-                                                                </div>
-                                                                <div style="font-size:11.5px;color:var(--wh-text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-                                                                    {subtitle}
-                                                                </div>
-                                                            </div>
-                                                            <span class=if is_sel { "wh-badge wh-badge-orange" } else { "wh-badge" } style="flex-shrink:0;">
-                                                                {category}
-                                                            </span>
-                                                        </button>
-                                                    }
-                                                })
-                                                .collect_view()}
-                                        </div>
-                                    }
-                                    .into_any()
+                            let items = build_global_command_catalog(ctx.auth.get().is_admin);
+                            let ranked = rank_commands(&items, &q);
+                            if ranked.is_empty() {
+                                view! {
+                                    <div style="padding:32px 16px;text-align:center;color:var(--wh-text-secondary);font-size:13px;">
+                                        "Không tìm thấy lệnh hoặc công cụ phù hợp."
+                                    </div>
                                 }
-                            })
+                                .into_any()
+                            } else {
+                                view! {
+                                    <div style="display:flex;flex-direction:column;gap:4px;">
+                                        {ranked
+                                            .into_iter()
+                                            .enumerate()
+                                            .map(|(idx, cmd)| {
+                                                let action_path = cmd.action_path.clone();
+                                                let title = cmd.title.clone();
+                                                let subtitle = cmd.subtitle.clone();
+                                                let category = cmd.category.clone();
+                                                let is_sel = idx == active_i;
+                                                view! {
+                                                    <button
+                                                        type="button"
+                                                        class="wh-nav-item"
+                                                        data-active=if is_sel { "true" } else { "false" }
+                                                        style="justify-content:space-between;padding:10px 13px;"
+                                                        on:mouseenter=move |_| selected_idx.set(idx)
+                                                        on:click=move |ev| {
+                                                            ev.stop_propagation();
+                                                            query_sig.set(String::new());
+                                                            selected_idx.set(0);
+                                                            ctx.navigate(&action_path);
+                                                        }
+                                                    >
+                                                        <div style="min-width:0;">
+                                                            <div style="font-weight:700;color:var(--wh-text-primary);font-size:13.5px;">
+                                                                {title}
+                                                            </div>
+                                                            <div style="font-size:11.5px;color:var(--wh-text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                                                                {subtitle}
+                                                            </div>
+                                                        </div>
+                                                        <span class=if is_sel { "wh-badge wh-badge-orange" } else { "wh-badge" } style="flex-shrink:0;">
+                                                            {category}
+                                                        </span>
+                                                    </button>
+                                                }
+                                            })
+                                            .collect_view()}
+                                    </div>
+                                }
+                                .into_any()
+                            }
                         }}
                     </div>
 

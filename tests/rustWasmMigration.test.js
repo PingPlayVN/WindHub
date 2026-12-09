@@ -37,6 +37,9 @@ test('Compiled Leptos WebAssembly binary validates & exports mount_windhub_lepto
     'wh-mobile-drawer', // Mobile Slide-Over Navigation Drawer
     '/windhub-192.png', // Authentic WindHub brand logo asset
     'wh-logo-hub-pill', // Authentic Wind[hub] brand wordmark
+    'WINDHUB ADMIN CONSOLE', // Admin-only management & interactive web console
+    'SỐ CHUỖI HIỆN TẠI', // Current streak count replacing scheduled time on Locket ticket
+    'showStreakOnImage', // User toggle controlling streak count visibility on posted image
   ]) {
     assert.equal(
       wasmUtf8.includes(parityMarker),
@@ -70,6 +73,9 @@ test('Host Bridge preserves Auth Wallet Sync, Cloud Files KPI, PWA, Eruda, Share
     's.betBalance',
     'resetAppearance(',
     '#windhub-files-sdk-slot',
+    'export async function adminListUsersJson(',
+    'export async function adminExecuteCommandJson(',
+    'ensureAdminSession()',
   ]) {
     assert.equal(
       bridgeJs.includes(requiredBridgeSymbol),
@@ -77,6 +83,23 @@ test('Host Bridge preserves Auth Wallet Sync, Cloud Files KPI, PWA, Eruda, Share
       `src/host/bridge.js must preserve parity feature ${requiredBridgeSymbol}`,
     );
   }
+
+  const devToolsJs = readFileSync(path.resolve(ROOT, 'src', 'utils', 'devTools.js'), 'utf8');
+  assert.equal(
+    devToolsJs.includes('DevTools ready'),
+    false,
+    'src/utils/devTools.js must NOT print startup DevTools ready console banner',
+  );
+  assert.equal(
+    devToolsJs.includes('Gõ dev_help() hoặc get_money(50000) để cấp xu.'),
+    false,
+    'src/utils/devTools.js must NOT print get_money(50000) startup tip',
+  );
+  assert.equal(
+    devToolsJs.includes('hasAdminPrivilege()'),
+    true,
+    'src/utils/devTools.js must enforce admin privilege checks on global DevTools helpers',
+  );
 });
 
 test('V2 Pure Black x Vibrant Orange Design System & Playful Motion tokens are present', () => {

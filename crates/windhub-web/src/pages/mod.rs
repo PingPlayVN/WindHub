@@ -1,3 +1,4 @@
+pub mod admin;
 pub mod dashboard;
 pub mod extensions;
 pub mod settings;
