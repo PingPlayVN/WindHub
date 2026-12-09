@@ -1,4 +1,4 @@
-//! System Settings (`/settings`) — Theme, Subtle Glass, Motion, and Firebase Account Control.
+//! Playful Premium System Settings (`/settings`) — Pure Black × Vibrant Orange #FF6A00, Tactile Switches & Account Control.
 
 use crate::{
     bridge::{set_theme_settings, sign_in_google, sign_out_user},
@@ -31,55 +31,69 @@ pub fn SettingsPage() -> impl IntoView {
     };
 
     view! {
-        <div style="max-width:860px;display:flex;flex-direction:column;gap:20px;">
-            <div>
-                <span class="wh-badge wh-badge-orange">"SYSTEM PREFERENCES"</span>
-                <h1 style="margin:8px 0 4px;font-size:20px;font-weight:700;letter-spacing:-0.02em;">
+        <div style="max-width:880px;display:flex;flex-direction:column;gap:20px;">
+            <div class="wh-stagger" style="--i:0;">
+                <span class="wh-badge wh-badge-solid-orange">
+                    <Icon name="sliders" size=11 />
+                    <span>"SYSTEM PREFERENCES"</span>
+                </span>
+                <h1 style="margin:9px 0 4px;font-family:var(--wh-font-display);font-size:22px;font-weight:800;letter-spacing:-0.025em;">
                     "Cài đặt hệ thống"
                 </h1>
-                <p style="margin:0;color:var(--wh-text-secondary);font-size:13px;">
-                    "Quản lý chủ đề màu sắc Obsidian/Orange, độ trong suốt thanh điều hướng, chuyển động giao diện và tài khoản đồng bộ."
+                <p style="margin:0;color:var(--wh-text-secondary);font-size:13.5px;">
+                    "Quản lý chủ đề màu sắc Đen Tuyền #000000 × Cam Rực #FF6A00, độ trong suốt thanh tiêu đề, chuyển động đàn hồi và tài khoản đồng bộ."
                 </p>
             </div>
 
             {/* 1. Theme & Surface */}
-            <section class="wh-card" style="padding:20px;display:flex;flex-direction:column;gap:16px;">
-                <div style="border-bottom:1px solid var(--wh-border-subtle);padding-bottom:12px;">
-                    <h2 style="margin:0;font-size:14.5px;font-weight:600;">"Chủ đề & Bề mặt hiển thị"</h2>
-                    <p style="margin:4px 0 0;font-size:12px;color:var(--wh-text-secondary);">
+            <section class="wh-card wh-stagger" style="--i:1;padding:22px;display:flex;flex-direction:column;gap:18px;">
+                <div style="border-bottom:1px solid var(--wh-border-subtle);padding-bottom:13px;">
+                    <h2 style="margin:0;font-size:15.5px;font-weight:800;">"Chủ đề & Bề mặt hiển thị"</h2>
+                    <p style="margin:4px 0 0;font-size:12.5px;color:var(--wh-text-secondary);">
                         "Đồng bộ tức thì trên toàn bộ không gian làm việc và lưu cục bộ trong trình duyệt."
                     </p>
                 </div>
 
-                <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:10px;">
+                <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(210px, 1fr));gap:12px;">
                     {[
-                        ("dark", "Obsidian Dark", "Nền đen #111214 & điểm nhấn cam #F07832"),
-                        ("light", "Architectural Light", "Nền giấy sáng #F5F5F3 & mực đen sắc nét"),
-                        ("system", "Theo thiết bị", "Tự động chuyển theo cài đặt hệ điều hành"),
+                        ("dark", "Pure Black × Orange", "Nền đen tuyền #000000 & cam thương hiệu #FF6A00", "#000000", "#ff6a00"),
+                        ("light", "Crisp Light × Orange", "Nền sáng sắc nét #FAFAFA & điểm nhấn cam #FF6A00", "#fafafa", "#ff6a00"),
+                        ("system", "Đồng bộ Thiết bị", "Tự động chuyển theo giao diện hệ điều hành", "#171717", "#ff8a24"),
                     ]
                     .into_iter()
-                    .map(|(mode, title, desc)| {
+                    .map(|(mode, title, desc, bg_swatch, accent_swatch)| {
                         view! {
                             <button
                                 type="button"
+                                class="wh-card-interactive"
                                 on:click=move |_| apply_mode(mode)
                                 style=move || {
                                     let active = ctx.theme.get().theme_mode == mode;
                                     format!(
-                                        "text-align:left;padding:13px 14px;border-radius:var(--wh-radius-md);cursor:pointer;background:{};border:1px solid {};color:var(--wh-text-primary);",
-                                        if active { "var(--wh-accent-subtle)" } else { "var(--wh-bg-canvas)" },
-                                        if active { "var(--wh-accent)" } else { "var(--wh-border-default)" }
+                                        "text-align:left;padding:15px 16px;border-radius:var(--wh-radius-md);cursor:pointer;background:{};border:1.5px solid {};color:var(--wh-text-primary);display:flex;flex-direction:column;gap:10px;",
+                                        if active { "var(--wh-orange-soft)" } else { "var(--wh-elevated-black)" },
+                                        if active { "var(--wh-orange)" } else { "var(--wh-border-default)" }
                                     )
                                 }
                             >
-                                <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
-                                    <span style="font-weight:600;font-size:13px;">{title}</span>
+                                <div style="display:flex;align-items:center;justify-content:space-between;">
+                                    <div style="display:inline-flex;align-items:center;gap:6px;">
+                                        <span style=format!("width:18px;height:18px;border-radius:6px;background:{};border:1px solid rgba(255,255,255,0.22);display:inline-block;", bg_swatch) />
+                                        <span style=format!("width:18px;height:18px;border-radius:6px;background:{};display:inline-block;", accent_swatch) />
+                                    </div>
                                     <Show when=move || ctx.theme.get().theme_mode == mode>
-                                        <span style="color:var(--wh-accent);"><Icon name="check" size=14 /></span>
+                                        <span class="wh-badge wh-badge-solid-orange">
+                                            <Icon name="check" size=11 />
+                                            <span>"ĐANG DÙNG"</span>
+                                        </span>
                                     </Show>
                                 </div>
-                                <div style="font-size:11.5px;color:var(--wh-text-secondary);line-height:1.45;">
-                                    {desc}
+
+                                <div>
+                                    <div style="font-weight:800;font-size:13.5px;margin-bottom:3px;">{title}</div>
+                                    <div style="font-size:11.5px;color:var(--wh-text-secondary);line-height:1.48;">
+                                        {desc}
+                                    </div>
                                 </div>
                             </button>
                         }
@@ -87,58 +101,64 @@ pub fn SettingsPage() -> impl IntoView {
                     .collect_view()}
                 </div>
 
-                <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding-top:6px;">
+                <div class="wh-surface-inset" style="padding:14px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
                     <div>
-                        <div style="font-weight:600;font-size:13px;">"Hiệu ứng kính mờ tinh tế (Subtle Glass)"</div>
+                        <div style="font-weight:800;font-size:13.5px;">"Hiệu ứng kính mờ thanh tiêu đề (Subtle Glass)"</div>
                         <div style="font-size:12px;color:var(--wh-text-secondary);">
-                            "Áp dụng lớp lọc mờ nhẹ trên thanh tiêu đề trên cùng và thanh điều hướng di động."
+                            "Áp dụng lớp lọc mờ nhẹ trên thanh điều hướng trên cùng khi cuộn trang."
                         </div>
                     </div>
                     <button
                         type="button"
-                        class=move || if ctx.theme.get().liquid_glass { "wh-btn wh-btn-primary" } else { "wh-btn" }
+                        role="switch"
+                        class="wh-switch"
+                        aria-label="Hiệu ứng kính mờ thanh tiêu đề"
+                        attr:aria-checked=move || if ctx.theme.get().liquid_glass { "true" } else { "false" }
+                        attr:data-checked=move || if ctx.theme.get().liquid_glass { "true" } else { "false" }
                         on:click=toggle_glass
                     >
-                        {move || if ctx.theme.get().liquid_glass { "Đang bật" } else { "Đang tắt" }}
+                        <span class="wh-switch-thumb" />
                     </button>
                 </div>
 
-                <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--wh-border-subtle);padding-top:14px;">
+                <div class="wh-surface-inset" style="padding:14px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
                     <div>
-                        <div style="font-weight:600;font-size:13px;">"Mức độ chuyển động (Motion)"</div>
+                        <div style="font-weight:800;font-size:13.5px;">"Phản hồi chuyển động đàn hồi (Playful Spring Motion)"</div>
                         <div style="font-size:12px;color:var(--wh-text-secondary);">
-                            "Giảm thiểu chuyển động để tối ưu tốc độ phản hồi trên thiết bị cấu hình thấp."
+                            "Tùy chọn độ nảy vật lý của nút bấm, thẻ Bento và cửa sổ nổi."
                         </div>
                     </div>
-                    <div style="display:flex;gap:6px;">
+                    <div class="wh-tabs">
                         <button
                             type="button"
-                            class=move || if ctx.theme.get().motion_level != "reduced" { "wh-btn wh-btn-primary wh-btn-sm" } else { "wh-btn wh-btn-sm" }
-                            on:click=move |_| set_motion("full")
+                            class="wh-tab"
+                            attr:data-active=move || if ctx.theme.get().motion_level != "reduced" { "true" } else { "false" }
+                            on:click=move |_| set_motion("standard")
                         >
-                            "Tiêu chuẩn"
+                            "Đàn hồi tiêu chuẩn"
                         </button>
                         <button
                             type="button"
-                            class=move || if ctx.theme.get().motion_level == "reduced" { "wh-btn wh-btn-primary wh-btn-sm" } else { "wh-btn wh-btn-sm" }
+                            class="wh-tab"
+                            attr:data-active=move || if ctx.theme.get().motion_level == "reduced" { "true" } else { "false" }
                             on:click=move |_| set_motion("reduced")
                         >
-                            "Tối giản"
+                            "Giảm chuyển động"
                         </button>
                     </div>
                 </div>
             </section>
 
             {/* 2. Firebase Account & Security */}
-            <section class="wh-card" style="padding:20px;display:flex;flex-direction:column;gap:14px;">
+            <section class="wh-card wh-stagger" style="--i:2;padding:22px;display:flex;flex-direction:column;gap:14px;">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
                     <div>
-                        <h2 style="margin:0;font-size:14.5px;font-weight:600;">"Tài khoản WindHub & Xác thực"</h2>
-                        <p style="margin:4px 0 0;font-size:12px;color:var(--wh-text-secondary);">
+                        <h2 style="margin:0;font-size:15.5px;font-weight:800;">"Tài khoản WindHub & Xác thực"</h2>
+                        <p style="margin:4px 0 0;font-size:12.5px;color:var(--wh-text-secondary);">
                             "Dùng chung phiên Firebase Authentication cho Quản lý Tệp, Locket Auto Streak và Khu vực Giải trí."
                         </p>
                     </div>
-                    <span class="wh-badge">"Firebase Auth"</span>
+                    <span class="wh-badge wh-badge-orange">"Firebase Auth"</span>
                 </div>
 
                 {move || {
@@ -146,14 +166,26 @@ pub fn SettingsPage() -> impl IntoView {
                     if auth.signed_in {
                         view! {
                             <div
-                                style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px;border-radius:var(--wh-radius-sm);background:var(--wh-bg-canvas);border:1px solid var(--wh-border-default);"
+                                class="wh-surface-inset"
+                                style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:15px 16px;"
                             >
-                                <div>
-                                    <div style="font-weight:600;font-size:13.5px;color:var(--wh-text-primary);">
-                                        {if auth.display_name.is_empty() { "Người dùng WindHub".to_string() } else { auth.display_name.clone() }}
-                                    </div>
-                                    <div class="wh-mono" style="font-size:11.5px;color:var(--wh-text-secondary);">
-                                        {auth.email}
+                                <div style="display:flex;align-items:center;gap:11px;">
+                                    <span class="wh-brand-mark">
+                                        {auth
+                                            .display_name
+                                            .chars()
+                                            .next()
+                                            .unwrap_or('W')
+                                            .to_uppercase()
+                                            .to_string()}
+                                    </span>
+                                    <div>
+                                        <div style="font-weight:800;font-size:14px;color:var(--wh-text-primary);">
+                                            {if auth.display_name.is_empty() { "Người dùng WindHub".to_string() } else { auth.display_name.clone() }}
+                                        </div>
+                                        <div class="wh-mono" style="font-size:11.5px;color:var(--wh-text-secondary);">
+                                            {auth.email}
+                                        </div>
                                     </div>
                                 </div>
 
@@ -178,9 +210,10 @@ pub fn SettingsPage() -> impl IntoView {
                     } else {
                         view! {
                             <div
-                                style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px;border-radius:var(--wh-radius-sm);background:var(--wh-bg-canvas);border:1px solid var(--wh-border-default);"
+                                class="wh-surface-inset"
+                                style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:15px 16px;"
                             >
-                                <span style="font-size:12.5px;color:var(--wh-text-secondary);">
+                                <span style="font-size:13px;color:var(--wh-text-secondary);">
                                     "Bạn chưa đăng nhập tài khoản Google."
                                 </span>
                                 <button
@@ -191,7 +224,7 @@ pub fn SettingsPage() -> impl IntoView {
                                             match sign_in_google().await {
                                                 Ok(snap) => {
                                                     ctx.auth.set(snap);
-                                                    ctx.toast("success", "Đăng nhập Google thành công.");
+                                                    ctx.toast("success", "Đăng nhập Google thành công!");
                                                 }
                                                 Err(e) => ctx.toast("error", e),
                                             }

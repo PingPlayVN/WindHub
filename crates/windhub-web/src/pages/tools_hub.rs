@@ -1,4 +1,4 @@
-//! Commercial Tools Hub (`/tools`) & Native Rust/WASM Tool Workspaces:
+//! Playful Premium Tools Hub (`/tools`) & Native Rust/WASM Tool Workspaces:
 //! 1. Casio fx-580VN X Spell (`windhub_core::casio`)
 //! 2. Image -> ASCII Studio (`windhub_core::ascii`)
 //! 3. Vocabulary Practice (`windhub_core::vocab`, localStorage-compatible)
@@ -101,64 +101,66 @@ pub fn ToolsHubPage() -> impl IntoView {
     };
 
     view! {
-        <div style="display:flex;flex-direction:column;gap:22px;">
+        <div style="display:flex;flex-direction:column;gap:20px;">
             <Show
                 when=move || active_tool.get().is_some()
                 fallback=move || {
                     view! {
                         <div style="display:flex;flex-direction:column;gap:18px;">
                             <div
-                                class="wh-card"
-                                style="padding:20px 22px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;"
+                                class="wh-card wh-stagger"
+                                style="--i:0;padding:22px 24px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;border-color:var(--wh-orange-border);"
                             >
-                                <div>
-                                    <span class="wh-badge wh-badge-orange">"WASM UTILITY SUITE"</span>
-                                    <h1 style="margin:8px 0 4px;font-size:20px;font-weight:700;letter-spacing:-0.02em;">
+                                <div style="max-width:640px;">
+                                    <span class="wh-badge wh-badge-solid-orange">
+                                        <Icon name="zap" size=11 />
+                                        <span>"WASM UTILITY SUITE"</span>
+                                    </span>
+                                    <h1 style="margin:9px 0 5px;font-family:var(--wh-font-display);font-size:22px;font-weight:800;letter-spacing:-0.025em;">
                                         "Trung tâm Công cụ Kỹ thuật & Đồ họa"
                                     </h1>
-                                    <p style="margin:0;color:var(--wh-text-secondary);font-size:13px;">
+                                    <p style="margin:0;color:var(--wh-text-secondary);font-size:13.5px;line-height:1.58;">
                                         "Toàn bộ thuật toán biên dịch mã hex, xử lý điểm ảnh và chấm điểm từ vựng vận hành 100% cục bộ trên nhân Rust WebAssembly."
                                     </p>
                                 </div>
 
-                                <div style="min-width:240px;">
+                                <div style="min-width:250px;">
                                     <input
                                         type="search"
                                         class="wh-input"
-                                        placeholder="Lọc nhanh công cụ..."
+                                        placeholder="Tìm nhanh công cụ..."
                                         prop:value=move || search_q.get()
                                         on:input=move |ev| search_q.set(event_target_value(&ev))
                                     />
                                 </div>
                             </div>
 
-                            {/* Category Tabs */}
-                            <div style="display:flex;flex-wrap:wrap;gap:6px;">
-                                {[
-                                    ("all", "Tất cả công cụ"),
-                                    ("hardware", "Kỹ thuật & Máy tính"),
-                                    ("graphics", "Đồ họa & Ký tự"),
-                                    ("language", "Học tập & Ngôn ngữ"),
-                                ]
-                                .into_iter()
-                                .map(|(id, label)| {
-                                    view! {
-                                        <button
-                                            type="button"
-                                            class=move || {
-                                                if filter_cat.get() == id {
-                                                    "wh-btn wh-btn-primary wh-btn-sm"
-                                                } else {
-                                                    "wh-btn wh-btn-sm"
-                                                }
-                                            }
-                                            on:click=move |_| filter_cat.set(id.to_string())
-                                        >
-                                            {label}
-                                        </button>
-                                    }
-                                })
-                                .collect_view()}
+                            {/* Segmented Pill Category Tabs */}
+                            <div>
+                                <div class="wh-tabs" role="tablist" aria-label="Danh mục công cụ">
+                                    {[
+                                        ("all", "Tất cả công cụ"),
+                                        ("hardware", "Kỹ thuật & Máy tính"),
+                                        ("graphics", "Đồ họa & Ký tự"),
+                                        ("language", "Học tập & Ngôn ngữ"),
+                                    ]
+                                    .into_iter()
+                                    .map(|(id, label)| {
+                                        view! {
+                                            <button
+                                                type="button"
+                                                role="tab"
+                                                class="wh-tab"
+                                                attr:aria-selected=move || if filter_cat.get() == id { "true" } else { "false" }
+                                                attr:data-active=move || if filter_cat.get() == id { "true" } else { "false" }
+                                                on:click=move |_| filter_cat.set(id.to_string())
+                                            >
+                                                {label}
+                                            </button>
+                                        }
+                                    })
+                                    .collect_view()}
+                                </div>
                             </div>
 
                             {/* Tool Cards Grid */}
@@ -174,7 +176,8 @@ pub fn ToolsHubPage() -> impl IntoView {
                                                     || t.title.to_lowercase().contains(&q)
                                                     || t.subtitle.to_lowercase().contains(&q))
                                         })
-                                        .map(|t| {
+                                        .enumerate()
+                                        .map(|(idx, t)| {
                                             let id = t.id;
                                             let title = t.title;
                                             let subtitle = t.subtitle;
@@ -184,40 +187,47 @@ pub fn ToolsHubPage() -> impl IntoView {
                                             let icon = t.icon;
                                             view! {
                                                 <article
-                                                    class="wh-card wh-card-interactive"
-                                                    style="padding:20px;display:flex;flex-direction:column;justify-content:space-between;gap:16px;"
+                                                    class="wh-card wh-card-interactive wh-stagger"
+                                                    style=format!("--i:{};padding:22px;display:flex;flex-direction:column;justify-content:space-between;gap:18px;", idx + 1)
+                                                    on:click=move |_| open_workspace(id, title, cat_label)
                                                 >
-                                                    <div style="display:flex;flex-direction:column;gap:12px;">
+                                                    <div style="display:flex;flex-direction:column;gap:14px;">
                                                         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                                                            <span
-                                                                style="width:36px;height:36px;border-radius:var(--wh-radius-sm);background:var(--wh-accent-subtle);border:1px solid var(--wh-accent-border);color:var(--wh-accent);display:inline-flex;align-items:center;justify-content:center;"
-                                                            >
-                                                                <Icon name=icon size=17 />
+                                                            <span class="wh-icon-emblem">
+                                                                <Icon name=icon size=19 />
                                                             </span>
                                                             <span class="wh-badge wh-badge-orange">{badge}</span>
                                                         </div>
 
                                                         <div>
-                                                            <div class="wh-mono" style="font-size:10.5px;color:var(--wh-text-muted);text-transform:uppercase;">
+                                                            <div class="wh-mono" style="font-size:10.5px;font-weight:700;color:var(--wh-orange);text-transform:uppercase;letter-spacing:0.05em;">
                                                                 {cat_label}
                                                             </div>
-                                                            <h2 style="margin:3px 0 6px;font-size:16px;font-weight:700;color:var(--wh-text-primary);">
-                                                                {title}
-                                                            </h2>
-                                                            <p style="margin:0;font-size:12.5px;color:var(--wh-text-secondary);line-height:1.55;">
+                                                            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 7px;">
+                                                                <h2 style="margin:0;font-size:16.5px;font-weight:800;color:var(--wh-text-primary);">
+                                                                    {title}
+                                                                </h2>
+                                                                <span class="wh-arrow-hint">
+                                                                    <Icon name="arrow-up-right" size=16 />
+                                                                </span>
+                                                            </div>
+                                                            <p style="margin:0;font-size:12.5px;color:var(--wh-text-secondary);line-height:1.58;">
                                                                 {subtitle}
                                                             </p>
                                                         </div>
                                                     </div>
 
-                                                    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--wh-border-subtle);padding-top:12px;">
-                                                        <span class="wh-mono" style="font-size:11px;color:var(--wh-text-muted);">
+                                                    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--wh-border-subtle);padding-top:13px;">
+                                                        <span class="wh-mono" style="font-size:11px;font-weight:600;color:var(--wh-text-secondary);">
                                                             {runtime}
                                                         </span>
                                                         <button
                                                             type="button"
                                                             class="wh-btn wh-btn-primary wh-btn-sm"
-                                                            on:click=move |_| open_workspace(id, title, cat_label)
+                                                            on:click=move |ev| {
+                                                                ev.stop_propagation();
+                                                                open_workspace(id, title, cat_label);
+                                                            }
                                                         >
                                                             <span>"Mở công cụ"</span>
                                                             <Icon name="arrow-up-right" size=13 />
@@ -236,7 +246,7 @@ pub fn ToolsHubPage() -> impl IntoView {
                 {move || {
                     let current = active_tool.get().unwrap_or_default();
                     view! {
-                        <div style="display:flex;flex-direction:column;gap:16px;">
+                        <div class="wh-page-enter" style="display:flex;flex-direction:column;gap:16px;">
                             <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
                                 <button
                                     type="button"
@@ -249,7 +259,10 @@ pub fn ToolsHubPage() -> impl IntoView {
                                     <Icon name="chevron-left" size=14 />
                                     <span>"Quay lại danh mục Công cụ"</span>
                                 </button>
-                                <span class="wh-badge wh-badge-success">"RUST WEBASSEMBLY ENGINE"</span>
+                                <span class="wh-badge wh-badge-solid-orange">
+                                    <Icon name="cpu" size=11 />
+                                    <span>"RUST WEBASSEMBLY ENGINE"</span>
+                                </span>
                             </div>
 
                             {match current.as_str() {
@@ -276,6 +289,7 @@ fn CasioSpellWorkspace() -> impl IntoView {
     let mode = RwSignal::new("var".to_string()); // "var" | "inj"
     let single_input = RwSignal::new("VIỆT NAM 2026".to_string());
     let multi_input = RwSignal::new("WINDHUB RUST\nCASIO 580VN X\nCLASSWIZ WASM".to_string());
+    let copied_flash = RwSignal::new(false);
 
     let compiled = Memo::new(move |_| {
         if mode.get() == "inj" {
@@ -292,37 +306,52 @@ fn CasioSpellWorkspace() -> impl IntoView {
     });
 
     view! {
-        <div class="wh-card" style="padding:20px;display:flex;flex-direction:column;gap:18px;">
-            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--wh-border-subtle);padding-bottom:14px;">
+        <div class="wh-card" style="padding:22px;display:flex;flex-direction:column;gap:18px;">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;border-bottom:1px solid var(--wh-border-subtle);padding-bottom:16px;">
                 <div>
-                    <div style="display:flex;align-items:center;gap:8px;">
-                        <h2 style="margin:0;font-size:18px;font-weight:700;">"Casio fx-580VN X Spell Compiler"</h2>
-                        <span class="wh-badge wh-badge-orange">"0xEA30 · 0xE9E0"</span>
+                    <div style="display:flex;align-items:center;gap:9px;">
+                        <span class="wh-icon-emblem" style="width:36px;height:36px;">
+                            <Icon name="calculator" size=17 />
+                        </span>
+                        <div>
+                            <div style="display:flex;align-items:center;gap:8px;">
+                                <h2 style="margin:0;font-size:18px;font-weight:800;">"Casio fx-580VN X Spell Compiler"</h2>
+                                <span class="wh-badge wh-badge-orange">"0xEA30 · 0xE9E0"</span>
+                            </div>
+                            <p style="margin:3px 0 0;font-size:12.5px;color:var(--wh-text-secondary);">
+                                "Biên dịch chuỗi chữ tiếng Việt có dấu sang biến tràn Basic Overflow (A, B, C) hoặc khối bộ nhớ QuickCPY++ 4/8 dòng."
+                            </p>
+                        </div>
                     </div>
-                    <p style="margin:4px 0 0;font-size:12.5px;color:var(--wh-text-secondary);">
-                        "Biên dịch chuỗi chữ tiếng Việt có dấu sang biến tràn Basic Overflow (A, B, C) hoặc khối bộ nhớ QuickCPY++ 4/8 dòng."
-                    </p>
                 </div>
 
-                <div style="display:flex;gap:6px;">
+                <div class="wh-tabs">
                     <button
                         type="button"
-                        class=move || if mode.get() == "var" { "wh-btn wh-btn-primary wh-btn-sm" } else { "wh-btn wh-btn-sm" }
-                        on:click=move |_| mode.set("var".to_string())
+                        class="wh-tab"
+                        attr:data-active=move || if mode.get() == "var" { "true" } else { "false" }
+                        on:click=move |_| {
+                            mode.set("var".to_string());
+                            copied_flash.set(false);
+                        }
                     >
-                        "Basic Overflow (1 dòng · 17 ký tự)"
+                        "Basic Overflow (17 ký tự)"
                     </button>
                     <button
                         type="button"
-                        class=move || if mode.get() == "inj" { "wh-btn wh-btn-primary wh-btn-sm" } else { "wh-btn wh-btn-sm" }
-                        on:click=move |_| mode.set("inj".to_string())
+                        class="wh-tab"
+                        attr:data-active=move || if mode.get() == "inj" { "true" } else { "false" }
+                        on:click=move |_| {
+                            mode.set("inj".to_string());
+                            copied_flash.set(false);
+                        }
                     >
-                        "QuickCPY++ (Tối đa 8 dòng)"
+                        "QuickCPY++ (8 dòng)"
                     </button>
                 </div>
             </div>
 
-            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(300px, 1fr));gap:16px;align-items:start;">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(310px, 1fr));gap:16px;align-items:start;">
                 {/* Input Panel */}
                 <div style="display:flex;flex-direction:column;gap:12px;">
                     <Show
@@ -330,31 +359,37 @@ fn CasioSpellWorkspace() -> impl IntoView {
                         fallback=move || {
                             view! {
                                 <label style="display:flex;flex-direction:column;gap:6px;">
-                                    <span style="font-size:12px;font-weight:600;">"Nhập tối đa 8 dòng (mỗi dòng tối đa 17 ký tự)"</span>
+                                    <span style="font-size:12.5px;font-weight:700;">"Nhập tối đa 8 dòng (mỗi dòng tối đa 17 ký tự)"</span>
                                     <textarea
-                                        class="wh-textarea wh-mono"
+                                        class=move || if !compiled.get().is_valid { "wh-textarea wh-mono wh-input-error" } else { "wh-textarea wh-mono" }
                                         rows=5
                                         prop:value=move || multi_input.get()
-                                        on:input=move |ev| multi_input.set(event_target_value(&ev))
+                                        on:input=move |ev| {
+                                            multi_input.set(event_target_value(&ev));
+                                            copied_flash.set(false);
+                                        }
                                     />
                                 </label>
                             }
                         }
                     >
                         <label style="display:flex;flex-direction:column;gap:6px;">
-                            <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:600;">
+                            <div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;">
                                 <span>"Nội dung hiển thị trên màn hình Casio"</span>
-                                <span class="wh-mono" style="color:var(--wh-accent);">
+                                <span class="wh-mono" style="color:var(--wh-orange);">
                                     {move || format!("{}/17 ký tự", single_input.get().trim().chars().count())}
                                 </span>
                             </div>
                             <input
                                 type="text"
-                                class="wh-input wh-mono"
-                                maxlength=17
+                                class=move || if !compiled.get().is_valid { "wh-input wh-mono wh-input-error" } else { "wh-input wh-mono" }
+                                maxlength=20
                                 placeholder="Nhập tối đa 17 ký tự..."
                                 prop:value=move || single_input.get()
-                                on:input=move |ev| single_input.set(event_target_value(&ev))
+                                on:input=move |ev| {
+                                    single_input.set(event_target_value(&ev));
+                                    copied_flash.set(false);
+                                }
                             />
                         </label>
                     </Show>
@@ -363,7 +398,7 @@ fn CasioSpellWorkspace() -> impl IntoView {
                         let res = compiled.get();
                         if !res.is_valid {
                             view! {
-                                <div style="padding:12px;border-radius:var(--wh-radius-sm);background:var(--wh-danger-subtle);border:1px solid var(--wh-danger);color:var(--wh-danger);font-size:12.5px;">
+                                <div style="padding:12px 14px;border-radius:var(--wh-radius-sm);background:var(--wh-danger-soft);border:1.5px solid var(--wh-danger);color:var(--wh-danger);font-size:12.5px;font-weight:700;">
                                     {res.error}
                                 </div>
                             }
@@ -371,45 +406,49 @@ fn CasioSpellWorkspace() -> impl IntoView {
                         } else {
                             let raw_copy = res.raw_terminal_output.clone();
                             view! {
-                                <div style="display:flex;flex-direction:column;gap:10px;">
-                                    <div style="padding:12px;border-radius:var(--wh-radius-sm);background:var(--wh-bg-canvas);border:1px solid var(--wh-border-default);">
-                                        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-                                            <span class="wh-mono" style="font-size:11px;color:var(--wh-text-muted);">
-                                                {format!("OFFSET: {} · PREVIEW 17-CELL LCD", res.address)}
+                                <div style="display:flex;flex-direction:column;gap:12px;">
+                                    <div class="wh-surface-inset" style="padding:14px;">
+                                        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px;">
+                                            <span class="wh-mono" style="font-size:11px;font-weight:700;color:var(--wh-text-secondary);">
+                                                {format!("OFFSET: {} · MÀN HÌNH 17 Ô", res.address)}
                                             </span>
                                             <button
                                                 type="button"
-                                                class="wh-btn wh-btn-sm"
+                                                class=move || if copied_flash.get() { "wh-btn wh-btn-primary wh-btn-sm wh-celebrate" } else { "wh-btn wh-btn-primary wh-btn-sm" }
                                                 on:click=move |_| {
                                                     copy_to_clipboard(&raw_copy);
-                                                    ctx.toast("success", "Đã sao chép toàn bộ hướng dẫn mã máy Casio.");
+                                                    copied_flash.set(true);
+                                                    ctx.toast("success", "Đã sao chép toàn bộ hướng dẫn mã máy Casio!");
                                                 }
                                             >
-                                                <Icon name="copy" size=13 />
-                                                <span>"Sao chép lệnh"</span>
+                                                {move || if copied_flash.get() {
+                                                    view! { <><Icon name="check" size=13 /><span>"Đã sao chép!"</span></> }.into_any()
+                                                } else {
+                                                    view! { <><Icon name="copy" size=13 /><span>"Sao chép lệnh"</span></> }.into_any()
+                                                }}
                                             </button>
                                         </div>
                                         <pre
                                             class="wh-mono"
-                                            style="margin:0;padding:10px;border-radius:var(--wh-radius-xs);background:#172219;color:#b8e994;font-size:13px;overflow-x:auto;border:1px solid rgba(184,233,148,0.2);"
+                                            style="margin:0;padding:12px 14px;border-radius:var(--wh-radius-sm);background:var(--wh-pure-black);color:var(--wh-orange-secondary);font-weight:700;font-size:14px;letter-spacing:0.06em;overflow-x:auto;border:1.5px solid var(--wh-orange-border);"
                                         >
                                             {res.str_display}
                                         </pre>
                                     </div>
 
                                     <Show when=move || !compiled.get().breakdown.is_empty()>
-                                        <div style="border:1px solid var(--wh-border-default);border-radius:var(--wh-radius-sm);overflow:hidden;">
-                                            <div style="padding:8px 12px;background:var(--wh-bg-elevated);font-size:11.5px;font-weight:600;">
+                                        <div style="border:1.5px solid var(--wh-border-default);border-radius:var(--wh-radius-md);overflow:hidden;background:var(--wh-elevated-black);">
+                                            <div style="padding:9px 13px;background:var(--wh-elevated-surface);font-size:12px;font-weight:800;border-bottom:1px solid var(--wh-border-subtle);">
                                                 "Bảng phân rã Byte Hex & Phím bấm (17 ô màn hình)"
                                             </div>
                                             <div style="max-height:240px;overflow-y:auto;">
                                                 <table style="width:100%;border-collapse:collapse;font-size:11.5px;">
                                                     <thead>
-                                                        <tr style="border-bottom:1px solid var(--wh-border-subtle);text-align:left;color:var(--wh-text-muted);">
-                                                            <th style="padding:6px 10px;">"Ký tự"</th>
-                                                            <th style="padding:6px 10px;">"Hex"</th>
-                                                            <th style="padding:6px 10px;">"Nguồn"</th>
-                                                            <th style="padding:6px 10px;">"Tổ hợp phím"</th>
+                                                        <tr style="border-bottom:1px solid var(--wh-border-subtle);text-align:left;color:var(--wh-text-secondary);">
+                                                            <th style="padding:7px 11px;">"Ký tự"</th>
+                                                            <th style="padding:7px 11px;">"Hex"</th>
+                                                            <th style="padding:7px 11px;">"Nguồn"</th>
+                                                            <th style="padding:7px 11px;">"Tổ hợp phím"</th>
                                                         </tr>
                                                     </thead>
                                                     <tbody>
@@ -420,14 +459,14 @@ fn CasioSpellWorkspace() -> impl IntoView {
                                                             .map(|b| {
                                                                 view! {
                                                                     <tr style="border-bottom:1px solid var(--wh-border-subtle);">
-                                                                        <td class="wh-mono" style="padding:5px 10px;font-weight:700;">
+                                                                        <td class="wh-mono" style="padding:6px 11px;font-weight:800;color:var(--wh-text-primary);">
                                                                             {if b.ch == " " { "␣".to_string() } else { b.ch }}
                                                                         </td>
-                                                                        <td class="wh-mono" style="padding:5px 10px;color:var(--wh-accent);">
+                                                                        <td class="wh-mono" style="padding:6px 11px;font-weight:700;color:var(--wh-orange);">
                                                                             {b.hex}
                                                                         </td>
-                                                                        <td style="padding:5px 10px;">{b.source}</td>
-                                                                        <td class="wh-mono" style="padding:5px 10px;color:var(--wh-text-secondary);">
+                                                                        <td style="padding:6px 11px;color:var(--wh-text-secondary);">{b.source}</td>
+                                                                        <td class="wh-mono" style="padding:6px 11px;color:var(--wh-text-primary);">
                                                                             {b.button}
                                                                         </td>
                                                                     </tr>
@@ -455,9 +494,10 @@ fn CasioSpellWorkspace() -> impl IntoView {
                             .map(|s| {
                                 view! {
                                     <div
-                                        style="padding:12px 14px;border-radius:var(--wh-radius-sm);background:var(--wh-bg-canvas);border:1px solid var(--wh-border-default);display:flex;flex-direction:column;gap:6px;"
+                                        class="wh-surface-inset"
+                                        style="padding:13px 15px;display:flex;flex-direction:column;gap:7px;"
                                     >
-                                        <div style="font-weight:700;font-size:12.5px;color:var(--wh-accent);">
+                                        <div style="font-weight:800;font-size:13px;color:var(--wh-orange);">
                                             {s.title}
                                         </div>
                                         <div style="font-size:12px;color:var(--wh-text-secondary);">
@@ -465,7 +505,7 @@ fn CasioSpellWorkspace() -> impl IntoView {
                                         </div>
                                         <pre
                                             class="wh-mono"
-                                            style="margin:2px 0 0;padding:8px 10px;border-radius:var(--wh-radius-xs);background:var(--wh-bg-surface);border:1px solid var(--wh-border-subtle);font-size:11.5px;white-space:pre-wrap;word-break:break-word;color:var(--wh-text-primary);"
+                                            style="margin:2px 0 0;padding:9px 11px;border-radius:var(--wh-radius-xs);background:var(--wh-pure-black);border:1px solid var(--wh-border-default);font-size:11.5px;white-space:pre-wrap;word-break:break-word;color:var(--wh-text-primary);"
                                         >
                                             {s.keys}
                                         </pre>
@@ -473,7 +513,7 @@ fn CasioSpellWorkspace() -> impl IntoView {
                                             view! {
                                                 <pre
                                                     class="wh-mono"
-                                                    style="margin:0;padding:8px 10px;border-radius:var(--wh-radius-xs);background:var(--wh-bg-elevated);font-size:11px;white-space:pre-wrap;color:var(--wh-text-secondary);"
+                                                    style="margin:0;padding:8px 10px;border-radius:var(--wh-radius-xs);background:var(--wh-card-surface);font-size:11px;white-space:pre-wrap;color:var(--wh-text-secondary);"
                                                 >
                                                     {s.ways_to_input.join("\n")}
                                                 </pre>
@@ -510,9 +550,9 @@ fn build_procedural_demo_rgba(width: usize, height: usize) -> Vec<u8> {
             let dist = (dx * dx + dy * dy).sqrt();
             let ring = ((dist * 10.0).sin() * 0.5 + 0.5) * 255.0;
             let grad_x = (x as f32 / width.max(1) as f32) * 255.0;
-            let r = ((ring * 0.65 + grad_x * 0.35).clamp(0.0, 255.0)) as u8;
-            let g = (((255.0 - ring) * 0.55 + (1.0 - dist.min(1.0)) * 180.0).clamp(0.0, 255.0)) as u8;
-            let b = ((dist.min(1.0) * 220.0).clamp(0.0, 255.0)) as u8;
+            let r = ((ring * 0.72 + grad_x * 0.28).clamp(0.0, 255.0)) as u8;
+            let g = (((255.0 - ring) * 0.45 + (1.0 - dist.min(1.0)) * 165.0).clamp(0.0, 255.0)) as u8;
+            let b = ((dist.min(1.0) * 140.0).clamp(0.0, 255.0)) as u8;
             let off = (y * width + x) * 4;
             buf[off] = r;
             buf[off + 1] = g;
@@ -535,6 +575,7 @@ fn ImageArtStudioWorkspace() -> impl IntoView {
     let invert = RwSignal::new(false);
     let colorize = RwSignal::new(true);
     let render_ms = RwSignal::new(0.0_f64);
+    let copied_txt = RwSignal::new(false);
 
     let output_sig = RwSignal::new(Option::<AsciiRenderOutput>::None);
 
@@ -621,23 +662,29 @@ fn ImageArtStudioWorkspace() -> impl IntoView {
         };
         if let Ok(url) = web_sys::Url::create_object_url_with_blob(&file) {
             uploaded_data_url.set(Some(url));
+            copied_txt.set(false);
             ctx.toast("success", format!("Đã nạp ảnh: {}", file.name()));
         }
     };
 
     view! {
-        <div class="wh-card" style="padding:20px;display:flex;flex-direction:column;gap:18px;">
-            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--wh-border-subtle);padding-bottom:14px;">
-                <div>
-                    <div style="display:flex;align-items:center;gap:8px;">
-                        <h2 style="margin:0;font-size:18px;font-weight:700;">"Image → ASCII / Braille Studio"</h2>
-                        <span class="wh-badge wh-badge-success">
-                            {move || format!("WASM {:.2} ms", render_ms.get())}
-                        </span>
+        <div class="wh-card" style="padding:22px;display:flex;flex-direction:column;gap:18px;">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;border-bottom:1px solid var(--wh-border-subtle);padding-bottom:16px;">
+                <div style="display:flex;align-items:center;gap:10px;">
+                    <span class="wh-icon-emblem" style="width:38px;height:38px;">
+                        <Icon name="image" size=18 />
+                    </span>
+                    <div>
+                        <div style="display:flex;align-items:center;gap:8px;">
+                            <h2 style="margin:0;font-size:18px;font-weight:800;">"Image → ASCII / Braille Studio"</h2>
+                            <span class="wh-badge wh-badge-orange">
+                                {move || format!("WASM {:.2} ms", render_ms.get())}
+                            </span>
+                        </div>
+                        <p style="margin:3px 0 0;font-size:12.5px;color:var(--wh-text-secondary);">
+                            "Xử lý ma trận điểm ảnh RGBA trên bộ nhớ tuyến tính Rust WebAssembly với 9 chế độ kết xuất nghệ thuật ký tự."
+                        </p>
                     </div>
-                    <p style="margin:4px 0 0;font-size:12.5px;color:var(--wh-text-secondary);">
-                        "Xử lý ma trận điểm ảnh RGBA trên bộ nhớ tuyến tính Rust WebAssembly với 9 chế độ kết xuất nghệ thuật ký tự."
-                    </p>
                 </div>
 
                 <div style="display:flex;flex-wrap:wrap;gap:8px;">
@@ -653,16 +700,20 @@ fn ImageArtStudioWorkspace() -> impl IntoView {
                     </label>
                     <button
                         type="button"
-                        class="wh-btn wh-btn-sm"
+                        class=move || if copied_txt.get() { "wh-btn wh-btn-primary wh-btn-sm wh-celebrate" } else { "wh-btn wh-btn-sm" }
                         on:click=move |_| {
                             if let Some(out) = output_sig.get_untracked() {
                                 copy_to_clipboard(&out.text);
-                                ctx.toast("success", "Đã sao chép bản vẽ ASCII vào Clipboard.");
+                                copied_txt.set(true);
+                                ctx.toast("success", "Đã sao chép bản vẽ ASCII vào Clipboard!");
                             }
                         }
                     >
-                        <Icon name="copy" size=13 />
-                        <span>"Copy TXT"</span>
+                        {move || if copied_txt.get() {
+                            view! { <><Icon name="check" size=13 /><span>"Đã Copy!"</span></> }.into_any()
+                        } else {
+                            view! { <><Icon name="copy" size=13 /><span>"Copy TXT"</span></> }.into_any()
+                        }}
                     </button>
                     <button
                         type="button"
@@ -670,6 +721,7 @@ fn ImageArtStudioWorkspace() -> impl IntoView {
                         on:click=move |_| {
                             if let Some(out) = output_sig.get_untracked() {
                                 download_text_blob("windhub-ascii-art.txt", "text/plain;charset=utf-8", &out.text);
+                                ctx.toast("success", "Đã tải tệp .TXT!");
                             }
                         }
                     >
@@ -687,9 +739,9 @@ fn ImageArtStudioWorkspace() -> impl IntoView {
                                     &out.colors,
                                     out.columns,
                                     colorize.get_untracked(),
-                                    "#111214",
+                                    "#000000",
                                 );
-                                ctx.toast("success", "Đang xuất tệp ảnh PNG...");
+                                ctx.toast("success", "Đang xuất tệp ảnh PNG nền đen tuyền #000000!");
                             }
                         }
                     >
@@ -699,15 +751,18 @@ fn ImageArtStudioWorkspace() -> impl IntoView {
                 </div>
             </div>
 
-            <div style="display:grid;grid-template-columns:minmax(240px, 290px) 1fr;gap:16px;align-items:start;">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(260px, 1fr));gap:16px;align-items:start;">
                 {/* Controls Rail */}
-                <div style="display:flex;flex-direction:column;gap:12px;padding:14px;border-radius:var(--wh-radius-md);background:var(--wh-bg-canvas);border:1px solid var(--wh-border-default);">
-                    <label style="display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;">
+                <div class="wh-surface-inset" style="max-width:360px;width:100%;display:flex;flex-direction:column;gap:14px;padding:16px;">
+                    <label style="display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700;">
                         <span>"Chế độ kết xuất (9 Modes)"</span>
                         <select
                             class="wh-select"
                             prop:value=move || mode.get()
-                            on:change=move |ev| mode.set(event_target_value(&ev))
+                            on:change=move |ev| {
+                                mode.set(event_target_value(&ev));
+                                copied_txt.set(false);
+                            }
                         >
                             <option value="braille">"Braille Unicode (2x4 siêu mịn)"</option>
                             <option value="classic">"ASCII Classic (@%#*+=-:.)"</option>
@@ -721,13 +776,14 @@ fn ImageArtStudioWorkspace() -> impl IntoView {
                         </select>
                     </label>
 
-                    <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;">
+                    <label style="display:flex;flex-direction:column;gap:5px;font-size:12px;">
                         <div style="display:flex;justify-content:space-between;">
-                            <span style="font-weight:600;">"Số cột ký tự"</span>
-                            <span class="wh-mono">{move || columns.get()}</span>
+                            <span style="font-weight:700;">"Số cột ký tự"</span>
+                            <span class="wh-mono" style="font-weight:800;color:var(--wh-orange);">{move || columns.get()}</span>
                         </div>
                         <input
                             type="range"
+                            class="wh-range"
                             min=32
                             max=150
                             prop:value=move || columns.get()
@@ -739,13 +795,14 @@ fn ImageArtStudioWorkspace() -> impl IntoView {
                         />
                     </label>
 
-                    <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;">
+                    <label style="display:flex;flex-direction:column;gap:5px;font-size:12px;">
                         <div style="display:flex;justify-content:space-between;">
-                            <span style="font-weight:600;">"Độ tương phản"</span>
-                            <span class="wh-mono">{move || format!("{:.0}", contrast.get())}</span>
+                            <span style="font-weight:700;">"Độ tương phản"</span>
+                            <span class="wh-mono" style="font-weight:800;color:var(--wh-orange);">{move || format!("{:.0}", contrast.get())}</span>
                         </div>
                         <input
                             type="range"
+                            class="wh-range"
                             min=-60
                             max=80
                             prop:value=move || contrast.get()
@@ -757,13 +814,14 @@ fn ImageArtStudioWorkspace() -> impl IntoView {
                         />
                     </label>
 
-                    <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;">
+                    <label style="display:flex;flex-direction:column;gap:5px;font-size:12px;">
                         <div style="display:flex;justify-content:space-between;">
-                            <span style="font-weight:600;">"Độ sắc nét (Unsharp)"</span>
-                            <span class="wh-mono">{move || format!("{:.0}%", sharpness.get())}</span>
+                            <span style="font-weight:700;">"Độ sắc nét (Unsharp)"</span>
+                            <span class="wh-mono" style="font-weight:800;color:var(--wh-orange);">{move || format!("{:.0}%", sharpness.get())}</span>
                         </div>
                         <input
                             type="range"
+                            class="wh-range"
                             min=0
                             max=100
                             prop:value=move || sharpness.get()
@@ -775,33 +833,47 @@ fn ImageArtStudioWorkspace() -> impl IntoView {
                         />
                     </label>
 
-                    <div style="display:flex;gap:12px;padding-top:4px;font-size:12px;">
-                        <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
-                            <input
-                                type="checkbox"
-                                prop:checked=move || invert.get()
-                                on:change=move |ev| invert.set(event_target_checked(&ev))
-                            />
-                            <span>"Đảo sáng/tối"</span>
-                        </label>
-                        <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
-                            <input
-                                type="checkbox"
-                                prop:checked=move || colorize.get()
-                                on:change=move |ev| colorize.set(event_target_checked(&ev))
-                            />
-                            <span>"Màu khi xuất PNG"</span>
-                        </label>
+                    {/* Animated Sliding Pill Switches replacing raw checkboxes */}
+                    <div style="display:flex;flex-direction:column;gap:10px;padding-top:6px;border-top:1px solid var(--wh-border-subtle);">
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                            <span style="font-size:12.5px;font-weight:700;">"Đảo chiều sáng / tối"</span>
+                            <button
+                                type="button"
+                                role="switch"
+                                class="wh-switch"
+                                aria-label="Đảo chiều sáng tối"
+                                attr:aria-checked=move || if invert.get() { "true" } else { "false" }
+                                attr:data-checked=move || if invert.get() { "true" } else { "false" }
+                                on:click=move |_| invert.update(|v| *v = !*v)
+                            >
+                                <span class="wh-switch-thumb" />
+                            </button>
+                        </div>
+
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                            <span style="font-size:12.5px;font-weight:700;">"Giữ màu gốc khi xuất PNG"</span>
+                            <button
+                                type="button"
+                                role="switch"
+                                class="wh-switch"
+                                aria-label="Giữ màu gốc khi xuất PNG"
+                                attr:aria-checked=move || if colorize.get() { "true" } else { "false" }
+                                attr:data-checked=move || if colorize.get() { "true" } else { "false" }
+                                on:click=move |_| colorize.update(|v| *v = !*v)
+                            >
+                                <span class="wh-switch-thumb" />
+                            </button>
+                        </div>
                     </div>
                 </div>
 
-                {/* Live ASCII Canvas Output */}
+                {/* Live Pure Black ASCII Canvas Output */}
                 <div
-                    style="border-radius:var(--wh-radius-md);background:#0c0d0f;border:1px solid var(--wh-border-default);padding:14px;overflow:auto;max-height:540px;"
+                    style="grid-column:span 2;min-width:280px;border-radius:var(--wh-radius-lg);background:#000000;border:1.5px solid var(--wh-border-strong);padding:16px;overflow:auto;max-height:540px;"
                 >
                     <pre
                         class="wh-mono"
-                        style="margin:0;font-size:10px;line-height:1.15;letter-spacing:0;color:#e8e8e5;white-space:pre;"
+                        style="margin:0;font-size:10px;line-height:1.15;letter-spacing:0;color:#ffffff;white-space:pre;"
                     >
                         {move || {
                             output_sig
@@ -913,6 +985,7 @@ fn VocabularyWorkspace() -> impl IntoView {
     let answer_input = RwSignal::new(String::new());
     let attempts_used = RwSignal::new(0_u8);
     let feedback = RwSignal::new(String::new());
+    let feedback_kind = RwSignal::new("neutral"); // "correct" | "miss" | "neutral"
 
     let add_single_word = move |ev: web_sys::SubmitEvent| {
         ev.prevent_default();
@@ -935,7 +1008,7 @@ fn VocabularyWorkspace() -> impl IntoView {
         });
         en_input.set(String::new());
         vi_input.set(String::new());
-        ctx.toast("success", "Đã thêm từ vựng mới vào bảng.");
+        ctx.toast("success", "Đã thêm từ vựng mới vào bảng!");
     };
 
     let run_bulk_import = move |_| {
@@ -979,11 +1052,13 @@ fn VocabularyWorkspace() -> impl IntoView {
         let ans = answer_input.get_untracked();
 
         if is_answer_correct(&ans, &word.vietnamese) {
-            feedback.set(format!("Chính xác! {} = {}", word.english, word.vietnamese));
+            feedback_kind.set("correct");
+            feedback.set(format!("Chính xác tuyệt đối! {} = {}", word.english, word.vietnamese));
             answer_input.set(String::new());
             attempts_used.set(0);
             quiz_index.set((q_idx + 1) % board.words.len());
         } else {
+            feedback_kind.set("miss");
             let next_att = attempts_used.get_untracked() + 1;
             if next_att >= 3 {
                 feedback.set(format!(
@@ -1005,16 +1080,21 @@ fn VocabularyWorkspace() -> impl IntoView {
     };
 
     view! {
-        <div class="wh-card" style="padding:20px;display:flex;flex-direction:column;gap:18px;">
-            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--wh-border-subtle);padding-bottom:14px;">
-                <div>
-                    <h2 style="margin:0;font-size:18px;font-weight:700;">"Vocabulary Active Recall Studio"</h2>
-                    <p style="margin:4px 0 0;font-size:12.5px;color:var(--wh-text-secondary);">
-                        "Luyện phản xạ chủ động 3 lượt gợi nhớ và nhập danh sách từ hàng loạt qua trình phân tích Rust."
-                    </p>
+        <div class="wh-card" style="padding:22px;display:flex;flex-direction:column;gap:18px;">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;border-bottom:1px solid var(--wh-border-subtle);padding-bottom:16px;">
+                <div style="display:flex;align-items:center;gap:10px;">
+                    <span class="wh-icon-emblem" style="width:38px;height:38px;">
+                        <Icon name="book" size=18 />
+                    </span>
+                    <div>
+                        <h2 style="margin:0;font-size:18px;font-weight:800;">"Vocabulary Active Recall Studio"</h2>
+                        <p style="margin:3px 0 0;font-size:12.5px;color:var(--wh-text-secondary);">
+                            "Luyện phản xạ chủ động 3 lượt gợi nhớ kiểu Duolingo và nhập danh sách từ hàng loạt qua Rust WASM."
+                        </p>
+                    </div>
                 </div>
 
-                <div style="display:flex;gap:6px;">
+                <div class="wh-tabs">
                     {[
                         ("practice", "Luyện phản xạ (3 lượt)"),
                         ("list", "Danh sách từ"),
@@ -1025,7 +1105,8 @@ fn VocabularyWorkspace() -> impl IntoView {
                         view! {
                             <button
                                 type="button"
-                                class=move || if tab.get() == k { "wh-btn wh-btn-primary wh-btn-sm" } else { "wh-btn wh-btn-sm" }
+                                class="wh-tab"
+                                attr:data-active=move || if tab.get() == k { "true" } else { "false" }
                                 on:click=move |_| tab.set(k.to_string())
                             >
                                 {label}
@@ -1037,9 +1118,9 @@ fn VocabularyWorkspace() -> impl IntoView {
             </div>
 
             {/* Board Selector Bar */}
-            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:var(--wh-radius-sm);background:var(--wh-bg-canvas);border:1px solid var(--wh-border-subtle);">
+            <div class="wh-surface-inset" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;">
                 <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
-                    <span class="wh-mono" style="font-size:11px;color:var(--wh-text-muted);">"BẢNG TỪ:"</span>
+                    <span class="wh-mono" style="font-size:11px;font-weight:800;color:var(--wh-orange);">"BẢNG TỪ:"</span>
                     {move || {
                         boards
                             .get()
@@ -1060,6 +1141,7 @@ fn VocabularyWorkspace() -> impl IntoView {
                                             active_board_idx.set(idx);
                                             quiz_index.set(0);
                                             feedback.set(String::new());
+                                            feedback_kind.set("neutral");
                                         }
                                     >
                                         {format!("{} ({})", b.name, b.words.len())}
@@ -1074,7 +1156,7 @@ fn VocabularyWorkspace() -> impl IntoView {
                     <input
                         type="text"
                         class="wh-input"
-                        style="width:170px;padding:4px 9px;font-size:12px;"
+                        style="width:175px;padding:5px 10px;font-size:12px;"
                         placeholder="Tên bảng mới..."
                         prop:value=move || new_board_name.get()
                         on:input=move |ev| new_board_name.set(event_target_value(&ev))
@@ -1097,6 +1179,7 @@ fn VocabularyWorkspace() -> impl IntoView {
                                 save_vocab_boards(list);
                             });
                             new_board_name.set(String::new());
+                            ctx.toast("success", "Đã tạo bảng từ vựng mới!");
                         }
                     >
                         <Icon name="plus" size=13 />
@@ -1108,8 +1191,8 @@ fn VocabularyWorkspace() -> impl IntoView {
             {/* Active Tab View */}
             {move || match tab.get().as_str() {
                 "import" => view! {
-                    <div style="display:flex;flex-direction:column;gap:10px;">
-                        <span style="font-size:12.5px;color:var(--wh-text-secondary);">
+                    <div style="display:flex;flex-direction:column;gap:12px;">
+                        <span style="font-size:13px;color:var(--wh-text-secondary);">
                             "Dán danh sách mỗi dòng 1 cặp từ (hỗ trợ dấu ->, :, -, | hoặc Tab, tự động loại bỏ dòng tiêu đề & trùng lặp):"
                         </span>
                         <textarea
@@ -1137,7 +1220,7 @@ fn VocabularyWorkspace() -> impl IntoView {
                     <div style="display:flex;flex-direction:column;gap:14px;">
                         <form
                             on:submit=add_single_word
-                            style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;"
+                            style="display:grid;grid-template-columns:repeat(auto-fit, minmax(200px, 1fr));gap:8px;"
                         >
                             <input
                                 type="text"
@@ -1155,17 +1238,17 @@ fn VocabularyWorkspace() -> impl IntoView {
                             />
                             <button type="submit" class="wh-btn wh-btn-primary">
                                 <Icon name="plus" size=14 />
-                                <span>"Thêm từ"</span>
+                                <span>"Thêm từ mới"</span>
                             </button>
                         </form>
 
-                        <div style="border:1px solid var(--wh-border-default);border-radius:var(--wh-radius-sm);overflow:hidden;">
-                            <table style="width:100%;border-collapse:collapse;font-size:12.5px;">
+                        <div style="border:1.5px solid var(--wh-border-default);border-radius:var(--wh-radius-md);overflow:hidden;">
+                            <table style="width:100%;border-collapse:collapse;font-size:13px;">
                                 <thead>
-                                    <tr style="background:var(--wh-bg-elevated);text-align:left;color:var(--wh-text-muted);">
-                                        <th style="padding:8px 12px;">"Tiếng Anh"</th>
-                                        <th style="padding:8px 12px;">"Nghĩa tiếng Việt"</th>
-                                        <th style="padding:8px 12px;width:60px;"></th>
+                                    <tr style="background:var(--wh-elevated-surface);text-align:left;color:var(--wh-text-secondary);">
+                                        <th style="padding:10px 14px;">"Tiếng Anh"</th>
+                                        <th style="padding:10px 14px;">"Nghĩa tiếng Việt"</th>
+                                        <th style="padding:10px 14px;width:60px;"></th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -1182,9 +1265,9 @@ fn VocabularyWorkspace() -> impl IntoView {
                                                 let wid = w.id.clone();
                                                 view! {
                                                     <tr style="border-top:1px solid var(--wh-border-subtle);">
-                                                        <td style="padding:8px 12px;font-weight:600;">{w.english}</td>
-                                                        <td style="padding:8px 12px;color:var(--wh-text-secondary);">{w.vietnamese}</td>
-                                                        <td style="padding:8px 12px;text-align:right;">
+                                                        <td style="padding:9px 14px;font-weight:700;color:var(--wh-text-primary);">{w.english}</td>
+                                                        <td style="padding:9px 14px;color:var(--wh-text-secondary);">{w.vietnamese}</td>
+                                                        <td style="padding:9px 14px;text-align:right;">
                                                             <button
                                                                 type="button"
                                                                 class="wh-btn wh-btn-ghost wh-btn-sm"
@@ -1213,7 +1296,7 @@ fn VocabularyWorkspace() -> impl IntoView {
                 .into_any(),
 
                 _ => view! {
-                    <div style="max-width:560px;margin:8px auto;width:100%;padding:22px;border-radius:var(--wh-radius-md);background:var(--wh-bg-canvas);border:1px solid var(--wh-border-default);display:flex;flex-direction:column;gap:14px;">
+                    <div class="wh-surface-inset" style="max-width:580px;margin:8px auto;width:100%;padding:24px;display:flex;flex-direction:column;gap:16px;border-color:var(--wh-orange-border);">
                         {move || {
                             let list = boards.get();
                             let words = list
@@ -1222,7 +1305,7 @@ fn VocabularyWorkspace() -> impl IntoView {
                                 .unwrap_or_default();
                             if words.is_empty() {
                                 view! {
-                                    <div style="text-align:center;color:var(--wh-text-muted);padding:16px;">
+                                    <div style="text-align:center;color:var(--wh-text-secondary);padding:18px;">
                                         "Bảng này chưa có từ vựng. Hãy chuyển sang tab \"Nhập hàng loạt\" hoặc \"Danh sách từ\" để thêm từ."
                                     </div>
                                 }
@@ -1230,33 +1313,52 @@ fn VocabularyWorkspace() -> impl IntoView {
                             } else {
                                 let idx = quiz_index.get() % words.len();
                                 let cur_word = words[idx].clone();
+                                let progress_pct = ((idx + 1) as f32 / words.len() as f32 * 100.0).round() as u32;
                                 view! {
-                                    <div style="display:flex;flex-direction:column;gap:14px;">
-                                        <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--wh-text-muted);" class="wh-mono">
-                                            <span>{format!("THẺ #{}/{}", idx + 1, words.len())}</span>
-                                            <span>{format!("LƯỢT THỬ: {}/3", attempts_used.get())}</span>
+                                    <div style="display:flex;flex-direction:column;gap:16px;">
+                                        <div style="display:flex;flex-direction:column;gap:7px;">
+                                            <div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:700;color:var(--wh-text-secondary);" class="wh-mono">
+                                                <span style="color:var(--wh-orange);">{format!("THẺ #{}/{}", idx + 1, words.len())}</span>
+                                                <span>{format!("LƯỢT THỬ: {}/3", attempts_used.get())}</span>
+                                            </div>
+                                            <div style="height:7px;border-radius:999px;background:var(--wh-elevated-surface);overflow:hidden;">
+                                                <div
+                                                    style=format!("height:100%;width:{}%;background:var(--wh-orange);border-radius:999px;transition:width 260ms var(--wh-ease-spring);", progress_pct)
+                                                />
+                                            </div>
                                         </div>
 
-                                        <div style="font-size:24px;font-weight:700;color:var(--wh-text-primary);letter-spacing:-0.02em;">
+                                        <div style="font-family:var(--wh-font-display);font-size:28px;font-weight:800;color:var(--wh-text-primary);letter-spacing:-0.025em;padding:6px 0;">
                                             {cur_word.english}
                                         </div>
 
-                                        <form on:submit=check_recall_answer style="display:flex;gap:8px;">
+                                        <form on:submit=check_recall_answer style="display:flex;gap:9px;">
                                             <input
                                                 type="text"
-                                                class="wh-input"
+                                                class={move || if feedback_kind.get() == "miss" && attempts_used.get() > 0 { "wh-input wh-input-error" } else { "wh-input" }}
                                                 placeholder="Nhập nghĩa tiếng Việt rồi nhấn Enter..."
                                                 prop:value=move || answer_input.get()
                                                 on:input=move |ev| answer_input.set(event_target_value(&ev))
                                             />
                                             <button type="submit" class="wh-btn wh-btn-primary">
-                                                "Kiểm tra"
+                                                <Icon name="check" size=15 />
+                                                <span>"Kiểm tra"</span>
                                             </button>
                                         </form>
 
                                         <Show when=move || !feedback.get().is_empty()>
-                                            <div style="padding:10px 12px;border-radius:var(--wh-radius-sm);background:var(--wh-bg-elevated);border:1px solid var(--wh-border-default);font-size:12.5px;color:var(--wh-text-primary);">
-                                                {move || feedback.get()}
+                                            <div
+                                                class=move || if feedback_kind.get() == "correct" { "wh-celebrate" } else { "" }
+                                                style=move || {
+                                                    if feedback_kind.get() == "correct" {
+                                                        "padding:12px 14px;border-radius:var(--wh-radius-sm);background:var(--wh-success-soft);border:1.5px solid var(--wh-success);font-size:13px;font-weight:700;color:var(--wh-success);display:flex;align-items:center;gap:8px;"
+                                                    } else {
+                                                        "padding:12px 14px;border-radius:var(--wh-radius-sm);background:var(--wh-orange-soft);border:1.5px solid var(--wh-orange-border);font-size:13px;font-weight:700;color:var(--wh-orange-secondary);display:flex;align-items:center;gap:8px;"
+                                                    }
+                                                }
+                                            >
+                                                <Icon name=if feedback_kind.get() == "correct" { "sparkles" } else { "alert-circle" } size=15 />
+                                                <span>{move || feedback.get()}</span>
                                             </div>
                                         </Show>
                                     </div>

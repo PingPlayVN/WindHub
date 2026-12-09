@@ -131,15 +131,15 @@ pub fn WindHubApp() -> impl IntoView {
                             {move || {
                                 let route = ctx.path.get();
                                 if route == "/" {
-                                    view! { <DashboardPage /> }.into_any()
+                                    view! { <div class="wh-page-enter"><DashboardPage /></div> }.into_any()
                                 } else if route.starts_with("/tools") {
-                                    view! { <ToolsHubPage /> }.into_any()
+                                    view! { <div class="wh-page-enter"><ToolsHubPage /></div> }.into_any()
                                 } else if route.starts_with("/extensions") {
-                                    view! { <ExtensionsPage /> }.into_any()
+                                    view! { <div class="wh-page-enter"><ExtensionsPage /></div> }.into_any()
                                 } else if route.starts_with("/settings") {
-                                    view! { <SettingsPage /> }.into_any()
+                                    view! { <div class="wh-page-enter"><SettingsPage /></div> }.into_any()
                                 } else if route.starts_with("/entertainment") {
-                                    // Protected Entertainment Hub mounted inside isolated boundary
+                                    // Protected Entertainment Hub mounted inside isolated boundary (untouched motion & styles)
                                     view! {
                                         <IsolatedLegacyIsland
                                             container_id="windhub-entertainment-hub-slot"
@@ -149,22 +149,26 @@ pub fn WindHubApp() -> impl IntoView {
                                     .into_any()
                                 } else if route.starts_with("/files") {
                                     view! {
-                                        <IsolatedLegacyIsland
-                                            container_id="windhub-files-sdk-slot"
-                                            route_key="files"
-                                        />
+                                        <div class="wh-page-enter">
+                                            <IsolatedLegacyIsland
+                                                container_id="windhub-files-sdk-slot"
+                                                route_key="files"
+                                            />
+                                        </div>
                                     }
                                     .into_any()
                                 } else if route.starts_with("/p2p") {
                                     view! {
-                                        <IsolatedLegacyIsland
-                                            container_id="windhub-p2p-sdk-slot"
-                                            route_key="p2p"
-                                        />
+                                        <div class="wh-page-enter">
+                                            <IsolatedLegacyIsland
+                                                container_id="windhub-p2p-sdk-slot"
+                                                route_key="p2p"
+                                            />
+                                        </div>
                                     }
                                     .into_any()
                                 } else {
-                                    view! { <DashboardPage /> }.into_any()
+                                    view! { <div class="wh-page-enter"><DashboardPage /></div> }.into_any()
                                 }
                             }}
                         </main>

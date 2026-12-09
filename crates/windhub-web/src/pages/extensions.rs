@@ -1,4 +1,4 @@
-//! Commercial Extensions Hub (`/extensions`) & Native Rust/WASM Extension Workspaces:
+//! Playful Premium Extensions Hub (`/extensions`) & Native Rust/WASM Extension Workspaces:
 //! 1. Locket Auto Streak (Firestore Sync, Display Name Ticket, Google Drive Sequential Queue + 8-item 160px Pager + Corner Banner)
 //! 2. Facebook Analyzer v4.1 (`windhub_core::fb_osint` + Worker enrichment + JSON export)
 //! 3. Anime Frame Finder (`trace.moe` visual search + timestamp/episode + preview)
@@ -97,18 +97,24 @@ pub fn ExtensionsPage() -> impl IntoView {
     });
 
     view! {
-        <div style="display:flex;flex-direction:column;gap:22px;">
+        <div style="display:flex;flex-direction:column;gap:20px;">
             <Show
                 when=move || active_ext.get().is_some()
                 fallback=move || {
                     view! {
                         <div style="display:flex;flex-direction:column;gap:18px;">
-                            <div class="wh-card" style="padding:20px 22px;">
-                                <span class="wh-badge wh-badge-orange">"EXTENSIONS & AUTOMATION"</span>
-                                <h1 style="margin:8px 0 4px;font-size:20px;font-weight:700;letter-spacing:-0.02em;">
+                            <div
+                                class="wh-card wh-stagger"
+                                style="--i:0;padding:22px 24px;border-color:var(--wh-orange-border);"
+                            >
+                                <span class="wh-badge wh-badge-solid-orange">
+                                    <Icon name="flame" size=11 />
+                                    <span>"EXTENSIONS & AUTOMATION"</span>
+                                </span>
+                                <h1 style="margin:9px 0 5px;font-family:var(--wh-font-display);font-size:22px;font-weight:800;letter-spacing:-0.025em;">
                                     "Tiện ích Mở rộng & Tự động hóa Đám mây"
                                 </h1>
-                                <p style="margin:0;color:var(--wh-text-secondary);font-size:13px;">
+                                <p style="margin:0;color:var(--wh-text-secondary);font-size:13.5px;line-height:1.58;max-width:740px;">
                                     "Bộ tiện ích chuyên sâu kết hợp phân tích OSINT cục bộ trên WebAssembly và tác vụ hẹn giờ mã hóa AES-256-GCM trên Cloud Firestore."
                                 </p>
                             </div>
@@ -116,7 +122,8 @@ pub fn ExtensionsPage() -> impl IntoView {
                             <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(300px, 1fr));gap:14px;">
                                 {EXTENSION_CATALOG
                                     .iter()
-                                    .map(|ext| {
+                                    .enumerate()
+                                    .map(|(idx, ext)| {
                                         let id = ext.id;
                                         let title = ext.title;
                                         let subtitle = ext.subtitle;
@@ -125,17 +132,31 @@ pub fn ExtensionsPage() -> impl IntoView {
                                         let note = ext.protocol_note;
                                         let icon = ext.icon;
                                         let admin_only = ext.admin_only;
+
+                                        let launch_ext = move || {
+                                            if admin_only && !ctx.auth.get_untracked().is_admin {
+                                                ctx.toast("error", "Tiện ích này chỉ dành cho Quản trị viên hệ thống.");
+                                                return;
+                                            }
+                                            ctx.record_tool_open(
+                                                id,
+                                                title,
+                                                cat,
+                                                &format!("/extensions?open={}", id),
+                                            );
+                                            active_ext.set(Some(id.to_string()));
+                                        };
+
                                         view! {
                                             <article
-                                                class="wh-card wh-card-interactive"
-                                                style="padding:20px;display:flex;flex-direction:column;justify-content:space-between;gap:16px;"
+                                                class="wh-card wh-card-interactive wh-stagger"
+                                                style=format!("--i:{};padding:22px;display:flex;flex-direction:column;justify-content:space-between;gap:18px;", idx + 1)
+                                                on:click=move |_| launch_ext()
                                             >
-                                                <div style="display:flex;flex-direction:column;gap:12px;">
+                                                <div style="display:flex;flex-direction:column;gap:14px;">
                                                     <div style="display:flex;align-items:center;justify-content:space-between;">
-                                                        <span
-                                                            style="width:36px;height:36px;border-radius:var(--wh-radius-sm);background:var(--wh-accent-subtle);border:1px solid var(--wh-accent-border);color:var(--wh-accent);display:inline-flex;align-items:center;justify-content:center;"
-                                                        >
-                                                            <Icon name=icon size=17 />
+                                                        <span class="wh-icon-emblem">
+                                                            <Icon name=icon size=19 />
                                                         </span>
                                                         <span class=if admin_only { "wh-badge" } else { "wh-badge wh-badge-orange" }>
                                                             {badge}
@@ -143,37 +164,33 @@ pub fn ExtensionsPage() -> impl IntoView {
                                                     </div>
 
                                                     <div>
-                                                        <div class="wh-mono" style="font-size:10.5px;color:var(--wh-text-muted);text-transform:uppercase;">
+                                                        <div class="wh-mono" style="font-size:10.5px;font-weight:700;color:var(--wh-orange);text-transform:uppercase;letter-spacing:0.05em;">
                                                             {cat}
                                                         </div>
-                                                        <h2 style="margin:3px 0 6px;font-size:16px;font-weight:700;">
-                                                            {title}
-                                                        </h2>
-                                                        <p style="margin:0;font-size:12.5px;color:var(--wh-text-secondary);line-height:1.55;">
+                                                        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 7px;">
+                                                            <h2 style="margin:0;font-size:16.5px;font-weight:800;color:var(--wh-text-primary);">
+                                                                {title}
+                                                            </h2>
+                                                            <span class="wh-arrow-hint">
+                                                                <Icon name="arrow-up-right" size=16 />
+                                                            </span>
+                                                        </div>
+                                                        <p style="margin:0;font-size:12.5px;color:var(--wh-text-secondary);line-height:1.58;">
                                                             {subtitle}
                                                         </p>
                                                     </div>
                                                 </div>
 
-                                                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--wh-border-subtle);padding-top:12px;">
-                                                    <span class="wh-mono" style="font-size:11px;color:var(--wh-text-muted);">
+                                                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--wh-border-subtle);padding-top:13px;">
+                                                    <span class="wh-mono" style="font-size:11px;font-weight:600;color:var(--wh-text-secondary);">
                                                         {note}
                                                     </span>
                                                     <button
                                                         type="button"
                                                         class="wh-btn wh-btn-primary wh-btn-sm"
-                                                        on:click=move |_| {
-                                                            if admin_only && !ctx.auth.get_untracked().is_admin {
-                                                                ctx.toast("error", "Tiện ích này chỉ dành cho Quản trị viên hệ thống.");
-                                                                return;
-                                                            }
-                                                            ctx.record_tool_open(
-                                                                id,
-                                                                title,
-                                                                cat,
-                                                                &format!("/extensions?open={}", id),
-                                                            );
-                                                            active_ext.set(Some(id.to_string()));
+                                                        on:click=move |ev| {
+                                                            ev.stop_propagation();
+                                                            launch_ext();
                                                         }
                                                     >
                                                         <span>{if admin_only { "Mở (Admin)" } else { "Khởi chạy" }}</span>
@@ -192,7 +209,7 @@ pub fn ExtensionsPage() -> impl IntoView {
                 {move || {
                     let current = active_ext.get().unwrap_or_default();
                     view! {
-                        <div style="display:flex;flex-direction:column;gap:16px;">
+                        <div class="wh-page-enter" style="display:flex;flex-direction:column;gap:16px;">
                             <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
                                 <button
                                     type="button"
@@ -205,7 +222,10 @@ pub fn ExtensionsPage() -> impl IntoView {
                                     <Icon name="chevron-left" size=14 />
                                     <span>"Quay lại Tiện ích mở rộng"</span>
                                 </button>
-                                <span class="wh-badge wh-badge-orange">"LEPTOS · CLOUD WORKER"</span>
+                                <span class="wh-badge wh-badge-solid-orange">
+                                    <Icon name="zap" size=11 />
+                                    <span>"LEPTOS · CLOUD WORKER"</span>
+                                </span>
                             </div>
 
                             {match current.as_str() {
@@ -655,26 +675,37 @@ fn LocketStreakWorkspace() -> impl IntoView {
         .to_string();
 
     view! {
-        <div class="wh-card" style="padding:20px;display:flex;flex-direction:column;gap:18px;">
+        <div class="wh-card" style="padding:22px;display:flex;flex-direction:column;gap:18px;">
             {/* Header */}
-            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--wh-border-subtle);padding-bottom:14px;">
-                <div>
-                    <div style="display:flex;align-items:center;gap:8px;">
-                        <h2 style="margin:0;font-size:18px;font-weight:700;">"Locket Auto Streak Studio"</h2>
-                        <span class="wh-badge wh-badge-orange">"AES-256-GCM · FIRESTORE"</span>
+            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;border-bottom:1px solid var(--wh-border-subtle);padding-bottom:16px;">
+                <div style="display:flex;align-items:center;gap:11px;">
+                    <span class="wh-icon-emblem" style="width:40px;height:40px;">
+                        <Icon name="flame" size=20 />
+                    </span>
+                    <div>
+                        <div style="display:flex;align-items:center;gap:8px;">
+                            <h2 style="margin:0;font-size:18.5px;font-weight:800;">"Locket Auto Streak Studio"</h2>
+                            <span class="wh-badge wh-badge-orange">"AES-256-GCM · FIRESTORE"</span>
+                        </div>
+                        <p style="margin:3px 0 0;font-size:12.5px;color:var(--wh-text-secondary);">
+                            "Tự động lấy ảnh theo thứ tự từ thư mục Google Drive đã lưu trên Firestore (ép banner góc dưới phải) hoặc đăng Thẻ WindHub."
+                        </p>
                     </div>
-                    <p style="margin:4px 0 0;font-size:12.5px;color:var(--wh-text-secondary);">
-                        "Tự động lấy ảnh theo thứ tự từ thư mục Google Drive đã lưu trên Firestore (ép banner góc dưới phải) hoặc đăng Thẻ WindHub."
-                    </p>
                 </div>
             </div>
 
             {move || {
                 if !ctx.auth.get().signed_in {
                     view! {
-                        <div style="padding:28px;text-align:center;border-radius:var(--wh-radius-md);background:var(--wh-bg-canvas);border:1px solid var(--wh-border-default);display:flex;flex-direction:column;align-items:center;gap:12px;">
-                            <div style="font-weight:700;font-size:15px;">
+                        <div class="wh-surface-inset" style="padding:32px 24px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:14px;">
+                            <span class="wh-icon-emblem">
+                                <Icon name="user" size=19 />
+                            </span>
+                            <div style="font-weight:800;font-size:15.5px;">
                                 "Đăng nhập Google WindHub để quản lý cấu hình Locket"
+                            </div>
+                            <div style="font-size:12.5px;color:var(--wh-text-secondary);max-width:440px;">
+                                "Lịch hẹn giờ và link thư mục Google Drive của bạn sẽ được lưu trữ an toàn theo UID tài khoản."
                             </div>
                             <button
                                 type="button"
@@ -695,8 +726,9 @@ fn LocketStreakWorkspace() -> impl IntoView {
                     .into_any()
                 } else if loading_status.get() {
                     view! {
-                        <div style="padding:28px;text-align:center;color:var(--wh-text-secondary);">
-                            "Đang đồng bộ hồ sơ Locket từ Cloud Firestore..."
+                        <div class="wh-surface-inset" style="padding:32px;text-align:center;color:var(--wh-text-secondary);display:flex;align-items:center;justify-content:center;gap:10px;">
+                            <span class="wh-spinner" />
+                            <span style="font-weight:700;">"Đang đồng bộ hồ sơ Locket từ Cloud Firestore..."</span>
                         </div>
                     }
                     .into_any()
@@ -704,13 +736,14 @@ fn LocketStreakWorkspace() -> impl IntoView {
                     view! {
                         <form
                             on:submit=on_login_submit
-                            style="max-width:560px;display:flex;flex-direction:column;gap:14px;padding:18px;border-radius:var(--wh-radius-md);background:var(--wh-bg-canvas);border:1px solid var(--wh-border-default);"
+                            class="wh-surface-inset"
+                            style="max-width:560px;display:flex;flex-direction:column;gap:15px;padding:20px;"
                         >
-                            <div style="font-weight:700;font-size:14.5px;">
+                            <div style="font-weight:800;font-size:15px;color:var(--wh-text-primary);">
                                 "Liên kết tài khoản Locket (mã hóa AES-256-GCM)"
                             </div>
 
-                            <label style="display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;">
+                            <label style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;font-weight:700;">
                                 <span>"Email Locket"</span>
                                 <input
                                     type="email"
@@ -722,7 +755,7 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                 />
                             </label>
 
-                            <label style="display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;">
+                            <label style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;font-weight:700;">
                                 <span>"Mật khẩu Locket"</span>
                                 <input
                                     type="password"
@@ -734,21 +767,33 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                 />
                             </label>
 
-                            <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--wh-text-secondary);cursor:pointer;">
-                                <input
-                                    type="checkbox"
-                                    prop:checked=move || save_password.get()
-                                    on:change=move |ev| save_password.set(event_target_checked(&ev))
-                                />
-                                <span>"Mã hóa kèm mật khẩu để tự động làm mới phiên khi Refresh Token hết hạn."</span>
-                            </label>
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:var(--wh-radius-sm);background:var(--wh-card-surface);border:1px solid var(--wh-border-subtle);">
+                                <span style="font-size:12px;color:var(--wh-text-secondary);">
+                                    "Mã hóa kèm mật khẩu để tự động làm mới phiên khi Refresh Token hết hạn"
+                                </span>
+                                <button
+                                    type="button"
+                                    role="switch"
+                                    class="wh-switch"
+                                    aria-label="Lưu mật khẩu mã hóa"
+                                    attr:aria-checked=move || if save_password.get() { "true" } else { "false" }
+                                    attr:data-checked=move || if save_password.get() { "true" } else { "false" }
+                                    on:click=move |_| save_password.update(|v| *v = !*v)
+                                >
+                                    <span class="wh-switch-thumb" />
+                                </button>
+                            </div>
 
                             <button
                                 type="submit"
                                 class="wh-btn wh-btn-primary"
                                 disabled=move || submitting.get()
                             >
-                                <span>{move || if submitting.get() { "Đang xác thực & mã hóa..." } else { "Đăng nhập & Lưu lên Firestore" }}</span>
+                                {move || if submitting.get() {
+                                    view! { <><span class="wh-spinner" /><span>"Đang xác thực & mã hóa..."</span></> }.into_any()
+                                } else {
+                                    view! { <><Icon name="flame" size=15 /><span>"Đăng nhập & Lưu lên Firestore"</span></> }.into_any()
+                                }}
                             </button>
                         </form>
                     }
@@ -760,9 +805,10 @@ fn LocketStreakWorkspace() -> impl IntoView {
                         <div style="display:flex;flex-direction:column;gap:16px;">
                             {/* Profile Bar (Display Name only, no streak count, no @username) */}
                             <div
-                                style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:13px 16px;border-radius:var(--wh-radius-md);background:var(--wh-bg-canvas);border:1px solid var(--wh-border-default);"
+                                class="wh-surface-inset"
+                                style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;"
                             >
-                                <div style="display:flex;align-items:center;gap:10px;">
+                                <div style="display:flex;align-items:center;gap:11px;">
                                     <span class="wh-brand-mark">
                                         {move || {
                                             account
@@ -777,7 +823,7 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                     </span>
                                     <div>
                                         <div style="display:flex;align-items:center;gap:8px;">
-                                            <span style="font-weight:700;font-size:14px;">
+                                            <span style="font-weight:800;font-size:14.5px;">
                                                 {move || account.get().resolved_display_name()}
                                             </span>
                                             <span class="wh-badge wh-badge-success">"Firestore Sync"</span>
@@ -826,7 +872,7 @@ fn LocketStreakWorkspace() -> impl IntoView {
                             {/* Split Studio: Left 1:1 Preview Stage | Right Source & Schedule Controls */}
                             <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(310px, 1fr));gap:16px;align-items:start;">
                                 {/* Left Preview Stage */}
-                                <div style="padding:16px;border-radius:var(--wh-radius-md);background:var(--wh-bg-canvas);border:1px solid var(--wh-border-default);display:flex;flex-direction:column;gap:12px;">
+                                <div class="wh-surface-inset" style="padding:16px;display:flex;flex-direction:column;gap:14px;">
                                     <div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;">
                                         <span class="wh-badge">
                                             {move || if is_private.get() { "Chỉ mình tôi" } else { "Tất cả bạn bè" }}
@@ -845,7 +891,7 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                             let total = drive_total.get().max(files.len());
                                             view! {
                                                 <div
-                                                    style="position:relative;aspect-ratio:1/1;width:100%;border-radius:20px;overflow:hidden;background:#0a0b0d;border:1px solid var(--wh-border-strong);"
+                                                    style="position:relative;aspect-ratio:1/1;width:100%;border-radius:20px;overflow:hidden;background:#000000;border:1.5px solid var(--wh-border-strong);"
                                                 >
                                                     {if let Some(f) = active_file {
                                                         view! {
@@ -859,7 +905,7 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                                                 />
                                                                 <span
                                                                     class="wh-mono"
-                                                                    style="position:absolute;top:10px;left:10px;padding:3px 9px;border-radius:999px;background:rgba(17,18,20,0.82);border:1px solid rgba(255,255,255,0.16);color:#fff;font-size:10.5px;font-weight:700;"
+                                                                    style="position:absolute;top:10px;left:10px;padding:4px 10px;border-radius:999px;background:rgba(0,0,0,0.84);border:1px solid var(--wh-orange-border);color:#ffffff;font-size:10.5px;font-weight:800;"
                                                                 >
                                                                     {format!("#{}/{} · {}", idx + 1, total, f.name)}
                                                                 </span>
@@ -868,22 +914,25 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                                         .into_any()
                                                     } else {
                                                         view! {
-                                                            <div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center;color:var(--wh-text-secondary);font-size:12.5px;">
-                                                                "Dán link thư mục Google Drive công khai và nhấn \"Lưu & Nạp thư mục\" để xem trước."
+                                                            <div style="height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center;color:var(--wh-text-secondary);font-size:12.5px;gap:8px;">
+                                                                <span class="wh-icon-emblem">
+                                                                    <Icon name="folder" size=18 />
+                                                                </span>
+                                                                <span>"Dán link thư mục Google Drive công khai và nhấn \"Lưu & Nạp thư mục\" để xem trước."</span>
                                                             </div>
                                                         }
                                                         .into_any()
                                                     }}
 
-                                                    {/* Burned-in Bottom-Right Watermark Banner Preview (Drive ONLY) */}
+                                                    {/* Burned-in Bottom-Right Watermark Banner Preview (Drive ONLY — Pure Black × Vibrant Orange #FF6A00) */}
                                                     <div
-                                                        style="position:absolute;right:12px;bottom:12px;max-width:88%;padding:7px 10px;border-radius:11px;background:rgba(18,15,13,0.86);border:1px solid rgba(255,210,95,0.45);color:#faf5eb;"
+                                                        style="position:absolute;right:12px;bottom:12px;max-width:88%;padding:7px 11px;border-radius:12px;background:rgba(0,0,0,0.88);border:1.5px solid var(--wh-orange);color:#ffffff;"
                                                     >
-                                                        <div style="font-size:10px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                                                            <strong style="color:#ffd25f;">{acc_name}</strong>
+                                                        <div style="font-size:10px;line-height:1.38;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                                                            <strong style="color:var(--wh-orange);">{acc_name}</strong>
                                                             " đã dùng tính năng giữ chuỗi tự động"
                                                         </div>
-                                                        <div class="wh-mono" style="font-size:9.5px;font-weight:700;color:#fff;">
+                                                        <div class="wh-mono" style="font-size:9.5px;font-weight:800;color:var(--wh-orange-light);">
                                                             {origin_for_banner.clone()}
                                                         </div>
                                                     </div>
@@ -894,52 +943,52 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                             /* WindHub Streak Ticket Preview — Uses Display Name (NO @username, NO streak count) */
                                             view! {
                                                 <div
-                                                    style="padding:14px;border-radius:16px;background:linear-gradient(135deg,#fbece1,#f2d1be);color:#231b18;"
+                                                    style="padding:14px;border-radius:18px;background:#080808;border:1.5px solid var(--wh-orange-border);"
                                                 >
-                                                    <div style="border-radius:13px;background:#fff;overflow:hidden;border:1px solid #ead5c7;">
-                                                        <div style="padding:11px 14px;background:#24130d;color:#fff;display:flex;align-items:center;justify-content:space-between;">
+                                                    <div style="border-radius:14px;background:#ffffff;overflow:hidden;color:#111111;">
+                                                        <div style="padding:12px 15px;background:#000000;color:#ffffff;display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #ff6a00;">
                                                             <div>
-                                                                <div style="font-weight:800;font-size:13.5px;">"Locket Streak"</div>
-                                                                <div style="font-size:10px;color:#d5bfb3;">"Tự động duy trì chuỗi Locket cùng WindHub"</div>
+                                                                <div style="font-weight:800;font-size:14px;">"Locket Streak"</div>
+                                                                <div style="font-size:10px;color:#a3a3a3;">"Tự động duy trì chuỗi Locket cùng WindHub"</div>
                                                             </div>
-                                                            <span style="padding:3px 9px;border-radius:999px;background:#f07832;font-size:10px;font-weight:800;">
+                                                            <span style="padding:3px 9px;border-radius:999px;background:#ff6a00;color:#000000;font-size:10px;font-weight:800;">
                                                                 "AUTO CHECK-IN"
                                                             </span>
                                                         </div>
 
-                                                        <div style="padding:13px 14px;display:flex;flex-direction:column;gap:10px;">
-                                                            <div style="font-size:12px;line-height:1.5;color:#4b403b;">
+                                                        <div style="padding:14px 15px;display:flex;flex-direction:column;gap:11px;">
+                                                            <div style="font-size:12.5px;line-height:1.55;color:#262626;">
                                                                 "Tài khoản "
-                                                                <strong style="padding:2px 6px;border-radius:5px;background:#fcece2;color:#de6b37;">
+                                                                <strong style="padding:2px 7px;border-radius:6px;background:rgba(255,106,0,0.14);color:#ff6a00;">
                                                                     {acc_name.clone()}
                                                                 </strong>
                                                                 " đã được duy trì chuỗi Locket cùng "
-                                                                <strong style="padding:2px 6px;border-radius:5px;background:#fcece2;color:#de6b37;">
+                                                                <strong style="padding:2px 7px;border-radius:6px;background:rgba(255,106,0,0.14);color:#ff6a00;">
                                                                     "WindHub"
                                                                 </strong>
                                                             </div>
 
-                                                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:9px 11px;border-radius:10px;background:#fcf7f4;border:1px solid #f1e4dc;font-size:10.5px;">
+                                                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 12px;border-radius:11px;background:#f5f5f5;border:1px solid #e5e5e5;font-size:10.5px;">
                                                                 <div>
-                                                                    <div style="color:#8c7e76;font-weight:700;">"TÊN HIỂN THỊ"</div>
-                                                                    <div style="font-weight:700;color:#2a201d;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                                                                    <div style="color:#737373;font-weight:800;">"TÊN HIỂN THỊ"</div>
+                                                                    <div style="font-weight:800;color:#080808;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
                                                                         {acc_name}
                                                                     </div>
                                                                 </div>
                                                                 <div style="text-align:right;">
-                                                                    <div style="color:#8c7e76;font-weight:700;">"KHUNG GIỜ HẸN"</div>
-                                                                    <div class="wh-mono" style="font-weight:700;color:#2a201d;">
+                                                                    <div style="color:#737373;font-weight:800;">"KHUNG GIỜ HẸN"</div>
+                                                                    <div class="wh-mono" style="font-weight:800;color:#080808;">
                                                                         {move || format!("{} (GMT+7)", schedule_time.get())}
                                                                     </div>
                                                                 </div>
                                                             </div>
 
-                                                            <div style="border-top:1px dashed #e4cfc3;padding-top:9px;display:flex;align-items:center;justify-content:space-between;">
+                                                            <div style="border-top:1px dashed #d4d4d4;padding-top:10px;display:flex;align-items:center;justify-content:space-between;">
                                                                 <div>
-                                                                    <div style="font-size:9px;font-weight:800;color:#da6a38;">"TỰ ĐỘNG GIỮ CHUỖI MIỄN PHÍ"</div>
-                                                                    <div style="font-size:13px;font-weight:800;color:#1f1815;">{host_for_ticket.clone()}</div>
+                                                                    <div style="font-size:9px;font-weight:800;color:#ff6a00;">"TỰ ĐỘNG GIỮ CHUỖI MIỄN PHÍ"</div>
+                                                                    <div style="font-size:13px;font-weight:800;color:#000000;">{host_for_ticket.clone()}</div>
                                                                 </div>
-                                                                <span class="wh-mono" style="font-size:10px;padding:4px 7px;border:1px solid #e4cfc3;border-radius:6px;color:#5d514b;">
+                                                                <span class="wh-mono" style="font-size:10px;font-weight:800;padding:4px 8px;border:1.5px solid #000000;border-radius:7px;color:#000000;">
                                                                     "QR WEB"
                                                                 </span>
                                                             </div>
@@ -957,35 +1006,36 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                         disabled=move || posting_now.get()
                                         on:click=on_post_now
                                     >
-                                        <Icon name="send" size=14 />
-                                        <span>
-                                            {move || {
-                                                if posting_now.get() {
-                                                    "Đang xử lý & đăng lên Locket..."
-                                                } else if photo_source.get() == "drive" {
-                                                    "Đăng tấm ảnh này ngay"
-                                                } else {
-                                                    "Đăng Thẻ giữ chuỗi ngay"
-                                                }
-                                            }}
-                                        </span>
+                                        {move || {
+                                            if posting_now.get() {
+                                                view! { <><span class="wh-spinner" /><span>"Đang xử lý & đăng lên Locket..."</span></> }.into_any()
+                                            } else if photo_source.get() == "drive" {
+                                                view! { <><Icon name="send" size=14 /><span>"Đăng tấm ảnh này ngay"</span></> }.into_any()
+                                            } else {
+                                                view! { <><Icon name="send" size=14 /><span>"Đăng Thẻ giữ chuỗi ngay"</span></> }.into_any()
+                                            }
+                                        }}
                                     </button>
                                 </div>
 
                                 {/* Right Configuration Controls */}
                                 <div style="display:flex;flex-direction:column;gap:14px;">
-                                    {/* Source Switcher */}
-                                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;border-radius:var(--wh-radius-sm);background:var(--wh-bg-canvas);border:1px solid var(--wh-border-default);">
+                                    {/* Segmented Pill Source Switcher */}
+                                    <div class="wh-tabs" style="display:grid;grid-template-columns:1fr 1fr;width:100%;">
                                         <button
                                             type="button"
-                                            class=move || if photo_source.get() == "ticket" { "wh-btn wh-btn-primary wh-btn-sm" } else { "wh-btn wh-btn-ghost wh-btn-sm" }
+                                            class="wh-tab"
+                                            style="justify-content:center;"
+                                            attr:data-active=move || if photo_source.get() == "ticket" { "true" } else { "false" }
                                             on:click=move |_| photo_source.set("ticket".to_string())
                                         >
                                             "Thẻ WindHub"
                                         </button>
                                         <button
                                             type="button"
-                                            class=move || if photo_source.get() == "drive" { "wh-btn wh-btn-primary wh-btn-sm" } else { "wh-btn wh-btn-ghost wh-btn-sm" }
+                                            class="wh-tab"
+                                            style="justify-content:center;"
+                                            attr:data-active=move || if photo_source.get() == "drive" { "true" } else { "false" }
                                             on:click=move |_| {
                                                 photo_source.set("drive".to_string());
                                                 if drive_files.get_untracked().is_empty()
@@ -1002,14 +1052,15 @@ fn LocketStreakWorkspace() -> impl IntoView {
 
                                     {/* Google Drive Sequential Queue + 8-Item Windowed Pager */}
                                     <Show when=move || photo_source.get() == "drive">
-                                        <div style="padding:14px;border-radius:var(--wh-radius-md);background:var(--wh-bg-canvas);border:1px solid var(--wh-accent-border);display:flex;flex-direction:column;gap:12px;">
-                                            <label style="font-size:12px;font-weight:600;">
+                                        <div class="wh-surface-inset" style="padding:15px;border-color:var(--wh-orange-border);display:flex;flex-direction:column;gap:12px;">
+                                            <label style="font-size:12.5px;font-weight:700;">
                                                 "Link thư mục Google Drive công khai (lưu thẳng lên Cloud Firestore)"
                                             </label>
-                                            <div style="display:flex;gap:8px;">
+                                            <div style="display:flex;gap:8px;flex-wrap:wrap;">
                                                 <input
                                                     type="url"
                                                     class="wh-input wh-mono"
+                                                    style="flex:1;min-width:200px;"
                                                     placeholder="https://drive.google.com/drive/folders/..."
                                                     prop:value=move || drive_url.get()
                                                     on:input=move |ev| drive_url.set(event_target_value(&ev))
@@ -1041,20 +1092,20 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                                     let slice = files[start..end].to_vec();
 
                                                     view! {
-                                                        <div style="display:flex;flex-direction:column;gap:8px;">
-                                                            <div style="display:flex;justify-content:space-between;font-size:11.5px;">
+                                                        <div style="display:flex;flex-direction:column;gap:10px;">
+                                                            <div style="display:flex;justify-content:space-between;font-size:12px;">
                                                                 <span>
                                                                     "Ảnh sẽ đăng kế tiếp: "
-                                                                    <strong class="wh-mono" style="color:var(--wh-accent);">
+                                                                    <strong class="wh-mono" style="color:var(--wh-orange);">
                                                                         {move || format!("#{}/{}", drive_next_index.get() + 1, count)}
                                                                     </strong>
                                                                 </span>
-                                                                <span class="wh-mono" style="color:var(--wh-text-muted);">
+                                                                <span class="wh-mono" style="color:var(--wh-text-secondary);">
                                                                     {format!("Trang {}/{}", pg + 1, total_pages)}
                                                                 </span>
                                                             </div>
 
-                                                            <div style="display:grid;grid-template-columns:repeat(4, 1fr);gap:6px;">
+                                                            <div style="display:grid;grid-template-columns:repeat(4, 1fr);gap:7px;">
                                                                 {slice
                                                                     .into_iter()
                                                                     .enumerate()
@@ -1070,8 +1121,8 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                                                                 style=move || {
                                                                                     let active = drive_next_index.get() == abs_idx;
                                                                                     format!(
-                                                                                        "position:relative;aspect-ratio:1/1;padding:0;border-radius:6px;overflow:hidden;cursor:pointer;background:#111;border:2px solid {};",
-                                                                                        if active { "var(--wh-accent)" } else { "var(--wh-border-default)" }
+                                                                                        "position:relative;aspect-ratio:1/1;padding:0;border-radius:10px;overflow:hidden;cursor:pointer;background:#080808;border:2.5px solid {};transition:transform 160ms var(--wh-ease-spring);",
+                                                                                        if active { "var(--wh-orange)" } else { "var(--wh-border-default)" }
                                                                                     )
                                                                                 }
                                                                             >
@@ -1087,7 +1138,7 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                                                                 />
                                                                                 <span
                                                                                     class="wh-mono"
-                                                                                    style="position:absolute;top:3px;left:3px;padding:1px 4px;border-radius:3px;background:rgba(0,0,0,0.75);color:#fff;font-size:9px;font-weight:700;"
+                                                                                    style="position:absolute;top:4px;left:4px;padding:1px 5px;border-radius:5px;background:rgba(0,0,0,0.82);color:#ffffff;font-size:9.5px;font-weight:800;"
                                                                                 >
                                                                                     {format!("#{}", abs_idx + 1)}
                                                                                 </span>
@@ -1118,13 +1169,13 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                                                         </button>
                                                                     </div>
 
-                                                                    <div style="display:flex;gap:4px;">
+                                                                    <div style="display:flex;gap:5px;">
                                                                         <input
                                                                             type="number"
                                                                             min=1
                                                                             max=count
                                                                             class="wh-input wh-mono"
-                                                                            style="width:84px;padding:4px 7px;font-size:11px;"
+                                                                            style="width:88px;padding:4px 8px;font-size:11.5px;"
                                                                             placeholder=format!("#1-{}", count)
                                                                             prop:value=move || jump_input.get()
                                                                             on:input=move |ev| jump_input.set(event_target_value(&ev))
@@ -1155,13 +1206,13 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                     </Show>
 
                                     {/* Daily Schedule Time */}
-                                    <div style="padding:14px;border-radius:var(--wh-radius-md);background:var(--wh-bg-canvas);border:1px solid var(--wh-border-default);display:flex;flex-direction:column;gap:10px;">
-                                        <div style="display:flex;align-items:center;justify-content:space-between;">
-                                            <span style="font-size:12.5px;font-weight:600;">"Giờ hẹn tự động hằng ngày (GMT+7)"</span>
+                                    <div class="wh-surface-inset" style="padding:15px;display:flex;flex-direction:column;gap:11px;">
+                                        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                                            <span style="font-size:13px;font-weight:700;">"Giờ hẹn tự động hằng ngày (GMT+7)"</span>
                                             <input
                                                 type="time"
                                                 class="wh-input wh-mono"
-                                                style="width:128px;font-weight:700;"
+                                                style="width:132px;font-weight:800;"
                                                 prop:value=move || schedule_time.get()
                                                 on:input=move |ev| schedule_time.set(event_target_value(&ev))
                                             />
@@ -1191,32 +1242,52 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                         </div>
                                     </div>
 
-                                    {/* Toggles & Save */}
-                                    <div style="display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;">
-                                        <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
-                                            <input
-                                                type="checkbox"
-                                                prop:checked=move || streak_enabled.get()
-                                                on:change=move |ev| streak_enabled.set(event_target_checked(&ev))
-                                            />
-                                            <span>"Tự động giữ chuỗi"</span>
-                                        </label>
-                                        <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
-                                            <input
-                                                type="checkbox"
-                                                prop:checked=move || is_private.get()
-                                                on:change=move |ev| is_private.set(event_target_checked(&ev))
-                                            />
-                                            <span>"Chỉ mình tôi"</span>
-                                        </label>
-                                        <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
-                                            <input
-                                                type="checkbox"
-                                                prop:checked=move || auto_delete.get()
-                                                on:change=move |ev| auto_delete.set(event_target_checked(&ev))
-                                            />
-                                            <span>"Tự xóa ảnh sau khi đăng"</span>
-                                        </label>
+                                    {/* Animated Sliding Switches replacing raw checkboxes */}
+                                    <div class="wh-surface-inset" style="padding:14px 16px;display:flex;flex-direction:column;gap:11px;">
+                                        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                                            <span style="font-size:13px;font-weight:700;">"Tự động giữ chuỗi hằng ngày"</span>
+                                            <button
+                                                type="button"
+                                                role="switch"
+                                                class="wh-switch"
+                                                aria-label="Tự động giữ chuỗi"
+                                                attr:aria-checked=move || if streak_enabled.get() { "true" } else { "false" }
+                                                attr:data-checked=move || if streak_enabled.get() { "true" } else { "false" }
+                                                on:click=move |_| streak_enabled.update(|v| *v = !*v)
+                                            >
+                                                <span class="wh-switch-thumb" />
+                                            </button>
+                                        </div>
+
+                                        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                                            <span style="font-size:13px;font-weight:700;">"Đăng ở chế độ Chỉ mình tôi"</span>
+                                            <button
+                                                type="button"
+                                                role="switch"
+                                                class="wh-switch"
+                                                aria-label="Chỉ mình tôi"
+                                                attr:aria-checked=move || if is_private.get() { "true" } else { "false" }
+                                                attr:data-checked=move || if is_private.get() { "true" } else { "false" }
+                                                on:click=move |_| is_private.update(|v| *v = !*v)
+                                            >
+                                                <span class="wh-switch-thumb" />
+                                            </button>
+                                        </div>
+
+                                        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                                            <span style="font-size:13px;font-weight:700;">"Tự xóa ảnh ngay sau khi đăng"</span>
+                                            <button
+                                                type="button"
+                                                role="switch"
+                                                class="wh-switch"
+                                                aria-label="Tự xóa ảnh sau khi đăng"
+                                                attr:aria-checked=move || if auto_delete.get() { "true" } else { "false" }
+                                                attr:data-checked=move || if auto_delete.get() { "true" } else { "false" }
+                                                on:click=move |_| auto_delete.update(|v| *v = !*v)
+                                            >
+                                                <span class="wh-switch-thumb" />
+                                            </button>
+                                        </div>
                                     </div>
 
                                     <button
@@ -1225,10 +1296,11 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                         disabled=move || saving_cfg.get()
                                         on:click=on_save_config
                                     >
-                                        <Icon name="check" size=14 />
-                                        <span>
-                                            {move || if saving_cfg.get() { "Đang lưu lên Firestore..." } else { "Lưu cấu hình giữ chuỗi" }}
-                                        </span>
+                                        {move || if saving_cfg.get() {
+                                            view! { <><span class="wh-spinner" /><span>"Đang lưu lên Firestore..."</span></> }.into_any()
+                                        } else {
+                                            view! { <><Icon name="check" size=15 /><span>"Lưu cấu hình giữ chuỗi"</span></> }.into_any()
+                                        }}
                                     </button>
                                 </div>
                             </div>
@@ -1253,10 +1325,12 @@ fn FacebookAnalyzerWorkspace() -> impl IntoView {
         "https://www.facebook.com/profile.php?id=1000888999777",
     )));
     let enriching = RwSignal::new(false);
+    let copied_uid = RwSignal::new(false);
     let fb_worker = read_env_config().facebook_worker_url;
 
     let run_analysis = move |ev: web_sys::SubmitEvent| {
         ev.prevent_default();
+        copied_uid.set(false);
         let raw = input_url.get_untracked();
         let local = analyze_facebook_input(&raw);
         let url_for_worker = local.url.clone();
@@ -1303,28 +1377,37 @@ fn FacebookAnalyzerWorkspace() -> impl IntoView {
     };
 
     view! {
-        <div class="wh-card" style="padding:20px;display:flex;flex-direction:column;gap:18px;">
-            <div>
-                <div style="display:flex;align-items:center;gap:8px;">
-                    <h2 style="margin:0;font-size:18px;font-weight:700;">"Facebook URL & UID Analyzer v4.1"</h2>
-                    <span class="wh-badge wh-badge-orange">"ZERO-COOKIE · RUST WASM"</span>
+        <div class="wh-card" style="padding:22px;display:flex;flex-direction:column;gap:18px;">
+            <div style="display:flex;align-items:center;gap:11px;">
+                <span class="wh-icon-emblem" style="width:40px;height:40px;">
+                    <Icon name="globe" size=19 />
+                </span>
+                <div>
+                    <div style="display:flex;align-items:center;gap:8px;">
+                        <h2 style="margin:0;font-size:18px;font-weight:800;">"Facebook URL & UID Analyzer v4.1"</h2>
+                        <span class="wh-badge wh-badge-orange">"ZERO-COOKIE · RUST WASM"</span>
+                    </div>
+                    <p style="margin:3px 0 0;font-size:12.5px;color:var(--wh-text-secondary);">
+                        "Chuẩn hóa mọi liên kết Facebook (profile.php, people, groups, pages, permalink, watch, reels) và trích xuất định danh tức thì."
+                    </p>
                 </div>
-                <p style="margin:4px 0 0;font-size:12.5px;color:var(--wh-text-secondary);">
-                    "Chuẩn hóa mọi liên kết Facebook (profile.php, people, groups, pages, permalink, watch, reels) và trích xuất định danh tức thì."
-                </p>
             </div>
 
-            <form on:submit=run_analysis style="display:flex;gap:8px;">
+            <form on:submit=run_analysis style="display:flex;gap:9px;flex-wrap:wrap;">
                 <input
                     type="text"
                     class="wh-input wh-mono"
+                    style="flex:1;min-width:240px;"
                     placeholder="Dán link Facebook, Username hoặc dãy số UID..."
                     prop:value=move || input_url.get()
                     on:input=move |ev| input_url.set(event_target_value(&ev))
                 />
                 <button type="submit" class="wh-btn wh-btn-primary">
-                    <Icon name="search" size=14 />
-                    <span>{move || if enriching.get() { "Đang truy vấn..." } else { "Phân tích" }}</span>
+                    {move || if enriching.get() {
+                        view! { <><span class="wh-spinner" /><span>"Đang truy vấn..."</span></> }.into_any()
+                    } else {
+                        view! { <><Icon name="search" size=14 /><span>"Phân tích ngay"</span></> }.into_any()
+                    }}
                 </button>
             </form>
 
@@ -1334,7 +1417,7 @@ fn FacebookAnalyzerWorkspace() -> impl IntoView {
                 };
                 if !res.valid {
                     return view! {
-                        <div style="padding:12px;border-radius:var(--wh-radius-sm);background:var(--wh-danger-subtle);border:1px solid var(--wh-danger);color:var(--wh-danger);">
+                        <div class="wh-input-error" style="padding:13px 15px;border-radius:var(--wh-radius-sm);background:var(--wh-danger-soft);border:1.5px solid var(--wh-danger);color:var(--wh-danger);font-weight:700;">
                             {res.reason.unwrap_or_else(|| "Liên kết không hợp lệ.".to_string())}
                         </div>
                     }
@@ -1346,14 +1429,15 @@ fn FacebookAnalyzerWorkspace() -> impl IntoView {
 
                 view! {
                     <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(290px, 1fr));gap:14px;">
-                        <div style="padding:14px;border-radius:var(--wh-radius-md);background:var(--wh-bg-canvas);border:1px solid var(--wh-border-default);display:flex;flex-direction:column;gap:10px;">
+                        <div class="wh-surface-inset" style="padding:16px;display:flex;flex-direction:column;gap:12px;">
                             <div style="display:flex;align-items:center;justify-content:space-between;">
-                                <span class="wh-badge wh-badge-orange">{res.entity_type.clone()}</span>
+                                <span class="wh-badge wh-badge-solid-orange">{res.entity_type.clone()}</span>
                                 <button
                                     type="button"
                                     class="wh-btn wh-btn-sm"
                                     on:click=move |_| {
                                         download_text_blob("facebook-osint-report.json", "application/json", &json_export);
+                                        ctx.toast("success", "Đã xuất báo cáo JSON!");
                                     }
                                 >
                                     <Icon name="download" size=13 />
@@ -1361,24 +1445,25 @@ fn FacebookAnalyzerWorkspace() -> impl IntoView {
                                 </button>
                             </div>
 
-                            <div style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;">
-                                <div>
-                                    <span style="color:var(--wh-text-muted);">"UID / ID: "</span>
-                                    <strong class="wh-mono" style="color:var(--wh-accent);">
+                            <div style="display:flex;flex-direction:column;gap:8px;font-size:13px;">
+                                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                    <span style="color:var(--wh-text-secondary);">"UID / ID:"</span>
+                                    <strong class="wh-mono" style="color:var(--wh-orange);font-size:14px;">
                                         {res.uid.clone().unwrap_or_else(|| "Chưa có trong URL".to_string())}
                                     </strong>
                                     {if !uid_copy.is_empty() {
                                         view! {
                                             <button
                                                 type="button"
-                                                class="wh-btn wh-btn-ghost wh-btn-sm"
-                                                style="margin-left:6px;"
+                                                class=move || if copied_uid.get() { "wh-btn wh-btn-primary wh-btn-sm wh-celebrate" } else { "wh-btn wh-btn-sm" }
+                                                style="padding:0 8px;min-height:26px;"
                                                 on:click=move |_| {
                                                     copy_to_clipboard(&uid_copy);
-                                                    ctx.toast("success", "Đã sao chép UID.");
+                                                    copied_uid.set(true);
+                                                    ctx.toast("success", "Đã sao chép UID!");
                                                 }
                                             >
-                                                <Icon name="copy" size=12 />
+                                                <Icon name=if copied_uid.get() { "check" } else { "copy" } size=12 />
                                             </button>
                                         }
                                         .into_any()
@@ -1387,35 +1472,35 @@ fn FacebookAnalyzerWorkspace() -> impl IntoView {
                                     }}
                                 </div>
                                 <div>
-                                    <span style="color:var(--wh-text-muted);">"Username: "</span>
-                                    <span class="wh-mono">{res.username.unwrap_or_else(|| "—".to_string())}</span>
+                                    <span style="color:var(--wh-text-secondary);">"Username: "</span>
+                                    <span class="wh-mono" style="font-weight:700;">{res.username.unwrap_or_else(|| "—".to_string())}</span>
                                 </div>
                                 <div>
-                                    <span style="color:var(--wh-text-muted);">"Tên hiển thị: "</span>
-                                    <span>{res.name.unwrap_or_else(|| "—".to_string())}</span>
+                                    <span style="color:var(--wh-text-secondary);">"Tên hiển thị: "</span>
+                                    <span style="font-weight:700;">{res.name.unwrap_or_else(|| "—".to_string())}</span>
                                 </div>
                                 <div>
-                                    <span style="color:var(--wh-text-muted);">"Host / Path: "</span>
+                                    <span style="color:var(--wh-text-secondary);">"Host / Path: "</span>
                                     <span class="wh-mono">{format!("{}{}", res.host, res.path)}</span>
                                 </div>
                             </div>
                         </div>
 
-                        <div style="padding:14px;border-radius:var(--wh-radius-md);background:var(--wh-bg-canvas);border:1px solid var(--wh-border-default);display:flex;flex-direction:column;gap:8px;">
-                            <div style="font-size:12px;font-weight:600;">"Liên kết chuẩn hóa đa giao diện"</div>
+                        <div class="wh-surface-inset" style="padding:16px;display:flex;flex-direction:column;gap:8px;">
+                            <div style="font-size:12.5px;font-weight:800;">"Liên kết chuẩn hóa đa giao diện"</div>
                             {res.profile_links
                                 .into_iter()
                                 .map(|lnk| {
                                     let u = lnk.url.clone();
                                     view! {
-                                        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:var(--wh-radius-xs);background:var(--wh-bg-surface);border:1px solid var(--wh-border-subtle);font-size:11.5px;">
-                                            <span style="font-weight:600;">{lnk.label}</span>
+                                        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:var(--wh-radius-xs);background:var(--wh-card-surface);border:1px solid var(--wh-border-subtle);font-size:12px;">
+                                            <span style="font-weight:700;">{lnk.label}</span>
                                             <a
                                                 href=u
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 class="wh-mono"
-                                                style="color:var(--wh-accent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:240px;"
+                                                style="color:var(--wh-orange);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:240px;"
                                             >
                                                 {lnk.url}
                                             </a>
@@ -1504,6 +1589,7 @@ fn AnimeFinderWorkspace() -> impl IntoView {
                         }
                     }
                     results.set(list);
+                    ctx.toast("success", "Đã tìm thấy các khung hình Anime khớp nhất!");
                 }
                 _ => ctx.toast("error", "Không thể truy vấn trace.moe. Vui lòng thử lại."),
             }
@@ -1511,18 +1597,26 @@ fn AnimeFinderWorkspace() -> impl IntoView {
     };
 
     view! {
-        <div class="wh-card" style="padding:20px;display:flex;flex-direction:column;gap:18px;">
-            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
-                <div>
-                    <h2 style="margin:0;font-size:18px;font-weight:700;">"Anime Frame Finder (trace.moe)"</h2>
-                    <p style="margin:4px 0 0;font-size:12.5px;color:var(--wh-text-secondary);">
-                        "Tải lên ảnh chụp màn hình Anime để xác định chính xác tên bộ phim, số tập và mốc giây xuất hiện."
-                    </p>
+        <div class="wh-card" style="padding:22px;display:flex;flex-direction:column;gap:18px;">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;">
+                <div style="display:flex;align-items:center;gap:11px;">
+                    <span class="wh-icon-emblem" style="width:40px;height:40px;">
+                        <Icon name="search" size=19 />
+                    </span>
+                    <div>
+                        <h2 style="margin:0;font-size:18px;font-weight:800;">"Anime Frame Finder (trace.moe)"</h2>
+                        <p style="margin:3px 0 0;font-size:12.5px;color:var(--wh-text-secondary);">
+                            "Tải lên ảnh chụp màn hình Anime để xác định chính xác tên bộ phim, số tập và mốc giây xuất hiện."
+                        </p>
+                    </div>
                 </div>
 
                 <label class="wh-btn wh-btn-primary" style="cursor:pointer;">
-                    <Icon name="upload" size=14 />
-                    <span>{move || if searching.get() { "Đang nhận diện..." } else { "Chọn ảnh khung hình Anime" }}</span>
+                    {move || if searching.get() {
+                        view! { <><span class="wh-spinner" /><span>"Đang nhận diện..."</span></> }.into_any()
+                    } else {
+                        view! { <><Icon name="upload" size=14 /><span>"Chọn ảnh khung hình Anime"</span></> }.into_any()
+                    }}
                     <input
                         type="file"
                         accept="image/*"
@@ -1536,7 +1630,7 @@ fn AnimeFinderWorkspace() -> impl IntoView {
                 let hits = results.get();
                 if hits.is_empty() {
                     view! {
-                        <div style="padding:32px;border-radius:var(--wh-radius-md);border:1px dashed var(--wh-border-default);text-align:center;color:var(--wh-text-muted);font-size:13px;">
+                        <div class="wh-surface-inset" style="padding:36px 20px;border-style:dashed;text-align:center;color:var(--wh-text-secondary);font-size:13px;">
                             "Chưa có ảnh truy vấn. Chọn một khung hình Anime bất kỳ để bắt đầu đối chiếu cơ sở dữ liệu AniList."
                         </div>
                     }
@@ -1546,14 +1640,18 @@ fn AnimeFinderWorkspace() -> impl IntoView {
                         <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:12px;">
                             {hits
                                 .into_iter()
-                                .map(|h| {
+                                .enumerate()
+                                .map(|(idx, h)| {
                                     let img_src = h.image_url;
                                     let title_text = h.title;
                                     let title_alt = title_text.clone();
                                     let sim_label = format!("Khớp {}%", h.similarity_pct);
                                     let meta_label = format!("{} · {}", h.episode, h.timestamp);
                                     view! {
-                                        <article class="wh-surface-elevated" style="overflow:hidden;">
+                                        <article
+                                            class="wh-surface-elevated wh-stagger"
+                                            style=format!("--i:{};overflow:hidden;", idx)
+                                        >
                                             {if !img_src.is_empty() {
                                                 view! {
                                                     <img
@@ -1567,16 +1665,16 @@ fn AnimeFinderWorkspace() -> impl IntoView {
                                             } else {
                                                 view! { <span /> }.into_any()
                                             }}
-                                            <div style="padding:12px 14px;display:flex;flex-direction:column;gap:6px;">
+                                            <div style="padding:13px 15px;display:flex;flex-direction:column;gap:7px;">
                                                 <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-                                                    <span class="wh-badge wh-badge-orange">
+                                                    <span class="wh-badge wh-badge-solid-orange">
                                                         {sim_label}
                                                     </span>
-                                                    <span class="wh-mono" style="font-size:11px;color:var(--wh-text-secondary);">
+                                                    <span class="wh-mono" style="font-size:11px;font-weight:700;color:var(--wh-text-secondary);">
                                                         {meta_label}
                                                     </span>
                                                 </div>
-                                                <div style="font-weight:700;font-size:13.5px;">{title_text}</div>
+                                                <div style="font-weight:800;font-size:14px;">{title_text}</div>
                                                 {if !h.video_url.is_empty() {
                                                     let v_url = h.video_url;
                                                     view! {
@@ -1585,7 +1683,7 @@ fn AnimeFinderWorkspace() -> impl IntoView {
                                                             target="_blank"
                                                             rel="noopener noreferrer"
                                                             class="wh-mono"
-                                                            style="font-size:11px;color:var(--wh-accent);"
+                                                            style="font-size:11.5px;font-weight:700;color:var(--wh-orange);"
                                                         >
                                                             "Xem trích đoạn Video →"
                                                         </a>
@@ -1617,20 +1715,24 @@ fn LocketCelebWorkspace() -> impl IntoView {
     let ctx = expect_context::<AppContext>();
     let worker_url = RwSignal::new(read_env_config().locket_celeb_worker_url);
     let status_msg = RwSignal::new(String::new());
+    let checking = RwSignal::new(false);
 
     let check_worker = move |_| {
         let base = worker_url.get_untracked();
+        checking.set(true);
         spawn_local(async move {
-            match http_json_request(
+            let res = http_json_request(
                 &format!("{}/health", base.trim_end_matches('/')),
                 "GET",
                 None,
                 None,
             )
-            .await
-            {
+            .await;
+            checking.set(false);
+            match res {
                 Ok((st, txt)) if st < 300 => {
                     status_msg.set(format!("Máy chủ Celebrity Worker phản hồi tốt: {}", txt));
+                    ctx.toast("success", "Celebrity Worker đang trực tuyến!");
                 }
                 Err(e) => ctx.toast("error", e),
                 _ => ctx.toast("error", "Máy chủ Celebrity đang khởi động (Render Cold Start)."),
@@ -1639,31 +1741,46 @@ fn LocketCelebWorkspace() -> impl IntoView {
     };
 
     view! {
-        <div class="wh-card" style="padding:20px;display:flex;flex-direction:column;gap:14px;">
-            <div style="display:flex;align-items:center;justify-content:space-between;">
-                <div>
-                    <h2 style="margin:0;font-size:18px;font-weight:700;">"Locket Celebrity Hub (Admin)"</h2>
-                    <p style="margin:4px 0 0;font-size:12.5px;color:var(--wh-text-secondary);">
-                        "Quản trị danh mục tài khoản Celebrity và điều phối lời mời kết bạn nội bộ."
-                    </p>
+        <div class="wh-card" style="padding:22px;display:flex;flex-direction:column;gap:16px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+                <div style="display:flex;align-items:center;gap:11px;">
+                    <span class="wh-icon-emblem" style="width:40px;height:40px;">
+                        <Icon name="shield" size=19 />
+                    </span>
+                    <div>
+                        <h2 style="margin:0;font-size:18px;font-weight:800;">"Locket Celebrity Hub (Admin)"</h2>
+                        <p style="margin:3px 0 0;font-size:12.5px;color:var(--wh-text-secondary);">
+                            "Quản trị danh mục tài khoản Celebrity và điều phối lời mời kết bạn nội bộ."
+                        </p>
+                    </div>
                 </div>
-                <span class="wh-badge wh-badge-orange">"ADMIN ONLY"</span>
+                <span class="wh-badge wh-badge-solid-orange">"ADMIN ONLY"</span>
             </div>
 
-            <div style="display:flex;gap:8px;">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 <input
                     type="url"
                     class="wh-input wh-mono"
+                    style="flex:1;min-width:230px;"
                     prop:value=move || worker_url.get()
                     on:input=move |ev| worker_url.set(event_target_value(&ev))
                 />
-                <button type="button" class="wh-btn wh-btn-primary" on:click=check_worker>
-                    "Kiểm tra kết nối Worker"
+                <button
+                    type="button"
+                    class="wh-btn wh-btn-primary"
+                    disabled=move || checking.get()
+                    on:click=check_worker
+                >
+                    {move || if checking.get() {
+                        view! { <><span class="wh-spinner" /><span>"Đang kiểm tra..."</span></> }.into_any()
+                    } else {
+                        view! { <span>"Kiểm tra kết nối Worker"</span> }.into_any()
+                    }}
                 </button>
             </div>
 
             <Show when=move || !status_msg.get().is_empty()>
-                <pre class="wh-mono" style="margin:0;padding:10px;border-radius:var(--wh-radius-sm);background:var(--wh-bg-canvas);border:1px solid var(--wh-border-default);font-size:11.5px;overflow-x:auto;">
+                <pre class="wh-mono wh-surface-inset" style="margin:0;padding:12px 14px;font-size:12px;color:var(--wh-orange-secondary);overflow-x:auto;">
                     {move || status_msg.get()}
                 </pre>
             </Show>

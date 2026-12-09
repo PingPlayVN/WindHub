@@ -27,25 +27,46 @@ test('Compiled Leptos WebAssembly binary validates & exports mount_windhub_lepto
   );
 });
 
-test('Commercial Obsidian/Orange Design System tokens & PWA .wasm cache rules are present', () => {
+test('V2 Pure Black x Vibrant Orange Design System & Playful Motion tokens are present', () => {
   const themeCss = readFileSync(
     path.resolve(ROOT, 'src', 'styles', 'commercial-theme.css'),
     'utf8',
   ).toLowerCase();
 
   for (const requiredColor of [
-    '#111214', // Obsidian Black
-    '#1b1d20', // Graphite
-    '#22252a', // Elevated Surface
-    '#f07832', // Brand Orange
-    '#ff994f', // Soft Orange
-    '#e8e8e5', // Primary Text
-    '#999da4', // Secondary Text
+    '#000000', // Pure Black dominant background
+    '#080808', // Deep Black
+    '#101010', // Elevated Black
+    '#171717', // Card Surface
+    '#202020', // Elevated Surface
+    '#ff6a00', // Primary Vibrant Orange
+    '#ff8a24', // Secondary Orange
+    '#ffab66', // Light Orange
+    '#ffffff', // Primary Text
+    '#a3a3a3', // Secondary Text
   ]) {
     assert.equal(
       themeCss.includes(requiredColor),
       true,
-      `commercial-theme.css must define brand color ${requiredColor}`,
+      `commercial-theme.css must define V2 brand color ${requiredColor}`,
+    );
+  }
+
+  for (const requiredMotionToken of [
+    '--wh-ease-spring',
+    '--wh-dur-press',
+    '--wh-dur-hover',
+    '--wh-dur-card',
+    '--wh-dur-modal',
+    '--wh-dur-toast',
+    '@media (prefers-reduced-motion: reduce)',
+    '.wh-switch',
+    '.wh-bento-grid',
+  ]) {
+    assert.equal(
+      themeCss.includes(requiredMotionToken),
+      true,
+      `commercial-theme.css must define V2 motion/component primitive ${requiredMotionToken}`,
     );
   }
 

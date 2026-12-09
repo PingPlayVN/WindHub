@@ -1,76 +1,55 @@
-# WindHub Premium Commercial Design System
+# WindHub V2 Playful Premium Design System (Pure Black × Vibrant Orange)
 
-## 1. Brand Philosophy & Visual Direction
+## 1. Brand Personality & Visual Direction
 
-WindHub combines **Industrial Minimalism**, **Swiss Grid Precision**, **Dark Luxury**, and **Editorial Vietnamese Typography** (inspired by Linear, Raycast, and Vercel). Every pixel prioritizes clarity, high information density without clutter, crisp `1px` structural borders, and instantaneous feedback.
+WindHub V2 combines **High-Contrast Pure Black × Vibrant Orange SaaS Precision** with **Duolingo-Inspired Tactile Spring Feedback** ("Playful Premium"):
+- **Dominant Canvas:** Pure Black (`#000000`) with layered depth (`#080808` → `#101010` → `#171717` → `#202020`).
+- **Unmistakable Brand Accent:** Vibrant Orange (`#FF6A00`, hover `#FF8A24`, highlight `#FFAB66`, tactile lip `#C44F00`) — zero muddy brown/bronze/gold tones.
+- **Tactile Physics:** Buttons carry a crisp `3px–3.5px` bottom lip that physically compresses on `:active` (`115ms`) and rebounds with a controlled spring (`cubic-bezier(0.34, 1.56, 0.64, 1)`).
+- **Strict Isolation:** All rules are scoped to `.wh-shell`, `.wh-overlay`, `.wh-toast-stack`, and non-Entertainment SDK slots (`#windhub-files-sdk-slot`, `#windhub-p2p-sdk-slot`). Protected Entertainment routes (`/entertainment*`) remain 100% untouched.
 
 ## 2. Role-Based Color Tokens (`--wh-*`)
 
-### Dark Theme (Default — Obsidian & Brand Orange)
+### Dark Theme (Default — Pure Black × Vibrant Orange)
 | Token | Value | Role |
 | --- | --- | --- |
-| `--wh-bg-canvas` | `#111214` | Obsidian Black primary application background |
-| `--wh-bg-surface` | `#1B1D20` | Graphite primary container & sidebar surface |
-| `--wh-bg-elevated` | `#22252A` | Elevated cards, modals, command palette, active inputs |
-| `--wh-bg-hover` | `#282C33` | Subtle interactive hover surface |
-| `--wh-border-subtle` | `rgba(255, 255, 255, 0.06)` | Swiss grid hairlines & section dividers |
-| `--wh-border-default` | `rgba(255, 255, 255, 0.10)` | Card, input, and button borders |
-| `--wh-border-strong` | `rgba(255, 255, 255, 0.18)` | Hover/focused structural borders |
-| `--wh-text-primary` | `#E8E8E5` | Warm off-white primary editorial text |
-| `--wh-text-secondary` | `#999DA4` | Balanced neutral secondary copy & metadata |
-| `--wh-text-muted` | `#686D76` | Subtle labels, shortcuts, and disabled states |
-| `--wh-accent` | `#F07832` | Brand Orange primary actions, active nav indicator, focus rings |
-| `--wh-accent-hover` | `#FF994F` | Soft Orange hover highlight & fine accents |
-| `--wh-accent-subtle` | `rgba(240, 120, 50, 0.12)` | Selected nav pill & badge fill |
-| `--wh-accent-border` | `rgba(240, 120, 50, 0.34)` | Selected card/badge border |
-| `--wh-success` | `#22C55E` | Verified status & completed operations |
-| `--wh-warning` | `#F59E0B` | Caution notices & pending cron states |
-| `--wh-danger` | `#EF4444` | Destructive actions & validation errors |
+| `--wh-pure-black` (`--wh-bg-canvas`) | `#000000` | Dominant application background |
+| `--wh-deep-black` | `#080808` | Sidebar, sticky top header, mobile bottom dock |
+| `--wh-elevated-black` | `#101010` | Recessed inset wells, inputs, segmented tab tracks |
+| `--wh-card-surface` (`--wh-bg-surface`) | `#171717` | Bento cards, tool panels, modal dialogs |
+| `--wh-elevated-surface` (`--wh-bg-elevated`) | `#202020` | Tactile dark buttons, hover cards, toast notifications |
+| `--wh-orange` (`--wh-accent`) | `#FF6A00` | Primary brand actions, active indicators, focus rings |
+| `--wh-orange-secondary` (`--wh-accent-hover`) | `#FF8A24` | Hover states, secondary accents |
+| `--wh-orange-light` | `#FFAB66` | Active borders & subtle highlights |
+| `--wh-orange-lip` | `#C44F00` | 3D physical press lip on primary orange buttons |
+| `--wh-text-primary` | `#FFFFFF` | High-contrast pure white primary text |
+| `--wh-text-secondary` | `#A3A3A3` | Balanced neutral secondary copy |
+| `--wh-success` / `--wh-danger` | `#22C55E` / `#FF4D4D` | Celebratory success & validation feedback |
 
-### Light Theme (Warm Architectural Paper & Obsidian Ink)
-| Token | Value | Role |
+### Light Theme (Crisp Architectural Light × Vibrant Orange)
+- Preserves the `#FF6A00` × `#080808` black/orange identity on `#FAFAFA` / `#FFFFFF` surfaces.
+
+## 3. Centralized Global Motion System
+
+All animations animate GPU-friendly `transform` and `opacity` (plus lightweight border/background color transitions) with zero heavy JS animation libraries:
+
+| Token | Value | Usage |
 | --- | --- | --- |
-| `--wh-bg-canvas` | `#F5F5F3` | Architectural warm off-white canvas |
-| `--wh-bg-surface` | `#FFFFFF` | Crisp pure white workspace panels |
-| `--wh-bg-elevated` | `#ECECE8` | Secondary recessed/elevated controls |
-| `--wh-bg-hover` | `#E4E4DF` | Hover control surface |
-| `--wh-border-subtle` | `rgba(17, 18, 20, 0.06)` | Hairline structural grid |
-| `--wh-border-default` | `rgba(17, 18, 20, 0.11)` | Standard component border |
-| `--wh-border-strong` | `rgba(17, 18, 20, 0.22)` | Emphasized border |
-| `--wh-text-primary` | `#111214` | Obsidian Black primary ink |
-| `--wh-text-secondary` | `#555961` | Secondary slate ink |
-| `--wh-text-muted` | `#7E838C` | Muted caption & shortcut hint |
-| `--wh-accent` | `#DF641E` | Contrast-calibrated Brand Orange (`>= 4.6:1` on light surfaces) |
-| `--wh-accent-hover` | `#F07832` | Brand Orange hover state |
+| `--wh-dur-press` | `115ms` | Physical button/switch compression (`100–180ms` spec) |
+| `--wh-dur-hover` | `175ms` | Button, nav, and icon hover lift (`140–220ms` spec) |
+| `--wh-dur-nav` / `--wh-dur-page` | `220ms` / `230ms` | Sidebar & route transitions (`.wh-page-enter`, `180–300ms` spec) |
+| `--wh-dur-modal` | `280ms` | Dialog scale + opacity entrance (`250–350ms` spec) |
+| `--wh-dur-toast` | `320ms` | Spring toast entrance (`250–400ms` spec) |
+| `--wh-dur-card` | `340ms` | Staggered card entrance (`.wh-stagger`, `42ms` step capped at 7 items) |
+| `--wh-ease-spring` | `cubic-bezier(0.34, 1.56, 0.64, 1)` | Playful overshoot rebound |
+| `--wh-ease-pop` | `cubic-bezier(0.22, 1.28, 0.36, 1)` | Controlled card/modal arrival |
 
-## 3. Typography System (Full Vietnamese Support)
+- **Accessibility:** Full `@media (prefers-reduced-motion: reduce)` and `html[data-motion='reduced']` overrides neutralize transforms and shorten durations immediately.
 
-- **UI & Editorial Sans:** `'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, sans-serif`
-- **Technical & Monospace:** `'JetBrains Mono', ui-monospace, SFMono-Regular, monospace`
-- **Scale:**
-  - `Display / Page Title`: `20px` (`1.25rem`), `font-weight: 700`, `letter-spacing: -0.02em`, `line-height: 1.3`
-  - `Section Heading`: `15px` (`0.9375rem`), `font-weight: 600`, `letter-spacing: -0.01em`, `line-height: 1.4`
-  - `Body Default`: `13.5px` (`0.84375rem`), `font-weight: 400`, `line-height: 1.55`
-  - `Control / Button`: `13px` (`0.8125rem`), `font-weight: 600`, `line-height: 1.2`
-  - `Micro / Technical Label`: `11px` (`0.6875rem`), `font-weight: 600`, `letter-spacing: 0.06em`, uppercase monospace
+## 4. Reusable Component Primitives (`src/styles/commercial-theme.css` & `crates/windhub-web`)
 
-## 4. Spacing, Radii, Elevation & Motion
-
-- **Spacing Grid:** `4px` base unit (`4, 8, 12, 16, 20, 24, 32, 48px`).
-- **Radii (Restrained Industrial Geometry):**
-  - `--wh-radius-sm`: `6px` (buttons, inputs, badges, kbd tags)
-  - `--wh-radius-md`: `10px` (cards, tool panels, dropdowns)
-  - `--wh-radius-lg`: `14px` (dialogs, command palette, studio workspaces)
-- **Motion Rules:**
-  - `120ms–180ms` `cubic-bezier(0.16, 1, 0.3, 1)` on `opacity`, `transform`, `background-color`, and `border-color` only.
-  - Strict `@media (prefers-reduced-motion: reduce)` compliance disabling transforms.
-
-## 5. UI Architecture & Component Inventory
-
-### Shell & Navigation Components (`crates/windhub-web/src/components/`)
-1. `AppShell`: Desktop `232px` (collapsible to `64px`) industrial sidebar + `52px` top command bar + bounded `1360px` Swiss Grid workspace container + mobile `60px` safe-area dock.
-2. `CommandPalette`: `Ctrl+K` / `Cmd+K` instant modal powered by `windhub-core::search` Rust fuzzy ranker.
-3. `LucideIcon`: Unified inline SVG Lucide icon primitive (`stroke-width="1.75"`, `stroke-linecap="round"`, `stroke-linejoin="round"`) — zero `609 KB` JS icon bundle required in Leptos!
-4. `ToastHost`: Non-blocking bottom-right commercial toast notifications with auto-dismiss and ARIA `role="status"`.
-5. `StudioModal`: Accessible dialog/workspace sheet with `Esc` close, backdrop click, and clean header hierarchy.
-6. Form & Surface Primitives: `.wh-btn` (`primary`, `secondary`, `ghost`, `danger`), `.wh-input`, `.wh-select`, `.wh-card`, `.wh-badge`, `.wh-tabs`, `.wh-kbd`, `.wh-empty-state`.
+- **Tactile Buttons:** `.wh-btn`, `.wh-btn-primary`, `.wh-btn-ghost`, `.wh-btn-danger`, `.wh-btn-sm` (disabled buttons never bounce).
+- **Sliding Pill Switches:** `.wh-switch` + `.wh-switch-thumb` (`role="switch"`, `aria-checked`, smooth `20px` spring thumb translation).
+- **Segmented Pill Tabs:** `.wh-tabs` + `.wh-tab` (`data-active="true"` orange tactile pill).
+- **Bento & Interactive Cards:** `.wh-bento-grid` (`wh-bento-span-8`, `wh-bento-span-6`, `wh-bento-span-4`), `.wh-card-interactive`, `.wh-icon-emblem` (rotates/scales into `#FF6A00` on card hover), `.wh-arrow-hint`.
+- **Feedback Micro-Interactions:** `.wh-input-error` horizontal validation shake, `.wh-celebrate` pop on copy/pin/correct recall, `.wh-toast` + `.wh-toast-icon`, `.wh-spinner`.

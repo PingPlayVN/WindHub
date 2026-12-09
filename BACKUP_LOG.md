@@ -48,6 +48,21 @@ D:\Project\repo\node\WindHub_Backups\
 - **Protected Entertainment Verification:** `34/34` files SHA-256 verified (`0` diffs against `entertainment_immutable/protected_manifest.json`).
 - **Verification Status:** `PASS` (`119/119` Node + WASM validation tests, `6/6` Rust workspace tests, `0` lint warnings/errors, production Vite + WASM build verified)
 
+### 4. `BK-V2-PRE-REDESIGN-20261209`
+- **Timestamp:** `2026-12-09T21:10:00+07:00`
+- **Migration Phase:** Pre-V2 Pure Black × Vibrant Orange × Playful Motion UI Refinement Snapshot (`checkpoints/v2-pre-playful-redesign`)
+- **Source Branch / Commit:** `feat/rust-leptos-commercial-migration` @ `a68a265`
+- **Files Included:** 371 workspace files (including Rust crates, `src/wasm-pkg/`, configs, tests, and preserved untracked user files).
+- **Protected Entertainment Verification:** `34/34` files SHA-256 verified (`0` diffs).
+- **Verification Status:** `PASS` (`backup_manifest.json` hash-verified)
+
+### 5. `CP-V2-FINAL-PLAYFUL-REDESIGN`
+- **Timestamp:** `2026-12-09T21:35:00+07:00`
+- **Migration Phase:** Completed WindHub UI Redesign V2 — Pure Black `#000000` × Vibrant Orange `#FF6A00` × Playful Spring Motion (`checkpoints/v2-final-playful-redesign`)
+- **Active Migration Branch:** `feat/rust-leptos-commercial-migration` (original `main` branch preserved untouched at `ad0b1431334f52adbd4f3c1538a3e671b8ad4555`)
+- **Protected Entertainment Verification:** `34/34` files SHA-256 verified (`0` diffs).
+- **Verification Status:** `PASS` (`119/119` Node + WASM validation tests, `6/6` Rust workspace tests, `0` lint warnings/errors, production WASM `349 KB` gzip + Vite build verified)
+
 ## Safe Rollback Procedure (Zero Destructive Git Commands)
 
 Never execute `git reset --hard`, `git clean -fd`, or `git push --force`.

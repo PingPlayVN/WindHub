@@ -1,4 +1,4 @@
-//! WindHub Premium Commercial Application Shell (Sidebar, Header, Command Palette, Mobile Dock, Toasts, Isolated Island Host).
+//! WindHub V2 Playful Premium Application Shell (Pure Black × Vibrant Orange #FF6A00, Tactile Controls, Spring Modals & Toasts).
 
 use crate::{
     bridge::{mount_legacy_route, sign_in_google, sign_out_user, unmount_isolated_react_route},
@@ -102,16 +102,16 @@ pub fn DesktopSidebar() -> impl IntoView {
             <div class="wh-sidebar-brand">
                 <button
                     type="button"
+                    class="wh-brand-btn"
                     on:click=move |_| ctx.navigate("/")
-                    style="display:flex;align-items:center;gap:10px;background:none;border:none;color:inherit;cursor:pointer;padding:0;min-width:0;"
                 >
                     <span class="wh-brand-mark">"W"</span>
                     <Show when=move || !ctx.sidebar_collapsed.get()>
                         <div style="text-align:left;min-width:0;">
-                            <div style="font-weight:700;font-size:14px;letter-spacing:-0.02em;line-height:1.15;color:var(--wh-text-primary);">
+                            <div style="font-weight:800;font-size:15px;letter-spacing:-0.025em;line-height:1.15;color:var(--wh-text-primary);">
                                 "WindHub"
                             </div>
-                            <div class="wh-mono" style="font-size:10px;color:var(--wh-text-muted);letter-spacing:0.04em;">
+                            <div class="wh-mono" style="font-size:10px;font-weight:700;color:var(--wh-orange);letter-spacing:0.06em;">
                                 "RUST · WASM OS"
                             </div>
                         </div>
@@ -124,7 +124,7 @@ pub fn DesktopSidebar() -> impl IntoView {
                     on:click=move |_| ctx.toggle_sidebar()
                     title="Thu gọn / Mở rộng thanh bên"
                     aria-label="Thu gọn hoặc mở rộng thanh bên"
-                    style="padding:0 6px;"
+                    style="padding:0 7px;"
                 >
                     <Icon name="panel-left" size=15 />
                 </button>
@@ -153,8 +153,8 @@ pub fn DesktopSidebar() -> impl IntoView {
                                         on:click=move |_| ctx.navigate(path)
                                         title=label
                                     >
-                                        <span class="wh-nav-icon" style="display:inline-flex;flex-shrink:0;">
-                                            <Icon name=icon size=16 />
+                                        <span class="wh-nav-icon">
+                                            <Icon name=icon size=17 />
                                         </span>
                                         <Show when=move || !ctx.sidebar_collapsed.get()>
                                             <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
@@ -190,8 +190,8 @@ pub fn DesktopSidebar() -> impl IntoView {
                                         on:click=move |_| ctx.navigate(path)
                                         title=label
                                     >
-                                        <span class="wh-nav-icon" style="display:inline-flex;flex-shrink:0;">
-                                            <Icon name=icon size=16 />
+                                        <span class="wh-nav-icon">
+                                            <Icon name=icon size=17 />
                                         </span>
                                         <Show when=move || !ctx.sidebar_collapsed.get()>
                                             <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
@@ -216,8 +216,8 @@ pub fn DesktopSidebar() -> impl IntoView {
                     on:click=move |_| ctx.navigate("/settings")
                     title="Cài đặt hệ thống"
                 >
-                    <span class="wh-nav-icon" style="display:inline-flex;flex-shrink:0;">
-                        <Icon name="settings" size=16 />
+                    <span class="wh-nav-icon">
+                        <Icon name="settings" size=17 />
                     </span>
                     <Show when=move || !ctx.sidebar_collapsed.get()>
                         <span>"Cài đặt hệ thống"</span>
@@ -225,14 +225,12 @@ pub fn DesktopSidebar() -> impl IntoView {
                 </button>
 
                 <Show when=move || !ctx.sidebar_collapsed.get()>
-                    <div
-                        style="display:flex;align-items:center;justify-content:space-between;padding:7px 10px;border-radius:var(--wh-radius-sm);background:var(--wh-bg-canvas);border:1px solid var(--wh-border-subtle);font-size:11px;color:var(--wh-text-muted);"
-                    >
-                        <span style="display:inline-flex;align-items:center;gap:6px;">
-                            <span style="width:6px;height:6px;border-radius:50%;background:var(--wh-success);display:inline-block;" />
-                            <span class="wh-mono">"Leptos WASM"</span>
+                    <div class="wh-runtime-pill">
+                        <span style="display:inline-flex;align-items:center;gap:7px;">
+                            <span class="wh-pulse-dot" />
+                            <span class="wh-mono" style="font-weight:700;color:var(--wh-text-primary);">"Leptos WASM"</span>
                         </span>
-                        <span class="wh-mono" style="color:var(--wh-accent);">"v0.7"</span>
+                        <span class="wh-mono" style="font-weight:800;color:var(--wh-orange);">"v0.7"</span>
                     </div>
                 </Show>
             </div>
@@ -261,7 +259,7 @@ pub fn TopCommandBar() -> impl IntoView {
                 match sign_in_google().await {
                     Ok(snap) => {
                         ctx.auth.set(snap);
-                        ctx.toast("success", "Đăng nhập WindHub thành công.");
+                        ctx.toast("success", "Đăng nhập WindHub thành công!");
                     }
                     Err(e) => ctx.toast("error", format!("Đăng nhập thất bại: {}", e)),
                 }
@@ -271,20 +269,14 @@ pub fn TopCommandBar() -> impl IntoView {
 
     view! {
         <header class="wh-topbar">
-            <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-                <span
-                    class="wh-mono"
-                    style="font-size:11px;color:var(--wh-text-muted);white-space:nowrap;display:none;"
-                >
-                    "WINDHUB"
-                </span>
+            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
                 {move || {
                     let (group, current) = route_breadcrumb(&ctx.path.get());
                     view! {
-                        <nav aria-label="Breadcrumb" style="display:flex;align-items:center;gap:6px;min-width:0;font-size:12.5px;">
-                            <span style="color:var(--wh-text-muted);white-space:nowrap;">{group}</span>
-                            <span style="color:var(--wh-text-muted);">"/"</span>
-                            <span style="font-weight:600;color:var(--wh-text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                        <nav aria-label="Breadcrumb" style="display:flex;align-items:center;gap:7px;min-width:0;font-size:13px;">
+                            <span style="color:var(--wh-text-secondary);white-space:nowrap;font-weight:500;">{group}</span>
+                            <span style="color:var(--wh-orange);font-weight:800;">"/"</span>
+                            <span style="font-weight:700;color:var(--wh-text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
                                 {current}
                             </span>
                         </nav>
@@ -292,34 +284,43 @@ pub fn TopCommandBar() -> impl IntoView {
                 }}
             </div>
 
-            <div style="display:flex;align-items:center;gap:8px;">
+            <div style="display:flex;align-items:center;gap:9px;">
                 <button
                     type="button"
-                    class="wh-btn"
+                    class="wh-btn wh-search-trigger"
                     on:click=move |_| ctx.cmd_open.set(true)
                     aria-label="Mở bảng tìm kiếm lệnh nhanh (Ctrl+K)"
-                    style="min-width:190px;justify-content:space-between;color:var(--wh-text-secondary);background:var(--wh-bg-canvas);"
                 >
-                    <span style="display:inline-flex;align-items:center;gap:7px;">
-                        <Icon name="search" size=14 />
-                        <span style="font-weight:400;">"Tìm công cụ, lệnh..."</span>
+                    <span style="display:inline-flex;align-items:center;gap:8px;">
+                        <span style="color:var(--wh-orange);display:inline-flex;">
+                            <Icon name="search" size=15 />
+                        </span>
+                        <span class="wh-search-trigger-text">"Tìm công cụ, lệnh..."</span>
                     </span>
                     <span class="wh-kbd">"Ctrl K"</span>
                 </button>
 
                 <button
                     type="button"
-                    class="wh-btn wh-btn-ghost"
+                    class="wh-btn"
                     on:click=move |_| ctx.toggle_theme()
-                    title="Chuyển chế độ Sáng / Tối"
-                    aria-label="Chuyển chế độ Sáng hoặc Tối"
-                    style="padding:0 9px;"
+                    title="Chuyển chế độ Đen Tuyền / Sáng"
+                    aria-label="Chuyển chế độ Đen Tuyền hoặc Sáng"
+                    style="padding:0 11px;"
                 >
                     {move || {
                         if ctx.theme.get().resolved_theme == "dark" {
-                            view! { <Icon name="sun" size=15 /> }.into_any()
+                            view! {
+                                <span style="color:var(--wh-orange);display:inline-flex;">
+                                    <Icon name="sun" size=15 />
+                                </span>
+                            }.into_any()
                         } else {
-                            view! { <Icon name="moon" size=15 /> }.into_any()
+                            view! {
+                                <span style="color:var(--wh-orange);display:inline-flex;">
+                                    <Icon name="moon" size=15 />
+                                </span>
+                            }.into_any()
                         }
                     }}
                 </button>
@@ -335,7 +336,7 @@ pub fn TopCommandBar() -> impl IntoView {
                         view! {
                             <div style="display:flex;align-items:center;gap:8px;">
                                 <Show when=move || auth.is_admin>
-                                    <span class="wh-badge wh-badge-orange">"ADMIN"</span>
+                                    <span class="wh-badge wh-badge-solid-orange">"ADMIN"</span>
                                 </Show>
                                 <button
                                     type="button"
@@ -343,7 +344,9 @@ pub fn TopCommandBar() -> impl IntoView {
                                     on:click=on_auth_click
                                     title="Nhấn để đăng xuất"
                                 >
-                                    <Icon name="user" size=14 />
+                                    <span style="color:var(--wh-orange);display:inline-flex;">
+                                        <Icon name="user" size=14 />
+                                    </span>
                                     <span style="max-width:120px;overflow:hidden;text-overflow:ellipsis;">
                                         {name}
                                     </span>
@@ -392,7 +395,7 @@ pub fn MobileBottomDock() -> impl IntoView {
                             }
                             on:click=move |_| ctx.navigate(path)
                         >
-                            <Icon name=icon size=17 />
+                            <Icon name=icon size=18 />
                             <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;">
                                 {short}
                             </span>
@@ -408,6 +411,7 @@ pub fn MobileBottomDock() -> impl IntoView {
 pub fn CommandPaletteModal() -> impl IntoView {
     let ctx = expect_context::<AppContext>();
     let query_sig = RwSignal::new(String::new());
+    let selected_idx = RwSignal::new(0usize);
     let catalog = StoredValue::new(build_global_command_catalog());
 
     view! {
@@ -423,21 +427,48 @@ pub fn CommandPaletteModal() -> impl IntoView {
                     class="wh-dialog wh-dialog-sm"
                     on:click=move |ev| ev.stop_propagation()
                 >
-                    <div style="display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--wh-border-default);">
-                        <span style="color:var(--wh-accent);display:inline-flex;">
-                            <Icon name="search" size=16 />
+                    <div style="display:flex;align-items:center;gap:11px;padding:14px 16px;border-bottom:1.5px solid var(--wh-border-default);background:var(--wh-deep-black);">
+                        <span style="color:var(--wh-orange);display:inline-flex;">
+                            <Icon name="search" size=17 />
                         </span>
                         <input
                             type="text"
                             class="wh-input"
-                            style="border:none;box-shadow:none;background:transparent;padding:4px 0;font-size:14px;"
-                            placeholder="Nhập tên công cụ, tiện ích hoặc trang (hỗ trợ không dấu)..."
+                            style="border:none;box-shadow:none;background:transparent;padding:4px 0;font-size:14.5px;font-weight:600;"
+                            placeholder="Tìm công cụ, tiện ích hoặc trang (hỗ trợ gõ không dấu)..."
                             autofocus=true
                             prop:value=move || query_sig.get()
-                            on:input=move |ev| query_sig.set(event_target_value(&ev))
+                            on:input=move |ev| {
+                                query_sig.set(event_target_value(&ev));
+                                selected_idx.set(0);
+                            }
                             on:keydown=move |ev| {
-                                if ev.key() == "Escape" {
+                                let key = ev.key();
+                                if key == "Escape" {
                                     ctx.cmd_open.set(false);
+                                } else if key == "ArrowDown" {
+                                    ev.prevent_default();
+                                    let len = catalog.with_value(|items| rank_commands(items, &query_sig.get()).len());
+                                    if len > 0 {
+                                        selected_idx.update(|i| *i = (*i + 1) % len);
+                                    }
+                                } else if key == "ArrowUp" {
+                                    ev.prevent_default();
+                                    let len = catalog.with_value(|items| rank_commands(items, &query_sig.get()).len());
+                                    if len > 0 {
+                                        selected_idx.update(|i| *i = if *i == 0 { len - 1 } else { *i - 1 });
+                                    }
+                                } else if key == "Enter" {
+                                    ev.prevent_default();
+                                    let chosen = catalog.with_value(|items| {
+                                        let ranked = rank_commands(items, &query_sig.get());
+                                        ranked.get(selected_idx.get()).map(|c| c.action_path.clone())
+                                    });
+                                    if let Some(target_path) = chosen {
+                                        query_sig.set(String::new());
+                                        selected_idx.set(0);
+                                        ctx.navigate(&target_path);
+                                    }
                                 }
                             }
                         />
@@ -451,47 +482,53 @@ pub fn CommandPaletteModal() -> impl IntoView {
                         </button>
                     </div>
 
-                    <div style="max-height:360px;overflow-y:auto;padding:8px;">
+                    <div style="max-height:380px;overflow-y:auto;padding:10px;">
                         {move || {
                             let q = query_sig.get();
+                            let active_i = selected_idx.get();
                             catalog.with_value(|items| {
                                 let ranked = rank_commands(items, &q);
                                 if ranked.is_empty() {
                                     view! {
-                                        <div style="padding:28px 16px;text-align:center;color:var(--wh-text-muted);font-size:12.5px;">
+                                        <div style="padding:32px 16px;text-align:center;color:var(--wh-text-secondary);font-size:13px;">
                                             "Không tìm thấy lệnh hoặc công cụ phù hợp."
                                         </div>
                                     }
                                     .into_any()
                                 } else {
                                     view! {
-                                        <div style="display:flex;flex-direction:column;gap:3px;">
+                                        <div style="display:flex;flex-direction:column;gap:4px;">
                                             {ranked
                                                 .into_iter()
-                                                .map(|cmd| {
+                                                .enumerate()
+                                                .map(|(idx, cmd)| {
                                                     let action_path = cmd.action_path.clone();
                                                     let title = cmd.title.clone();
                                                     let subtitle = cmd.subtitle.clone();
                                                     let category = cmd.category.clone();
+                                                    let is_sel = idx == active_i;
                                                     view! {
                                                         <button
                                                             type="button"
                                                             class="wh-nav-item"
-                                                            style="justify-content:space-between;padding:9px 11px;"
+                                                            attr:data-active=if is_sel { "true" } else { "false" }
+                                                            style="justify-content:space-between;padding:10px 13px;"
+                                                            on:mouseenter=move |_| selected_idx.set(idx)
                                                             on:click=move |_| {
                                                                 query_sig.set(String::new());
+                                                                selected_idx.set(0);
                                                                 ctx.navigate(&action_path);
                                                             }
                                                         >
                                                             <div style="min-width:0;">
-                                                                <div style="font-weight:600;color:var(--wh-text-primary);font-size:13px;">
+                                                                <div style="font-weight:700;color:var(--wh-text-primary);font-size:13.5px;">
                                                                     {title}
                                                                 </div>
                                                                 <div style="font-size:11.5px;color:var(--wh-text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
                                                                     {subtitle}
                                                                 </div>
                                                             </div>
-                                                            <span class="wh-badge" style="flex-shrink:0;">
+                                                            <span class=if is_sel { "wh-badge wh-badge-orange" } else { "wh-badge" } style="flex-shrink:0;">
                                                                 {category}
                                                             </span>
                                                         </button>
@@ -504,6 +541,16 @@ pub fn CommandPaletteModal() -> impl IntoView {
                                 }
                             })
                         }}
+                    </div>
+
+                    <div style="display:flex;align-items:center;justify-content:space-between;padding:9px 16px;border-top:1px solid var(--wh-border-subtle);background:var(--wh-deep-black);font-size:11px;color:var(--wh-text-secondary);">
+                        <span style="display:inline-flex;align-items:center;gap:6px;">
+                            <span class="wh-kbd">"↑↓"</span>
+                            <span>"Di chuyển"</span>
+                            <span class="wh-kbd">"Enter"</span>
+                            <span>"Mở ngay"</span>
+                        </span>
+                        <span class="wh-mono" style="color:var(--wh-orange);font-weight:700;">"RUST FUZZY ENGINE"</span>
                     </div>
                 </div>
             </div>
@@ -521,19 +568,42 @@ pub fn ToastViewport() -> impl IntoView {
                 each=move || ctx.toasts.get()
                 key=|t| t.id
                 children=move |item| {
-                    let accent_color = match item.kind {
-                        "success" => "var(--wh-success)",
-                        "error" => "var(--wh-danger)",
-                        _ => "var(--wh-accent)",
+                    let (border_col, badge_bg, badge_col, icon_name) = match item.kind {
+                        "success" => (
+                            "var(--wh-success)",
+                            "var(--wh-success-soft)",
+                            "var(--wh-success)",
+                            "check",
+                        ),
+                        "error" => (
+                            "var(--wh-danger)",
+                            "var(--wh-danger-soft)",
+                            "var(--wh-danger)",
+                            "alert-circle",
+                        ),
+                        _ => (
+                            "var(--wh-orange)",
+                            "var(--wh-orange-soft)",
+                            "var(--wh-orange)",
+                            "sparkles",
+                        ),
                     };
                     let id = item.id;
                     view! {
-                        <div class="wh-toast" style=format!("border-left: 3px solid {};", accent_color)>
-                            <span style="line-height:1.45;">{item.message}</span>
+                        <div class="wh-toast" style=format!("border-left: 4px solid {};", border_col)>
+                            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                                <span
+                                    class="wh-toast-icon"
+                                    style=format!("background:{};color:{};", badge_bg, badge_col)
+                                >
+                                    <Icon name=icon_name size=14 />
+                                </span>
+                                <span style="line-height:1.45;">{item.message}</span>
+                            </div>
                             <button
                                 type="button"
-                                class="wh-btn-ghost"
-                                style="border:none;background:none;padding:2px;cursor:pointer;color:var(--wh-text-muted);"
+                                class="wh-btn wh-btn-ghost wh-btn-sm"
+                                style="padding:0 6px;min-height:26px;"
                                 on:click=move |_| {
                                     ctx.toasts.update(|list| list.retain(|t| t.id != id));
                                 }
