@@ -1,13 +1,34 @@
 //! Typed WASM <-> Host Browser interop bindings (`window.__WINDHUB_BRIDGE__` + Web APIs).
 
 use serde::{Deserialize, Serialize};
-use wasm_bindgen::prelude::*;
+use wasm_bindgen::{prelude::*, JsCast};
 use wasm_bindgen_futures::JsFuture;
 
 #[wasm_bindgen]
 extern "C" {
     #[wasm_bindgen(js_namespace = ["window", "__WINDHUB_BRIDGE__"], js_name = getEnvConfigJson)]
     fn js_get_env_config_json() -> String;
+
+    #[wasm_bindgen(js_namespace = ["window", "__WINDHUB_BRIDGE__"], js_name = getFilesStatsJson)]
+    fn js_get_files_stats_json() -> String;
+
+    #[wasm_bindgen(js_namespace = ["window", "__WINDHUB_BRIDGE__"], js_name = getPwaStateJson)]
+    fn js_get_pwa_state_json() -> String;
+
+    #[wasm_bindgen(js_namespace = ["window", "__WINDHUB_BRIDGE__"], js_name = triggerPwaInstall, catch)]
+    fn js_trigger_pwa_install() -> Result<js_sys::Promise, JsValue>;
+
+    #[wasm_bindgen(js_namespace = ["window", "__WINDHUB_BRIDGE__"], js_name = toggleErudaConsole)]
+    pub fn toggle_eruda_console() -> String;
+
+    #[wasm_bindgen(js_namespace = ["window", "__WINDHUB_BRIDGE__"], js_name = nativeShareUrl, catch)]
+    fn js_native_share_url(title: &str, text: &str, url: &str) -> Result<js_sys::Promise, JsValue>;
+
+    #[wasm_bindgen(js_namespace = ["window", "__WINDHUB_BRIDGE__"], js_name = copyTextSafe, catch)]
+    fn js_copy_text_safe(text: &str) -> Result<js_sys::Promise, JsValue>;
+
+    #[wasm_bindgen(js_namespace = ["window", "__WINDHUB_BRIDGE__"], js_name = readClipboardText, catch)]
+    fn js_read_clipboard_text() -> Result<js_sys::Promise, JsValue>;
 
     #[wasm_bindgen(js_namespace = ["window", "__WINDHUB_BRIDGE__"], js_name = getAuthSnapshotJson)]
     fn js_get_auth_snapshot_json() -> String;
@@ -42,6 +63,17 @@ extern "C" {
 
     #[wasm_bindgen(js_namespace = ["window", "__WINDHUB_BRIDGE__"], js_name = exportAsciiCanvasPng)]
     pub fn export_ascii_canvas_png(
+        filename: &str,
+        ascii_text: &str,
+        colors_rgb: &[u8],
+        columns: usize,
+        colorize: bool,
+        bg_hex: &str,
+    );
+
+    #[wasm_bindgen(js_namespace = ["window", "__WINDHUB_BRIDGE__"], js_name = exportAsciiSvgOrHtml)]
+    pub fn export_ascii_svg_or_html(
+        format: &str,
         filename: &str,
         ascii_text: &str,
         colors_rgb: &[u8],
@@ -102,6 +134,51 @@ impl Default for ThemeSnapshot {
     }
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct RecentCloudFile {
+    pub id: String,
+    pub name: String,
+    pub file_type: String,
+    pub thumbnail_url: String,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct FilesStatsSnapshot {
+    pub loading: bool,
+    pub error: String,
+    pub total: usize,
+    pub image: usize,
+    pub document: usize,
+    pub video: usize,
+    pub raw: usize,
+    pub recent_files: Vec<RecentCloudFile>,
+}
+
+impl Default for FilesStatsSnapshot {
+    fn default() -> Self {
+        Self {
+            loading: true,
+            error: String::new(),
+            total: 0,
+            image: 0,
+            document: 0,
+            video: 0,
+            raw: 0,
+            recent_files: Vec::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct PwaStateSnapshot {
+    pub can_install: bool,
+    pub is_installed: bool,
+}
+
 pub fn read_env_config() -> EnvConfig {
     serde_json::from_str(&js_get_env_config_json()).unwrap_or(EnvConfig {
         locket_streak_worker_url: "https://locketwindhub-backend.onrender.com".to_string(),
@@ -109,6 +186,42 @@ pub fn read_env_config() -> EnvConfig {
         facebook_worker_url: String::new(),
         site_origin: "https://windhub.vercel.app".to_string(),
     })
+}
+
+pub fn read_files_stats_snapshot() -> FilesStatsSnapshot {
+    serde_json::from_str(&js_get_files_stats_json()).unwrap_or_default()
+}
+
+pub fn read_pwa_state_snapshot() -> PwaStateSnapshot {
+    serde_json::from_str(&js_get_pwa_state_json()).unwrap_or_default()
+}
+
+pub async fn prompt_pwa_install() -> String {
+    if let Ok(p) = js_trigger_pwa_install() {
+        if let Ok(v) = JsFuture::from(p).await {
+            return v.as_string().unwrap_or_else(|| "manual".to_string());
+        }
+    }
+    "manual".to_string()
+}
+
+pub async fn share_or_copy_url(title: &str, text: &str, url: &str) -> String {
+    if let Ok(p) = js_native_share_url(title, text, url) {
+        if let Ok(v) = JsFuture::from(p).await {
+            return v.as_string().unwrap_or_else(|| "copied".to_string());
+        }
+    }
+    copy_to_clipboard(url);
+    "copied".to_string()
+}
+
+pub async fn paste_clipboard_text() -> String {
+    if let Ok(p) = js_read_clipboard_text() {
+        if let Ok(v) = JsFuture::from(p).await {
+            return v.as_string().unwrap_or_default();
+        }
+    }
+    String::new()
 }
 
 pub fn read_auth_snapshot() -> AuthSnapshot {
@@ -121,6 +234,11 @@ pub fn read_theme_snapshot() -> ThemeSnapshot {
 
 pub fn set_theme_settings(mode: &str, glass: bool, motion: &str) -> ThemeSnapshot {
     let raw = js_update_theme_settings(mode, glass, motion);
+    serde_json::from_str(&raw).unwrap_or_default()
+}
+
+pub fn reset_appearance_settings() -> ThemeSnapshot {
+    let raw = js_update_theme_settings("reset", false, "full");
     serde_json::from_str(&raw).unwrap_or_default()
 }
 
@@ -143,6 +261,10 @@ pub async fn fetch_firebase_id_token() -> Result<String, String> {
     let val = JsFuture::from(promise).await.map_err(js_err_to_string)?;
     val.as_string()
         .ok_or_else(|| "Không lấy được Firebase ID Token.".to_string())
+}
+
+pub async fn try_fetch_firebase_id_token() -> Option<String> {
+    fetch_firebase_id_token().await.ok()
 }
 
 pub async fn sample_image_to_rgba(
@@ -179,11 +301,46 @@ pub fn ls_set(key: &str, value: &str) {
     }
 }
 
-pub fn copy_to_clipboard(text: &str) {
+pub fn ls_remove(key: &str) {
     if let Some(win) = web_sys::window() {
-        let clip = win.navigator().clipboard();
-        let _ = clip.write_text(text);
+        if let Ok(Some(storage)) = win.local_storage() {
+            let _ = storage.remove_item(key);
+        }
     }
+}
+
+pub fn ss_get(key: &str) -> Option<String> {
+    web_sys::window()?
+        .session_storage()
+        .ok()??
+        .get_item(key)
+        .ok()?
+}
+
+pub fn ss_set(key: &str, value: &str) {
+    if let Some(win) = web_sys::window() {
+        if let Ok(Some(storage)) = win.session_storage() {
+            let _ = storage.set_item(key, value);
+        }
+    }
+}
+
+pub fn ss_remove(key: &str) {
+    if let Some(win) = web_sys::window() {
+        if let Ok(Some(storage)) = win.session_storage() {
+            let _ = storage.remove_item(key);
+        }
+    }
+}
+
+pub fn copy_to_clipboard(text: &str) {
+    let _ = js_copy_text_safe(text);
+}
+
+pub fn current_origin() -> String {
+    web_sys::window()
+        .and_then(|w| w.location().origin().ok())
+        .unwrap_or_else(|| "https://windhub.vercel.app".to_string())
 }
 
 pub fn current_path_and_query() -> (String, String) {
@@ -197,10 +354,26 @@ pub fn current_path_and_query() -> (String, String) {
     }
 }
 
+pub fn open_new_tab(url: &str) {
+    if let Some(win) = web_sys::window() {
+        let _ = win.open_with_url_and_target(url, "_blank");
+    }
+}
+
 pub async fn http_json_request(
     url: &str,
     method: &str,
     bearer_token: Option<&str>,
+    json_body: Option<&str>,
+) -> Result<(u16, String), String> {
+    http_json_request_with_headers(url, method, bearer_token, &[], json_body).await
+}
+
+pub async fn http_json_request_with_headers(
+    url: &str,
+    method: &str,
+    bearer_token: Option<&str>,
+    extra_headers: &[(&str, &str)],
     json_body: Option<&str>,
 ) -> Result<(u16, String), String> {
     let global = js_sys::global();
@@ -219,11 +392,18 @@ pub async fn http_json_request(
         &JsValue::from_str("application/json"),
     );
     if let Some(tok) = bearer_token {
-        let _ = js_sys::Reflect::set(
-            &headers,
-            &JsValue::from_str("Authorization"),
-            &JsValue::from_str(&format!("Bearer {}", tok)),
-        );
+        if !tok.is_empty() {
+            let _ = js_sys::Reflect::set(
+                &headers,
+                &JsValue::from_str("Authorization"),
+                &JsValue::from_str(&format!("Bearer {}", tok)),
+            );
+        }
+    }
+    for (hk, hv) in extra_headers {
+        if !hv.is_empty() {
+            let _ = js_sys::Reflect::set(&headers, &JsValue::from_str(hk), &JsValue::from_str(hv));
+        }
     }
     if let Some(body_str) = json_body {
         let _ = js_sys::Reflect::set(
@@ -265,9 +445,14 @@ pub async fn http_form_image_post(url: &str, file: &web_sys::File) -> Result<(u1
         .dyn_into::<js_sys::Function>()
         .map_err(|_| "Trình duyệt không hỗ trợ fetch API.".to_string())?;
 
+    let form_data = web_sys::FormData::new().map_err(js_err_to_string)?;
+    form_data
+        .append_with_blob("file", file)
+        .map_err(js_err_to_string)?;
+
     let init = js_sys::Object::new();
     let _ = js_sys::Reflect::set(&init, &JsValue::from_str("method"), &JsValue::from_str("POST"));
-    let _ = js_sys::Reflect::set(&init, &JsValue::from_str("body"), file.as_ref());
+    let _ = js_sys::Reflect::set(&init, &JsValue::from_str("body"), form_data.as_ref());
 
     let promise_val = fetch_fn
         .call2(&JsValue::UNDEFINED, &JsValue::from_str(url), &init)

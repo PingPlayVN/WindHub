@@ -63,6 +63,13 @@ D:\Project\repo\node\WindHub_Backups\
 - **Protected Entertainment Verification:** `34/34` files SHA-256 verified (`0` diffs).
 - **Verification Status:** `PASS` (`119/119` Node + WASM validation tests, `6/6` Rust workspace tests, `0` lint warnings/errors, production WASM `349 KB` gzip + Vite build verified)
 
+### 6. `BK-V2-PRE-PARITY-FIX` & `CP-V2-FULL-PARITY`
+- **Timestamp:** `2026-12-09T22:20:00+07:00`
+- **Migration Phase:** Complete Pre-Rust Feature Parity Restoration + PC/Mobile UI & Logic Bug Fixes (`checkpoints/v2-pre-parity-fix` & `checkpoints/v2-full-parity`)
+- **Active Migration Branch:** `feat/rust-leptos-commercial-migration` (original `main` branch preserved untouched at `ad0b1431334f52adbd4f3c1538a3e671b8ad4555`)
+- **Protected Entertainment Verification:** `34/34` files SHA-256 verified (`0` diffs).
+- **Verification Status:** `PASS` (`120/120` Node + WASM parity validation tests, `6/6` Rust workspace tests, `0` lint warnings/errors, live `http://localhost:5173/` 15/15 endpoints & WASM validation verified)
+
 ## Safe Rollback Procedure (Zero Destructive Git Commands)
 
 Never execute `git reset --hard`, `git clean -fd`, or `git push --force`.

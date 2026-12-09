@@ -25,6 +25,48 @@ test('Compiled Leptos WebAssembly binary validates & exports mount_windhub_lepto
     true,
     'WASM module must export mount_windhub_leptos_app entry point',
   );
+
+  const wasmUtf8 = wasmBytes.toString('utf8');
+  for (const parityMarker of [
+    '0xE9E0', // Casio fx-580VN X Native Snake Game assembly payload
+    'windhub-vocabulary-practice', // Original Vocabulary Practice localStorage key
+    'windhub-p2p-device-name', // P2P device name persistence key
+    'LOCKET_APP_CHECK_DEVICE_TOKEN', // Locket Celebrity Hub AppCheck device token support
+    'toolId', // Deep-link query compatibility (?toolId= / ?tool=)
+    'wh-studio-window', // Spatial Studio Floating Window
+    'wh-mobile-drawer', // Mobile Slide-Over Navigation Drawer
+  ]) {
+    assert.equal(
+      wasmUtf8.includes(parityMarker),
+      true,
+      `Compiled WASM binary must contain restored feature parity marker: ${parityMarker}`,
+    );
+  }
+});
+
+test('Host Bridge preserves Auth Wallet Sync, Cloud Files KPI, PWA, Eruda, Share & SVG/HTML ASCII exports', () => {
+  const bridgeJs = readFileSync(path.resolve(ROOT, 'src', 'host', 'bridge.js'), 'utf8');
+
+  for (const requiredBridgeSymbol of [
+    'export function getFilesStatsJson(',
+    'export function getPwaStateJson(',
+    'export async function triggerPwaInstall(',
+    'export function toggleErudaConsole(',
+    'export async function nativeShareUrl(',
+    'export async function copyTextSafe(',
+    'export async function readClipboardText(',
+    'export function exportAsciiSvgOrHtml(',
+    'loginWithGoogle(',
+    's.betBalance',
+    'resetAppearance(',
+    '#windhub-files-sdk-slot',
+  ]) {
+    assert.equal(
+      bridgeJs.includes(requiredBridgeSymbol),
+      true,
+      `src/host/bridge.js must preserve parity feature ${requiredBridgeSymbol}`,
+    );
+  }
 });
 
 test('V2 Pure Black x Vibrant Orange Design System & Playful Motion tokens are present', () => {
@@ -62,6 +104,11 @@ test('V2 Pure Black x Vibrant Orange Design System & Playful Motion tokens are p
     '@media (prefers-reduced-motion: reduce)',
     '.wh-switch',
     '.wh-bento-grid',
+    '.wh-mobile-drawer',
+    '.wh-studio-window',
+    '.wh-ascii-layout',
+    '#windhub-files-sdk-slot',
+    '#windhub-p2p-sdk-slot',
   ]) {
     assert.equal(
       themeCss.includes(requiredMotionToken),

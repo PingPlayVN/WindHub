@@ -1,7 +1,12 @@
-//! WindHub V2 Playful Premium Application Shell (Pure Black × Vibrant Orange #FF6A00, Tactile Controls, Spring Modals & Toasts).
+//! WindHub V2 Playful Premium Application Shell (Desktop Sidebar, Mobile Slide Drawer, Header,
+//! Command Palette, User Profile & Wallet Modal, Admin Shortcuts, PWA Install, Share Modal, Studio Floating Window, Toasts, Isolated Island Host).
 
 use crate::{
-    bridge::{mount_legacy_route, sign_in_google, sign_out_user, unmount_isolated_react_route},
+    bridge::{
+        copy_to_clipboard, mount_legacy_route, open_new_tab, prompt_pwa_install,
+        set_theme_settings, share_or_copy_url, sign_in_google, sign_out_user, toggle_eruda_console,
+        unmount_isolated_react_route,
+    },
     icons::Icon,
     state::{build_global_command_catalog, AppContext},
 };
@@ -60,6 +65,34 @@ const PRIMARY_NAV: &[NavEntry] = &[
         section: "ecosystem",
     },
 ];
+
+const ADMIN_SHORTCUTS: &[(&str, &str)] = &[
+    ("Chọn tất cả tệp", "Ctrl + A"),
+    ("Sao chép mục chọn", "Ctrl + C"),
+    ("Cắt / Di chuyển", "Ctrl + X"),
+    ("Dán vào thư mục", "Ctrl + V"),
+    ("Đổi tên nhanh", "F2"),
+    ("Mở tìm kiếm toàn cục", "Ctrl + K"),
+    ("Xóa tài nguyên", "Delete"),
+];
+
+pub fn format_vn_number(val: i64) -> String {
+    let neg = val < 0;
+    let s = val.unsigned_abs().to_string();
+    let mut out = String::new();
+    for (idx, ch) in s.chars().rev().enumerate() {
+        if idx > 0 && idx % 3 == 0 {
+            out.push('.');
+        }
+        out.push(ch);
+    }
+    let formatted: String = out.chars().rev().collect();
+    if neg {
+        format!("-{}", formatted)
+    } else {
+        formatted
+    }
+}
 
 pub fn is_route_active(nav_path: &str, current: &str) -> bool {
     if nav_path == "/" {
@@ -238,45 +271,171 @@ pub fn DesktopSidebar() -> impl IntoView {
     }
 }
 
+/// Mobile Slide-Over OS Drawer (restores full mobile navigation + Settings access!)
+#[component]
+pub fn MobileSlideDrawer() -> impl IntoView {
+    let ctx = expect_context::<AppContext>();
+
+    view! {
+        <Show when=move || ctx.mobile_drawer_open.get()>
+            <div
+                class="wh-mobile-drawer-overlay"
+                on:click=move |_| ctx.mobile_drawer_open.set(false)
+                role="dialog"
+                aria-modal="true"
+                aria-label="Menu điều hướng di động"
+            >
+                <aside
+                    class="wh-mobile-drawer"
+                    on:click=move |ev| ev.stop_propagation()
+                >
+                    <div class="wh-sidebar-brand">
+                        <button
+                            type="button"
+                            class="wh-brand-btn"
+                            on:click=move |_| ctx.navigate("/")
+                        >
+                            <span class="wh-brand-mark">"W"</span>
+                            <div style="text-align:left;">
+                                <div style="font-weight:800;font-size:15px;color:var(--wh-text-primary);">"WindHub"</div>
+                                <div class="wh-mono" style="font-size:10px;font-weight:700;color:var(--wh-orange);">"RUST · WASM OS"</div>
+                            </div>
+                        </button>
+
+                        <button
+                            type="button"
+                            class="wh-btn wh-btn-ghost wh-btn-sm"
+                            on:click=move |_| ctx.mobile_drawer_open.set(false)
+                            aria-label="Đóng menu di động"
+                        >
+                            <Icon name="x" size=16 />
+                        </button>
+                    </div>
+
+                    <nav class="wh-sidebar-nav">
+                        <div class="wh-nav-list">
+                            {PRIMARY_NAV
+                                .iter()
+                                .map(|item| {
+                                    let path = item.path;
+                                    let label = item.label;
+                                    let icon = item.icon;
+                                    view! {
+                                        <button
+                                            type="button"
+                                            class="wh-nav-item"
+                                            attr:data-active=move || {
+                                                if is_route_active(path, &ctx.path.get()) { "true" } else { "false" }
+                                            }
+                                            on:click=move |_| ctx.navigate(path)
+                                        >
+                                            <span class="wh-nav-icon">
+                                                <Icon name=icon size=17 />
+                                            </span>
+                                            <span>{label}</span>
+                                        </button>
+                                    }
+                                })
+                                .collect_view()}
+                        </div>
+                    </nav>
+
+                    <div class="wh-sidebar-footer">
+                        <button
+                            type="button"
+                            class="wh-nav-item"
+                            attr:data-active=move || {
+                                if is_route_active("/settings", &ctx.path.get()) { "true" } else { "false" }
+                            }
+                            on:click=move |_| ctx.navigate("/settings")
+                        >
+                            <span class="wh-nav-icon">
+                                <Icon name="settings" size=17 />
+                            </span>
+                            <span>"Cài đặt & Giao diện"</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            class="wh-nav-item"
+                            on:click=move |_| {
+                                ctx.mobile_drawer_open.set(false);
+                                ctx.profile_modal_open.set(true);
+                            }
+                        >
+                            <span class="wh-nav-icon">
+                                <Icon name="user" size=17 />
+                            </span>
+                            <span>"Hồ sơ & Ví Giải trí"</span>
+                        </button>
+                    </div>
+                </aside>
+            </div>
+        </Show>
+    }
+}
+
 #[component]
 pub fn TopCommandBar() -> impl IntoView {
     let ctx = expect_context::<AppContext>();
 
-    let on_auth_click = move |_| {
-        let current = ctx.auth.get_untracked();
-        if current.signed_in {
-            spawn_local(async move {
-                match sign_out_user().await {
-                    Ok(snap) => {
-                        ctx.auth.set(snap);
-                        ctx.toast("info", "Đã đăng xuất tài khoản Google.");
+    let on_login_click = move |_| {
+        spawn_local(async move {
+            match sign_in_google().await {
+                Ok(snap) => {
+                    let is_adm = snap.is_admin;
+                    let name = if snap.display_name.is_empty() {
+                        snap.email.clone()
+                    } else {
+                        snap.display_name.clone()
+                    };
+                    ctx.auth.set(snap);
+                    if is_adm {
+                        ctx.toast("success", format!("Xin chào Admin {}! Đã kích hoạt quyền quản trị.", name));
+                    } else {
+                        ctx.toast("success", format!("Đăng nhập thành công! Chào mừng {}", name));
                     }
-                    Err(e) => ctx.toast("error", e),
+                }
+                Err(e) => ctx.toast("error", format!("Đăng nhập thất bại: {}", e)),
+            }
+        });
+    };
+
+    let on_install_click = move |_| {
+        let pwa = ctx.pwa_state.get_untracked();
+        if pwa.can_install {
+            spawn_local(async move {
+                let res = prompt_pwa_install().await;
+                if res == "accepted" {
+                    ctx.toast("success", "Đã cài đặt ứng dụng WindHub!");
                 }
             });
         } else {
-            spawn_local(async move {
-                match sign_in_google().await {
-                    Ok(snap) => {
-                        ctx.auth.set(snap);
-                        ctx.toast("success", "Đăng nhập WindHub thành công!");
-                    }
-                    Err(e) => ctx.toast("error", format!("Đăng nhập thất bại: {}", e)),
-                }
-            });
+            ctx.install_help_open.set(true);
         }
     };
 
     view! {
         <header class="wh-topbar">
-            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+            <div style="display:flex;align-items:center;gap:9px;min-width:0;">
+                <button
+                    type="button"
+                    class="wh-btn wh-btn-sm wh-mobile-menu-btn"
+                    style="padding:0 9px;"
+                    on:click=move |_| ctx.mobile_drawer_open.set(true)
+                    aria-label="Mở menu điều hướng"
+                    title="Menu điều hướng"
+                >
+                    <Icon name="menu" size=16 />
+                </button>
+
                 {move || {
                     let (group, current) = route_breadcrumb(&ctx.path.get());
                     view! {
                         <nav aria-label="Breadcrumb" style="display:flex;align-items:center;gap:7px;min-width:0;font-size:13px;">
-                            <span style="color:var(--wh-text-secondary);white-space:nowrap;font-weight:500;">{group}</span>
-                            <span style="color:var(--wh-orange);font-weight:800;">"/"</span>
-                            <span style="font-weight:700;color:var(--wh-text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                            <span class="wh-hide-mobile" style="color:var(--wh-text-secondary);white-space:nowrap;font-weight:500;">{group}</span>
+                            <span class="wh-hide-mobile" style="color:var(--wh-orange);font-weight:800;">"/"</span>
+                            <span style="font-weight:800;color:var(--wh-text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
                                 {current}
                             </span>
                         </nav>
@@ -284,7 +443,7 @@ pub fn TopCommandBar() -> impl IntoView {
                 }}
             </div>
 
-            <div style="display:flex;align-items:center;gap:9px;">
+            <div style="display:flex;align-items:center;gap:8px;">
                 <button
                     type="button"
                     class="wh-btn wh-search-trigger"
@@ -300,13 +459,29 @@ pub fn TopCommandBar() -> impl IntoView {
                     <span class="wh-kbd">"Ctrl K"</span>
                 </button>
 
+                <Show when=move || !ctx.pwa_state.get().is_installed>
+                    <button
+                        type="button"
+                        class="wh-btn wh-btn-sm"
+                        on:click=on_install_click
+                        title="Cài đặt ứng dụng WindHub (PWA)"
+                        aria-label="Cài đặt ứng dụng WindHub"
+                        style="padding:0 10px;"
+                    >
+                        <span style="color:var(--wh-orange);display:inline-flex;">
+                            <Icon name="download" size=14 />
+                        </span>
+                        <span class="wh-hide-mobile">"Cài app"</span>
+                    </button>
+                </Show>
+
                 <button
                     type="button"
-                    class="wh-btn"
+                    class="wh-btn wh-btn-sm"
                     on:click=move |_| ctx.toggle_theme()
                     title="Chuyển chế độ Đen Tuyền / Sáng"
                     aria-label="Chuyển chế độ Đen Tuyền hoặc Sáng"
-                    style="padding:0 11px;"
+                    style="padding:0 10px;"
                 >
                     {move || {
                         if ctx.theme.get().resolved_theme == "dark" {
@@ -333,38 +508,66 @@ pub fn TopCommandBar() -> impl IntoView {
                         } else {
                             auth.display_name.clone()
                         };
+                        let photo = auth.photo_url.clone();
+                        let initial = name.chars().next().unwrap_or('W').to_uppercase().to_string();
                         view! {
-                            <div style="display:flex;align-items:center;gap:8px;">
+                            <button
+                                type="button"
+                                class="wh-btn wh-btn-sm"
+                                on:click=move |_| ctx.profile_modal_open.set(true)
+                                title="Mở Hồ sơ, Ví xu & Bảng điều khiển hệ thống"
+                                style="padding:0 11px 0 6px;gap:7px;"
+                            >
+                                {if !photo.is_empty() {
+                                    view! {
+                                        <img
+                                            src=photo
+                                            alt=""
+                                            referrerpolicy="no-referrer"
+                                            style="width:24px;height:24px;border-radius:8px;object-fit:cover;border:1px solid var(--wh-orange-border);"
+                                        />
+                                    }.into_any()
+                                } else {
+                                    view! {
+                                        <span
+                                            style="width:24px;height:24px;border-radius:8px;background:var(--wh-orange);color:var(--wh-text-on-orange);font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;"
+                                        >
+                                            {initial}
+                                        </span>
+                                    }.into_any()
+                                }}
                                 <Show when=move || auth.is_admin>
-                                    <span class="wh-badge wh-badge-solid-orange">"ADMIN"</span>
+                                    <span class="wh-badge wh-badge-solid-orange wh-hide-mobile" style="padding:1px 6px;font-size:9.5px;">"ADMIN"</span>
                                 </Show>
-                                <button
-                                    type="button"
-                                    class="wh-btn"
-                                    on:click=on_auth_click
-                                    title="Nhấn để đăng xuất"
-                                >
-                                    <span style="color:var(--wh-orange);display:inline-flex;">
-                                        <Icon name="user" size=14 />
-                                    </span>
-                                    <span style="max-width:120px;overflow:hidden;text-overflow:ellipsis;">
-                                        {name}
-                                    </span>
-                                    <Icon name="log-out" size=13 />
-                                </button>
-                            </div>
+                                <span class="wh-hide-mobile" style="max-width:110px;overflow:hidden;text-overflow:ellipsis;">
+                                    {name}
+                                </span>
+                                <Icon name="chevron-down" size=13 />
+                            </button>
                         }
                         .into_any()
                     } else {
                         view! {
-                            <button
-                                type="button"
-                                class="wh-btn wh-btn-primary"
-                                on:click=on_auth_click
-                            >
-                                <Icon name="log-in" size=14 />
-                                <span>"Đăng nhập"</span>
-                            </button>
+                            <div style="display:flex;align-items:center;gap:6px;">
+                                <button
+                                    type="button"
+                                    class="wh-btn wh-btn-primary wh-btn-sm"
+                                    on:click=on_login_click
+                                >
+                                    <Icon name="log-in" size=14 />
+                                    <span>"Đăng nhập"</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    class="wh-btn wh-btn-sm"
+                                    style="padding:0 9px;"
+                                    on:click=move |_| ctx.profile_modal_open.set(true)
+                                    title="Bảng điều khiển giao diện & hệ thống"
+                                    aria-label="Bảng điều khiển hệ thống"
+                                >
+                                    <Icon name="sliders" size=14 />
+                                </button>
+                            </div>
                         }
                         .into_any()
                     }
@@ -404,6 +607,725 @@ pub fn MobileBottomDock() -> impl IntoView {
                 })
                 .collect_view()}
         </nav>
+    }
+}
+
+/// Restores `UserProfileModal.jsx` + `TopBar` Avatar Dropdown:
+/// Identity, Avatar, Admin badge, Entertainment Wallet Xu balance, Copy UID,
+/// Quick Theme / Subtle Glass / 3-Level Motion switcher, Admin Shortcuts, Eruda DevTools, and Logout/Login!
+#[component]
+pub fn UserProfileControlModal() -> impl IntoView {
+    let ctx = expect_context::<AppContext>();
+    let copied_uid = RwSignal::new(false);
+
+    view! {
+        <Show when=move || ctx.profile_modal_open.get()>
+            <div
+                class="wh-overlay"
+                on:click=move |_| ctx.profile_modal_open.set(false)
+                role="dialog"
+                aria-modal="true"
+                aria-label="Hồ sơ và Bảng điều khiển hệ thống"
+            >
+                <div
+                    class="wh-dialog wh-dialog-sm"
+                    style="max-width:500px;"
+                    on:click=move |ev| ev.stop_propagation()
+                >
+                    <div style="display:flex;align-items:center;justify-content:space-between;padding:15px 18px;border-bottom:1px solid var(--wh-border-default);background:var(--wh-deep-black);">
+                        <div>
+                            <div class="wh-mono" style="font-size:10px;font-weight:800;color:var(--wh-orange);letter-spacing:0.08em;">
+                                "WINDOS CONTROL CENTER"
+                            </div>
+                            <h3 style="margin:2px 0 0;font-size:16px;font-weight:800;">"Hồ sơ & Trạng thái hệ thống"</h3>
+                        </div>
+                        <button
+                            type="button"
+                            class="wh-btn wh-btn-ghost wh-btn-sm"
+                            on:click=move |_| ctx.profile_modal_open.set(false)
+                            aria-label="Đóng"
+                        >
+                            <Icon name="x" size=15 />
+                        </button>
+                    </div>
+
+                    <div style="padding:18px;display:flex;flex-direction:column;gap:14px;">
+                        {/* Identity Header */}
+                        {move || {
+                            let auth = ctx.auth.get();
+                            let name = if auth.signed_in && !auth.display_name.is_empty() {
+                                auth.display_name.clone()
+                            } else if auth.signed_in && !auth.email.is_empty() {
+                                auth.email.clone()
+                            } else {
+                                "Khách truy cập".to_string()
+                            };
+                            let email_txt = if auth.signed_in && !auth.email.is_empty() {
+                                auth.email.clone()
+                            } else {
+                                "Chưa kết nối tài khoản Google".to_string()
+                            };
+                            let uid = auth.uid.clone();
+                            let balance = auth.wallet_balance;
+
+                            view! {
+                                <div style="display:flex;flex-direction:column;gap:10px;">
+                                    <div class="wh-surface-inset" style="padding:13px 15px;display:flex;align-items:center;gap:12px;">
+                                        {if !auth.photo_url.is_empty() {
+                                            view! {
+                                                <img
+                                                    src=auth.photo_url.clone()
+                                                    alt=""
+                                                    referrerpolicy="no-referrer"
+                                                    style="width:48px;height:48px;border-radius:14px;object-fit:cover;border:1.5px solid var(--wh-orange);"
+                                                />
+                                            }.into_any()
+                                        } else {
+                                            view! {
+                                                <span class="wh-brand-mark" style="width:48px;height:48px;font-size:18px;border-radius:14px;">
+                                                    {name.chars().next().unwrap_or('W').to_uppercase().to_string()}
+                                                </span>
+                                            }.into_any()
+                                        }}
+
+                                        <div style="min-width:0;flex:1;">
+                                            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:7px;">
+                                                <span style="font-weight:800;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                                                    {name}
+                                                </span>
+                                                {if auth.is_admin {
+                                                    view! { <span class="wh-badge wh-badge-solid-orange">"ADMIN"</span> }.into_any()
+                                                } else if auth.signed_in {
+                                                    view! { <span class="wh-badge wh-badge-success">"THÀNH VIÊN"</span> }.into_any()
+                                                } else {
+                                                    view! { <span class="wh-badge">"KHÁCH"</span> }.into_any()
+                                                }}
+                                            </div>
+                                            <div class="wh-mono" style="font-size:11.5px;color:var(--wh-text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                                                {email_txt}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {if auth.signed_in {
+                                        let uid_for_copy = uid.clone();
+                                        view! {
+                                            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(180px, 1fr));gap:10px;">
+                                                <div class="wh-surface-inset" style="padding:11px 13px;display:flex;align-items:center;gap:10px;border-color:var(--wh-orange-border);">
+                                                    <span style="color:var(--wh-orange);display:inline-flex;">
+                                                        <Icon name="coins" size=18 />
+                                                    </span>
+                                                    <div>
+                                                        <div class="wh-mono" style="font-size:10px;font-weight:700;color:var(--wh-text-secondary);">"VÍ XU GIẢI TRÍ"</div>
+                                                        <div class="wh-mono" style="font-size:14px;font-weight:800;color:var(--wh-orange);">
+                                                            {format!("{} xu", format_vn_number(balance))}
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                {if !uid.is_empty() {
+                                                    view! {
+                                                        <div class="wh-surface-inset" style="padding:11px 13px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                                                            <div style="min-width:0;">
+                                                                <div class="wh-mono" style="font-size:10px;font-weight:700;color:var(--wh-text-secondary);">"MÃ ĐỊNH DANH UID"</div>
+                                                                <div class="wh-mono" style="font-size:11.5px;color:var(--wh-text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                                                                    {uid}
+                                                                </div>
+                                                            </div>
+                                                            <button
+                                                                type="button"
+                                                                class=move || if copied_uid.get() { "wh-btn wh-btn-primary wh-btn-sm wh-celebrate" } else { "wh-btn wh-btn-sm" }
+                                                                style="padding:0 8px;"
+                                                                on:click=move |_| {
+                                                                    copy_to_clipboard(&uid_for_copy);
+                                                                    copied_uid.set(true);
+                                                                    ctx.toast("success", "Đã sao chép UID!");
+                                                                }
+                                                            >
+                                                                <Icon name=if copied_uid.get() { "check" } else { "copy" } size=12 />
+                                                            </button>
+                                                        </div>
+                                                    }.into_any()
+                                                } else {
+                                                    view! { <span /> }.into_any()
+                                                }}
+                                            </div>
+                                        }.into_any()
+                                    } else {
+                                        view! { <span /> }.into_any()
+                                    }}
+                                </div>
+                            }
+                        }}
+
+                        {/* Quick Appearance Block */}
+                        <div class="wh-surface-inset" style="padding:13px 15px;display:flex;flex-direction:column;gap:12px;">
+                            <div style="display:flex;align-items:center;justify-content:space-between;">
+                                <span class="wh-mono" style="font-size:10.5px;font-weight:800;color:var(--wh-text-secondary);">"GIAO DIỆN & CHUYỂN ĐỘNG"</span>
+                                <div class="wh-tabs">
+                                    {[("dark", "Đen"), ("light", "Sáng"), ("system", "Auto")]
+                                        .into_iter()
+                                        .map(|(m, lbl)| {
+                                            view! {
+                                                <button
+                                                    type="button"
+                                                    class="wh-tab"
+                                                    style="min-height:27px;padding:0 10px;font-size:11.5px;"
+                                                    attr:data-active=move || if ctx.theme.get().theme_mode == m { "true" } else { "false" }
+                                                    on:click=move |_| {
+                                                        let cur = ctx.theme.get_untracked();
+                                                        ctx.theme.set(set_theme_settings(m, cur.liquid_glass, &cur.motion_level));
+                                                    }
+                                                >
+                                                    {lbl}
+                                                </button>
+                                            }
+                                        })
+                                        .collect_view()}
+                                </div>
+                            </div>
+
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                                <span style="font-size:12.5px;font-weight:700;">"Kính mờ thanh tiêu đề (Subtle Glass)"</span>
+                                <button
+                                    type="button"
+                                    role="switch"
+                                    class="wh-switch"
+                                    aria-label="Subtle Glass"
+                                    attr:aria-checked=move || if ctx.theme.get().liquid_glass { "true" } else { "false" }
+                                    attr:data-checked=move || if ctx.theme.get().liquid_glass { "true" } else { "false" }
+                                    on:click=move |_| {
+                                        let cur = ctx.theme.get_untracked();
+                                        ctx.theme.set(set_theme_settings(&cur.theme_mode, !cur.liquid_glass, &cur.motion_level));
+                                    }
+                                >
+                                    <span class="wh-switch-thumb" />
+                                </button>
+                            </div>
+
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                                <span style="font-size:12.5px;font-weight:700;">"Chuyển động"</span>
+                                <div class="wh-tabs">
+                                    {[("full", "Đầy đủ"), ("subtle", "Tinh giản"), ("reduced", "Tối giản")]
+                                        .into_iter()
+                                        .map(|(lvl, lbl)| {
+                                            view! {
+                                                <button
+                                                    type="button"
+                                                    class="wh-tab"
+                                                    style="min-height:26px;padding:0 9px;font-size:11px;"
+                                                    attr:data-active=move || if ctx.theme.get().motion_level == lvl { "true" } else { "false" }
+                                                    on:click=move |_| {
+                                                        let cur = ctx.theme.get_untracked();
+                                                        ctx.theme.set(set_theme_settings(&cur.theme_mode, cur.liquid_glass, lvl));
+                                                    }
+                                                >
+                                                    {lbl}
+                                                </button>
+                                            }
+                                        })
+                                        .collect_view()}
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Quick System & Admin Actions */}
+                        <div style="display:flex;flex-direction:column;gap:7px;">
+                            <button
+                                type="button"
+                                class="wh-btn"
+                                style="width:100%;justify-content:space-between;"
+                                on:click=move |_| ctx.navigate("/settings")
+                            >
+                                <span style="display:inline-flex;align-items:center;gap:8px;">
+                                    <Icon name="settings" size=15 />
+                                    <span>"Mở Cài đặt hệ thống, Thiết bị P2P & PWA"</span>
+                                </span>
+                                <Icon name="chevron-right" size=14 />
+                            </button>
+
+                            <Show when=move || ctx.auth.get().is_admin>
+                                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                                    <button
+                                        type="button"
+                                        class="wh-btn wh-btn-sm"
+                                        on:click=move |_| {
+                                            ctx.profile_modal_open.set(false);
+                                            ctx.shortcuts_modal_open.set(true);
+                                        }
+                                    >
+                                        <Icon name="help" size=14 />
+                                        <span>"Phím tắt Quản trị"</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="wh-btn wh-btn-sm"
+                                        on:click=move |_| {
+                                            let state = toggle_eruda_console();
+                                            ctx.profile_modal_open.set(false);
+                                            match state.as_str() {
+                                                "on" => ctx.toast("success", "Đã bật Eruda DevTools!"),
+                                                "off" => ctx.toast("info", "Đã tắt Eruda DevTools."),
+                                                _ => ctx.toast("info", "Đang tải Eruda Console..."),
+                                            }
+                                        }
+                                    >
+                                        <Icon name="terminal" size=14 />
+                                        <span>"Eruda Console"</span>
+                                    </button>
+                                </div>
+                            </Show>
+                        </div>
+
+                        {/* Auth Footer */}
+                        <div style="border-top:1px solid var(--wh-border-subtle);padding-top:12px;">
+                            {move || {
+                                if ctx.auth.get().signed_in {
+                                    view! {
+                                        <button
+                                            type="button"
+                                            class="wh-btn wh-btn-danger"
+                                            style="width:100%;"
+                                            on:click=move |_| {
+                                                spawn_local(async move {
+                                                    if let Ok(snap) = sign_out_user().await {
+                                                        ctx.auth.set(snap);
+                                                        ctx.profile_modal_open.set(false);
+                                                        ctx.toast("info", "Đã đăng xuất tài khoản khỏi hệ thống.");
+                                                    }
+                                                });
+                                            }
+                                        >
+                                            <Icon name="log-out" size=14 />
+                                            <span>"Đăng xuất tài khoản"</span>
+                                        </button>
+                                    }.into_any()
+                                } else {
+                                    view! {
+                                        <button
+                                            type="button"
+                                            class="wh-btn wh-btn-primary"
+                                            style="width:100%;"
+                                            on:click=move |_| {
+                                                spawn_local(async move {
+                                                    match sign_in_google().await {
+                                                        Ok(snap) => {
+                                                            ctx.auth.set(snap);
+                                                            ctx.profile_modal_open.set(false);
+                                                            ctx.toast("success", "Đăng nhập Google thành công!");
+                                                        }
+                                                        Err(e) => ctx.toast("error", e),
+                                                    }
+                                                });
+                                            }
+                                        >
+                                            <Icon name="log-in" size=14 />
+                                            <span>"Đăng nhập bằng Google"</span>
+                                        </button>
+                                    }.into_any()
+                                }
+                            }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </Show>
+    }
+}
+
+/// Restores Admin Keyboard Shortcuts Modal from original `TopBar.jsx`
+#[component]
+pub fn AdminShortcutsModal() -> impl IntoView {
+    let ctx = expect_context::<AppContext>();
+
+    view! {
+        <Show when=move || ctx.shortcuts_modal_open.get()>
+            <div
+                class="wh-overlay"
+                on:click=move |_| ctx.shortcuts_modal_open.set(false)
+                role="dialog"
+                aria-modal="true"
+                aria-label="Phím tắt hệ thống và Quản lý tệp"
+            >
+                <div
+                    class="wh-dialog wh-dialog-sm"
+                    on:click=move |ev| ev.stop_propagation()
+                >
+                    <div style="display:flex;align-items:center;justify-content:space-between;padding:15px 18px;border-bottom:1px solid var(--wh-border-default);background:var(--wh-deep-black);">
+                        <div>
+                            <div class="wh-mono" style="font-size:10px;font-weight:800;color:var(--wh-orange);">"WINDOS SHORTCUTS"</div>
+                            <h3 style="margin:2px 0 0;font-size:16px;font-weight:800;">"Phím tắt hệ thống & Quản lý tệp"</h3>
+                        </div>
+                        <button
+                            type="button"
+                            class="wh-btn wh-btn-ghost wh-btn-sm"
+                            on:click=move |_| ctx.shortcuts_modal_open.set(false)
+                        >
+                            <Icon name="x" size=15 />
+                        </button>
+                    </div>
+
+                    <div style="padding:18px;display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:10px;">
+                        {ADMIN_SHORTCUTS
+                            .iter()
+                            .map(|(action, keys)| {
+                                let is_del = *keys == "Delete";
+                                view! {
+                                    <div
+                                        class="wh-surface-inset"
+                                        style=format!(
+                                            "padding:11px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;{}",
+                                            if is_del { "border-color:var(--wh-danger);color:var(--wh-danger);" } else { "" }
+                                        )
+                                    >
+                                        <span style="font-size:13px;font-weight:700;">{*action}</span>
+                                        <span class="wh-kbd">{*keys}</span>
+                                    </div>
+                                }
+                            })
+                            .collect_view()}
+                    </div>
+                </div>
+            </div>
+        </Show>
+    }
+}
+
+/// Restores PWA Manual Install Help Modal from original `TopBar.jsx`
+#[component]
+pub fn PwaInstallHelpModal() -> impl IntoView {
+    let ctx = expect_context::<AppContext>();
+
+    view! {
+        <Show when=move || ctx.install_help_open.get()>
+            <div
+                class="wh-overlay"
+                on:click=move |_| ctx.install_help_open.set(false)
+                role="dialog"
+                aria-modal="true"
+                aria-label="Cài đặt WindHub vào thiết bị"
+            >
+                <div
+                    class="wh-dialog wh-dialog-sm"
+                    style="max-width:440px;"
+                    on:click=move |ev| ev.stop_propagation()
+                >
+                    <div style="padding:18px;display:flex;flex-direction:column;gap:14px;">
+                        <div style="display:flex;align-items:center;justify-content:space-between;">
+                            <span class="wh-badge wh-badge-solid-orange">"PWA · OFFLINE READY"</span>
+                            <button
+                                type="button"
+                                class="wh-btn wh-btn-ghost wh-btn-sm"
+                                on:click=move |_| ctx.install_help_open.set(false)
+                            >
+                                <Icon name="x" size=15 />
+                            </button>
+                        </div>
+                        <h3 style="margin:0;font-size:17px;font-weight:800;">"Cài đặt WindHub vào thiết bị"</h3>
+                        <p style="margin:0;font-size:13.5px;line-height:1.6;color:var(--wh-text-secondary);">
+                            "Trình duyệt hiện tại chưa hiển thị hộp thoại cài tự động. Hãy mở menu trình duyệt và chọn "
+                            <strong style="color:var(--wh-text-primary);">"Cài đặt ứng dụng"</strong>
+                            " hoặc "
+                            <strong style="color:var(--wh-text-primary);">"Thêm vào màn hình chính"</strong>
+                            " để mở WindHub toàn màn hình như ứng dụng độc lập."
+                        </p>
+                        <button
+                            type="button"
+                            class="wh-btn wh-btn-primary"
+                            on:click=move |_| ctx.install_help_open.set(false)
+                        >
+                            "Đã hiểu"
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </Show>
+    }
+}
+
+/// Restores `ToolShareDialog` for sharing direct links to any Tool or Extension (`?toolId=` / `?ext=`)
+#[component]
+pub fn ShareToolModal() -> impl IntoView {
+    let ctx = expect_context::<AppContext>();
+    let copied = RwSignal::new(false);
+
+    view! {
+        <Show when=move || ctx.share_modal.get().is_some()>
+            <div
+                class="wh-overlay"
+                on:click=move |_| {
+                    copied.set(false);
+                    ctx.share_modal.set(None);
+                }
+                role="dialog"
+                aria-modal="true"
+                aria-label="Chia sẻ liên kết trực tiếp"
+            >
+                {move || {
+                    let Some(payload) = ctx.share_modal.get() else {
+                        return view! { <span /> }.into_any();
+                    };
+                    let url_copy = payload.url.clone();
+                    let url_native = payload.url.clone();
+                    let url_tab = payload.url.clone();
+                    let title_native = payload.title.clone();
+
+                    view! {
+                        <div
+                            class="wh-dialog wh-dialog-sm"
+                            style="max-width:480px;"
+                            on:click=move |ev| ev.stop_propagation()
+                        >
+                            <div style="display:flex;align-items:center;justify-content:space-between;padding:15px 18px;border-bottom:1px solid var(--wh-border-default);background:var(--wh-deep-black);">
+                                <div>
+                                    <div class="wh-mono" style="font-size:10px;font-weight:800;color:var(--wh-orange);">"CHIA SẺ LIÊN KẾT TRỰC TIẾP"</div>
+                                    <h3 style="margin:2px 0 0;font-size:16px;font-weight:800;">{payload.title}</h3>
+                                </div>
+                                <button
+                                    type="button"
+                                    class="wh-btn wh-btn-ghost wh-btn-sm"
+                                    on:click=move |_| {
+                                        copied.set(false);
+                                        ctx.share_modal.set(None);
+                                    }
+                                >
+                                    <Icon name="x" size=15 />
+                                </button>
+                            </div>
+
+                            <div style="padding:18px;display:flex;flex-direction:column;gap:14px;">
+                                {(!payload.subtitle.is_empty()).then(|| {
+                                    let sub = payload.subtitle.clone();
+                                    view! {
+                                        <p style="margin:0;font-size:13px;color:var(--wh-text-secondary);line-height:1.55;">
+                                            {sub}
+                                        </p>
+                                    }
+                                })}
+
+                                <div style="display:flex;gap:8px;">
+                                    <input
+                                        type="text"
+                                        readonly=true
+                                        class="wh-input wh-mono"
+                                        style="font-size:12px;"
+                                        prop:value=payload.url
+                                    />
+                                    <button
+                                        type="button"
+                                        class=move || if copied.get() { "wh-btn wh-btn-primary wh-btn-sm wh-celebrate" } else { "wh-btn wh-btn-sm" }
+                                        on:click=move |_| {
+                                            copy_to_clipboard(&url_copy);
+                                            copied.set(true);
+                                            ctx.toast("success", "Đã sao chép liên kết truy cập nhanh!");
+                                        }
+                                    >
+                                        {move || if copied.get() {
+                                            view! { <Icon name="check" size=13 /> }.into_any()
+                                        } else {
+                                            view! { <Icon name="copy" size=13 /> }.into_any()
+                                        }}
+                                        <span>{move || if copied.get() { "Đã chép" } else { "Sao chép" }}</span>
+                                    </button>
+                                </div>
+
+                                <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                                    <button
+                                        type="button"
+                                        class="wh-btn wh-btn-primary"
+                                        on:click=move |_| {
+                                            let t = title_native.clone();
+                                            let u = url_native.clone();
+                                            spawn_local(async move {
+                                                let mode = share_or_copy_url(&t, &format!("Mở {} trên WindHub", t), &u).await;
+                                                if mode == "copied" {
+                                                    copied.set(true);
+                                                    ctx.toast("success", "Đã sao chép liên kết!");
+                                                }
+                                            });
+                                        }
+                                    >
+                                        <Icon name="share" size=14 />
+                                        <span>"Chia sẻ ngay"</span>
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        class="wh-btn"
+                                        on:click=move |_| open_new_tab(&url_tab)
+                                    >
+                                        <Icon name="external-link" size=14 />
+                                        <span>"Mở thẻ mới"</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                    .into_any()
+                }}
+            </div>
+        </Show>
+    }
+}
+
+/// Spatial Studio Floating Window (`StudioFloatingWindow.jsx` parity in Pure Black × Vibrant Orange):
+/// - Desktop: Floating window with sibling quick-switcher pill dock, Share button, Maximize/Minimize, and Esc/Backdrop close.
+/// - Mobile: Full-bleed bottom sheet maximizing usable tool area.
+#[derive(Clone, PartialEq)]
+pub struct StudioSiblingItem {
+    pub id: &'static str,
+    pub title: &'static str,
+    pub icon: &'static str,
+}
+
+#[component]
+pub fn StudioWindowModal(
+    #[prop(into)] item_id: String,
+    #[prop(into)] title: String,
+    #[prop(into)] category_label: String,
+    #[prop(into)] badge: String,
+    #[prop(into)] icon: &'static str,
+    #[prop(into)] share_url: String,
+    #[prop(into)] share_subtitle: String,
+    siblings: Vec<StudioSiblingItem>,
+    on_select_sibling: Callback<&'static str>,
+    on_close: Callback<()>,
+    children: Children,
+) -> impl IntoView {
+    let ctx = expect_context::<AppContext>();
+    let expanded = RwSignal::new(false);
+    let title_for_share = title.clone();
+    let title_aria = title.clone();
+
+    view! {
+        <div
+            class="wh-studio-overlay"
+            on:click=move |_| on_close.run(())
+            on:keydown=move |ev| {
+                if ev.key() == "Escape" {
+                    on_close.run(());
+                }
+            }
+            role="dialog"
+            aria-modal="true"
+            aria-label=title_aria
+        >
+            <section
+                class="wh-studio-window"
+                attr:data-expanded=move || if expanded.get() { "true" } else { "false" }
+                on:click=move |ev| ev.stop_propagation()
+            >
+                {/* Titlebar */}
+                <header class="wh-studio-header">
+                    <div style="display:flex;align-items:center;gap:11px;min-width:0;flex:1;">
+                        <span class="wh-icon-emblem" style="width:38px;height:38px;border-radius:12px;">
+                            <Icon name=icon size=18 />
+                        </span>
+                        <div style="min-width:0;">
+                            <div style="display:flex;align-items:center;gap:6px;">
+                                <span class="wh-mono" style="font-size:10px;font-weight:800;color:var(--wh-orange);text-transform:uppercase;letter-spacing:0.06em;">
+                                    {category_label}
+                                </span>
+                                <Show when={
+                                    let b = badge.clone();
+                                    move || !b.is_empty()
+                                }>
+                                    <span class="wh-badge wh-badge-orange wh-hide-mobile" style="padding:1px 7px;font-size:9.5px;">
+                                        {badge.clone()}
+                                    </span>
+                                </Show>
+                            </div>
+                            <h2 style="margin:1px 0 0;font-size:15.5px;font-weight:800;color:var(--wh-text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                                {title}
+                            </h2>
+                        </div>
+                    </div>
+
+                    {/* Desktop Quick-Switcher Dock */}
+                    {if siblings.len() > 1 {
+                        let cur_id = item_id.clone();
+                        view! {
+                            <nav class="wh-studio-siblings wh-studio-siblings-desktop" aria-label="Chuyển nhanh công cụ">
+                                {siblings
+                                    .into_iter()
+                                    .map(|sib| {
+                                        let is_cur = sib.id == cur_id;
+                                        let target_id = sib.id;
+                                        view! {
+                                            <button
+                                                type="button"
+                                                class="wh-tab"
+                                                style="min-height:28px;padding:0 11px;font-size:11.5px;border-radius:999px;white-space:nowrap;"
+                                                attr:data-active=if is_cur { "true" } else { "false" }
+                                                on:click=move |_| {
+                                                    if !is_cur {
+                                                        on_select_sibling.run(target_id);
+                                                    }
+                                                }
+                                            >
+                                                <Icon name=sib.icon size=13 />
+                                                <span>{sib.title}</span>
+                                            </button>
+                                        }
+                                    })
+                                    .collect_view()}
+                            </nav>
+                        }.into_any()
+                    } else {
+                        view! { <span /> }.into_any()
+                    }}
+
+                    {/* Right Window Controls Capsule */}
+                    <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                        <button
+                            type="button"
+                            class="wh-btn wh-btn-sm"
+                            title="Chia sẻ liên kết trực tiếp"
+                            on:click=move |_| {
+                                ctx.open_share(
+                                    title_for_share.clone(),
+                                    share_subtitle.clone(),
+                                    share_url.clone(),
+                                );
+                            }
+                        >
+                            <Icon name="share" size=13 />
+                            <span class="wh-hide-mobile">"Chia sẻ"</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            class="wh-btn wh-btn-sm wh-hide-mobile"
+                            style="padding:0 9px;"
+                            title="Phóng to / Thu nhỏ cửa sổ"
+                            on:click=move |_| expanded.update(|v| *v = !*v)
+                        >
+                            {move || if expanded.get() {
+                                view! { <Icon name="minimize" size=14 /> }.into_any()
+                            } else {
+                                view! { <Icon name="maximize" size=14 /> }.into_any()
+                            }}
+                        </button>
+
+                        <button
+                            type="button"
+                            class="wh-btn wh-btn-danger wh-btn-sm"
+                            style="padding:0 9px;"
+                            title="Đóng cửa sổ (Esc)"
+                            aria-label="Đóng cửa sổ"
+                            on:click=move |_| on_close.run(())
+                        >
+                            <Icon name="x" size=15 />
+                        </button>
+                    </div>
+                </header>
+
+                {/* Scrollable Studio Body */}
+                <div class="wh-studio-body">
+                    {children()}
+                </div>
+            </section>
+        </div>
     }
 }
 

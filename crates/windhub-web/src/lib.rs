@@ -7,14 +7,18 @@ pub mod shell;
 pub mod state;
 
 use crate::{
-    bridge::{current_path_and_query, read_auth_snapshot, read_theme_snapshot},
+    bridge::{
+        current_path_and_query, read_auth_snapshot, read_files_stats_snapshot,
+        read_pwa_state_snapshot, read_theme_snapshot,
+    },
     pages::{
         dashboard::DashboardPage, extensions::ExtensionsPage, settings::SettingsPage,
         tools_hub::ToolsHubPage,
     },
     shell::{
-        CommandPaletteModal, DesktopSidebar, IsolatedLegacyIsland, MobileBottomDock,
-        ToastViewport, TopCommandBar,
+        AdminShortcutsModal, CommandPaletteModal, DesktopSidebar, IsolatedLegacyIsland,
+        MobileBottomDock, MobileSlideDrawer, PwaInstallHelpModal, ShareToolModal, ToastViewport,
+        TopCommandBar, UserProfileControlModal,
     },
     state::AppContext,
 };
@@ -26,7 +30,7 @@ pub fn WindHubApp() -> impl IntoView {
     let ctx = AppContext::new();
     provide_context(ctx);
 
-    // Register global browser event listeners (popstate, bridge auth/theme sync, Ctrl+K)
+    // Register global browser event listeners (popstate, bridge auth/theme/files/pwa sync, Ctrl+K)
     Effect::new(move |_| {
         let Some(win) = web_sys::window() else {
             return;
@@ -73,6 +77,24 @@ pub fn WindHubApp() -> impl IntoView {
             on_theme.as_ref().unchecked_ref(),
         );
         on_theme.forget();
+
+        let on_files = Closure::<dyn FnMut(web_sys::Event)>::new(move |_| {
+            ctx.files_stats.set(read_files_stats_snapshot());
+        });
+        let _ = win.add_event_listener_with_callback(
+            "windhub:files-changed",
+            on_files.as_ref().unchecked_ref(),
+        );
+        on_files.forget();
+
+        let on_pwa = Closure::<dyn FnMut(web_sys::Event)>::new(move |_| {
+            ctx.pwa_state.set(read_pwa_state_snapshot());
+        });
+        let _ = win.add_event_listener_with_callback(
+            "windhub:pwa-changed",
+            on_pwa.as_ref().unchecked_ref(),
+        );
+        on_pwa.forget();
 
         let on_key = Closure::<dyn FnMut(web_sys::KeyboardEvent)>::new(move |ev: web_sys::KeyboardEvent| {
             if (ev.ctrl_key() || ev.meta_key()) && ev.key().eq_ignore_ascii_case("k") {
@@ -121,10 +143,11 @@ pub fn WindHubApp() -> impl IntoView {
                 .into_any();
             }
 
-            // Standard WindHub Premium Commercial Application Shell (Leptos WASM)
+            // Standard WindHub Playful Premium Application Shell (Leptos WASM)
             view! {
                 <div class="wh-shell">
                     <DesktopSidebar />
+                    <MobileSlideDrawer />
                     <div class="wh-main-col">
                         <TopCommandBar />
                         <main class="wh-workspace">
@@ -175,6 +198,10 @@ pub fn WindHubApp() -> impl IntoView {
                         <MobileBottomDock />
                     </div>
                     <CommandPaletteModal />
+                    <UserProfileControlModal />
+                    <AdminShortcutsModal />
+                    <PwaInstallHelpModal />
+                    <ShareToolModal />
                     <ToastViewport />
                 </div>
             }

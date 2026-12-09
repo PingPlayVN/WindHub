@@ -45,6 +45,11 @@ features = [
   "File",
   "FileList",
   "FileReader",
+  "FormData",
+  "ClipboardEvent",
+  "DataTransfer",
+  "DataTransferItem",
+  "DataTransferItemList",
   "Blob",
   "Url",
 ]
