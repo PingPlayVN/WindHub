@@ -12,7 +12,7 @@ use crate::{
         ss_set, try_fetch_firebase_id_token,
     },
     icons::Icon,
-    shell::{StudioSiblingItem, StudioWindowModal},
+    shell::{InlineSiblingItem, InlineWorkspaceHeader},
     state::AppContext,
 };
 use leptos::{prelude::*, task::spawn_local};
@@ -151,241 +151,256 @@ pub fn ExtensionsPage() -> impl IntoView {
 
     view! {
         <div style="display:flex;flex-direction:column;gap:18px;">
-            {/* Header Banner */}
-            <div
-                class="wh-card wh-stagger"
-                style="--i:0;padding:22px 24px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;border-color:var(--wh-orange-border);"
-            >
-                <div style="max-width:650px;">
-                    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
-                        <span class="wh-badge wh-badge-solid-orange">
-                            <Icon name="flame" size=11 />
-                            <span>"EXTENSIONS & AUTOMATION"</span>
-                        </span>
-                        <button
-                            type="button"
-                            class="wh-btn wh-btn-ghost wh-btn-sm"
-                            style="min-height:24px;padding:0 8px;font-size:11px;"
-                            on:click=move |_| ctx.navigate("/tools")
-                        >
-                            <Icon name="terminal" size=12 />
-                            <span>"Công cụ WASM"</span>
-                            <Icon name="arrow-up-right" size=11 />
-                        </button>
-                    </div>
-                    <h1 style="margin:9px 0 5px;font-family:var(--wh-font-display);font-size:22px;font-weight:800;letter-spacing:-0.025em;">
-                        "Tiện ích Mở rộng & Tự động hóa Đám mây"
-                    </h1>
-                    <p style="margin:0;color:var(--wh-text-secondary);font-size:13.5px;line-height:1.58;">
-                        "Bộ tiện ích chuyên sâu kết hợp phân tích OSINT cục bộ trên WebAssembly và tác vụ tự động hóa Locket mã hóa AES-256-GCM trên Cloud Firestore."
-                    </p>
-                </div>
-
-                <div style="min-width:240px;flex:0 1 280px;">
-                    <input
-                        type="search"
-                        class="wh-input"
-                        placeholder="Lọc nhanh tiện ích..."
-                        prop:value=move || search_q.get()
-                        on:input=move |ev| search_q.set(event_target_value(&ev))
-                    />
-                </div>
-            </div>
-
-            {/* Category Filter Tabs */}
-            <div>
-                <div class="wh-tabs" role="tablist" aria-label="Danh mục tiện ích">
-                    {[
-                        ("all", "Tất cả (4)"),
-                        ("automation", "Tự động hóa (2)"),
-                        ("osint", "OSINT & URL (1)"),
-                        ("vision", "Thị giác AI (1)"),
-                    ]
-                    .into_iter()
-                    .map(|(id, label)| {
-                        view! {
-                            <button
-                                type="button"
-                                role="tab"
-                                class="wh-tab"
-                                attr:aria-selected=move || if filter_cat.get() == id { "true" } else { "false" }
-                                attr:data-active=move || if filter_cat.get() == id { "true" } else { "false" }
-                                on:click=move |_| filter_cat.set(id.to_string())
-                            >
-                                {label}
-                            </button>
-                        }
-                    })
-                    .collect_view()}
-                </div>
-            </div>
-
-            {/* Extension Cards Grid */}
-            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(300px, 1fr));gap:14px;">
-                {move || {
-                    let cat = filter_cat.get();
-                    let q = search_q.get().to_lowercase();
-                    let is_adm = ctx.auth.get().is_admin;
-
-                    EXTENSION_CATALOG
-                        .iter()
-                        .filter(|ext| {
-                            (cat == "all" || ext.category == cat)
-                                && (q.is_empty()
-                                    || ext.title.to_lowercase().contains(&q)
-                                    || ext.subtitle.to_lowercase().contains(&q)
-                                    || ext.tags.iter().any(|t| t.to_lowercase().contains(&q)))
-                        })
-                        .enumerate()
-                        .map(|(idx, ext)| {
-                            let id = ext.id;
-                            let title = ext.title;
-                            let subtitle = ext.subtitle;
-                            let cat_lbl = ext.category_label;
-                            let badge = ext.badge;
-                            let note = ext.protocol_note;
-                            let icon = ext.icon;
-                            let tags = ext.tags;
-                            let locked = ext.admin_only && !is_adm;
-
-                            view! {
-                                <article
-                                    class="wh-card wh-card-interactive wh-stagger"
-                                    style=format!(
-                                        "--i:{};padding:22px;display:flex;flex-direction:column;justify-content:space-between;gap:18px;{}",
-                                        idx + 1,
-                                        if locked { "opacity:0.82;" } else { "" }
-                                    )
-                                    on:click=move |_| open_extension(id)
-                                >
-                                    <div style="display:flex;flex-direction:column;gap:13px;">
-                                        <div style="display:flex;align-items:center;justify-content:space-between;">
-                                            <span class="wh-icon-emblem">
-                                                <Icon name=icon size=19 />
-                                            </span>
-                                            <span class=if locked { "wh-badge" } else { "wh-badge wh-badge-orange" }>
-                                                {if locked {
-                                                    view! { <><Icon name="lock" size=10 /><span>"Chỉ Admin"</span></> }.into_any()
-                                                } else {
-                                                    view! { <span>{badge}</span> }.into_any()
-                                                }}
-                                            </span>
-                                        </div>
-
-                                        <div>
-                                            <div class="wh-mono" style="font-size:10.5px;font-weight:700;color:var(--wh-orange);text-transform:uppercase;letter-spacing:0.05em;">
-                                                {cat_lbl}
-                                            </div>
-                                            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 7px;">
-                                                <h2 style="margin:0;font-size:16.5px;font-weight:800;color:var(--wh-text-primary);">
-                                                    {title}
-                                                </h2>
-                                                <span class="wh-arrow-hint">
-                                                    <Icon name=if locked { "lock" } else { "arrow-up-right" } size=16 />
-                                                </span>
-                                            </div>
-                                            <p style="margin:0;font-size:12.5px;color:var(--wh-text-secondary);line-height:1.58;">
-                                                {subtitle}
-                                            </p>
-                                        </div>
-
-                                        <div style="display:flex;flex-wrap:wrap;gap:6px;">
-                                            {tags
-                                                .iter()
-                                                .map(|tg| view! { <span class="wh-badge" style="font-size:10px;">{*tg}</span> })
-                                                .collect_view()}
-                                        </div>
-                                    </div>
-
-                                    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--wh-border-subtle);padding-top:13px;">
-                                        <span class="wh-mono" style="font-size:11px;font-weight:600;color:var(--wh-text-secondary);">
-                                            {note}
-                                        </span>
-                                        <div style="display:flex;align-items:center;gap:6px;">
-                                            <button
-                                                type="button"
-                                                class="wh-btn wh-btn-sm"
-                                                style="padding:0 9px;"
-                                                title="Chia sẻ liên kết tiện ích"
-                                                aria-label="Chia sẻ tiện ích"
-                                                on:click=move |ev| {
-                                                    ev.stop_propagation();
-                                                    let url = format!("{}/extensions?ext={}", current_origin(), id);
-                                                    ctx.open_share(title, subtitle, url);
-                                                }
-                                            >
-                                                <Icon name="share" size=13 />
-                                            </button>
-                                            <button
-                                                type="button"
-                                                class=if locked { "wh-btn wh-btn-sm" } else { "wh-btn wh-btn-primary wh-btn-sm" }
-                                                on:click=move |ev| {
-                                                    ev.stop_propagation();
-                                                    open_extension(id);
-                                                }
-                                            >
-                                                {if locked {
-                                                    view! { <><Icon name="lock" size=12 /><span>"Chỉ Admin"</span></> }.into_any()
-                                                } else {
-                                                    view! { <><span>"Mở cửa sổ"</span><Icon name="arrow-up-right" size=13 /></> }.into_any()
-                                                }}
-                                            </button>
-                                        </div>
-                                    </div>
-                                </article>
-                            }
-                        })
-                        .collect_view()
-                }}
-            </div>
-
-            {/* Spatial Studio Floating Window Modal when an extension is active */}
             {move || {
-                let Some(cur_id) = active_ext.get() else {
-                    return view! { <span /> }.into_any();
-                };
-                let is_adm = ctx.auth.get().is_admin;
-                let meta = EXTENSION_CATALOG
-                    .iter()
-                    .find(|e| e.id == cur_id)
-                    .unwrap_or(&EXTENSION_CATALOG[0]);
-                let share_url = format!("{}/extensions?ext={}", current_origin(), meta.id);
-                let sibs: Vec<StudioSiblingItem> = EXTENSION_CATALOG
-                    .iter()
-                    .filter(|e| !e.admin_only || is_adm)
-                    .map(|e| StudioSiblingItem {
-                        id: e.id,
-                        title: e.title,
-                        icon: e.icon,
-                    })
-                    .collect();
+                if let Some(cur_id) = active_ext.get() {
+                    let is_adm = ctx.auth.get().is_admin;
+                    let meta = EXTENSION_CATALOG
+                        .iter()
+                        .find(|e| e.id == cur_id)
+                        .unwrap_or(&EXTENSION_CATALOG[0]);
+                    let share_url = format!("{}/extensions?ext={}", current_origin(), meta.id);
+                    let sibs: Vec<InlineSiblingItem> = EXTENSION_CATALOG
+                        .iter()
+                        .filter(|e| !e.admin_only || is_adm)
+                        .map(|e| InlineSiblingItem {
+                            id: e.id,
+                            title: e.title,
+                            icon: e.icon,
+                        })
+                        .collect();
+
+                    return view! {
+                        <div class="wh-page-enter" style="display:flex;flex-direction:column;gap:16px;">
+                            <InlineWorkspaceHeader
+                                item_id=meta.id
+                                title=meta.title
+                                category_label=meta.category_label
+                                badge=meta.badge
+                                icon=meta.icon
+                                back_label="Tất cả tiện ích"
+                                share_url=share_url
+                                share_subtitle=meta.subtitle
+                                siblings=sibs
+                                on_select_sibling=Callback::new(move |next_id: &'static str| {
+                                    open_extension(next_id);
+                                })
+                                on_back=Callback::new(move |_| {
+                                    active_ext.set(None);
+                                    ctx.navigate("/extensions");
+                                })
+                            />
+
+                            {match cur_id {
+                                "locket-streak-auto" => view! { <LocketStreakWorkspace /> }.into_any(),
+                                "locket-celebrity-hub" => view! { <LocketCelebWorkspace /> }.into_any(),
+                                "facebook-profile" => view! { <FacebookAnalyzerWorkspace /> }.into_any(),
+                                "anime-frame-finder" => view! { <AnimeFinderWorkspace /> }.into_any(),
+                                _ => view! { <LocketStreakWorkspace /> }.into_any(),
+                            }}
+                        </div>
+                    }
+                    .into_any();
+                }
 
                 view! {
-                    <StudioWindowModal
-                        item_id=meta.id
-                        title=meta.title
-                        category_label=meta.category_label
-                        badge=meta.badge
-                        icon=meta.icon
-                        share_url=share_url
-                        share_subtitle=meta.subtitle
-                        siblings=sibs
-                        on_select_sibling=Callback::new(move |next_id: &'static str| {
-                            open_extension(next_id);
-                        })
-                        on_close=Callback::new(move |_| {
-                            active_ext.set(None);
-                            ctx.navigate("/extensions");
-                        })
-                    >
-                        {match cur_id {
-                            "locket-streak-auto" => view! { <LocketStreakWorkspace /> }.into_any(),
-                            "locket-celebrity-hub" => view! { <LocketCelebWorkspace /> }.into_any(),
-                            "facebook-profile" => view! { <FacebookAnalyzerWorkspace /> }.into_any(),
-                            "anime-frame-finder" => view! { <AnimeFinderWorkspace /> }.into_any(),
-                            _ => view! { <LocketStreakWorkspace /> }.into_any(),
-                        }}
-                    </StudioWindowModal>
+                    <div style="display:flex;flex-direction:column;gap:18px;">
+                        {/* Header Banner */}
+                        <div
+                            class="wh-card wh-stagger"
+                            style="--i:0;padding:22px 24px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;border-color:var(--wh-orange-border);"
+                        >
+                            <div style="max-width:650px;">
+                                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+                                    <span class="wh-badge wh-badge-solid-orange">
+                                        <Icon name="flame" size=11 />
+                                        <span>"EXTENSIONS & AUTOMATION"</span>
+                                    </span>
+                                    <button
+                                        type="button"
+                                        class="wh-btn wh-btn-ghost wh-btn-sm"
+                                        style="min-height:24px;padding:0 8px;font-size:11px;"
+                                        on:click=move |ev| {
+                                            ev.stop_propagation();
+                                            ctx.navigate("/tools");
+                                        }
+                                    >
+                                        <Icon name="terminal" size=12 />
+                                        <span>"Công cụ WASM"</span>
+                                        <Icon name="arrow-up-right" size=11 />
+                                    </button>
+                                </div>
+                                <h1 style="margin:9px 0 5px;font-family:var(--wh-font-display);font-size:22px;font-weight:800;letter-spacing:-0.025em;">
+                                    "Tiện ích Mở rộng & Tự động hóa Đám mây"
+                                </h1>
+                                <p style="margin:0;color:var(--wh-text-secondary);font-size:13.5px;line-height:1.58;">
+                                    "Bộ tiện ích chuyên sâu kết hợp phân tích OSINT cục bộ trên WebAssembly và tác vụ tự động hóa Locket mã hóa AES-256-GCM trên Cloud Firestore."
+                                </p>
+                            </div>
+
+                            <div style="min-width:240px;flex:0 1 280px;">
+                                <input
+                                    type="search"
+                                    class="wh-input"
+                                    placeholder="Lọc nhanh tiện ích..."
+                                    prop:value=move || search_q.get()
+                                    on:input=move |ev| search_q.set(event_target_value(&ev))
+                                />
+                            </div>
+                        </div>
+
+                        {/* Category Filter Tabs */}
+                        <div>
+                            <div class="wh-tabs" role="tablist" aria-label="Danh mục tiện ích">
+                                {[
+                                    ("all", "Tất cả (4)"),
+                                    ("automation", "Tự động hóa (2)"),
+                                    ("osint", "OSINT & URL (1)"),
+                                    ("vision", "Thị giác AI (1)"),
+                                ]
+                                .into_iter()
+                                .map(|(id, label)| {
+                                    view! {
+                                        <button
+                                            type="button"
+                                            role="tab"
+                                            class="wh-tab"
+                                            aria-selected=move || if filter_cat.get() == id { "true" } else { "false" }
+                                            data-active=move || if filter_cat.get() == id { "true" } else { "false" }
+                                            on:click=move |_| filter_cat.set(id.to_string())
+                                        >
+                                            {label}
+                                        </button>
+                                    }
+                                })
+                                .collect_view()}
+                            </div>
+                        </div>
+
+                        {/* Extension Cards Grid (Zero nested interactive elements inside <article>) */}
+                        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(300px, 1fr));gap:14px;">
+                            {move || {
+                                let cat = filter_cat.get();
+                                let q = search_q.get().to_lowercase();
+                                let is_adm = ctx.auth.get().is_admin;
+
+                                EXTENSION_CATALOG
+                                    .iter()
+                                    .filter(|ext| {
+                                        (cat == "all" || ext.category == cat)
+                                            && (q.is_empty()
+                                                || ext.title.to_lowercase().contains(&q)
+                                                || ext.subtitle.to_lowercase().contains(&q)
+                                                || ext.tags.iter().any(|t| t.to_lowercase().contains(&q)))
+                                    })
+                                    .enumerate()
+                                    .map(|(idx, ext)| {
+                                        let id = ext.id;
+                                        let title = ext.title;
+                                        let subtitle = ext.subtitle;
+                                        let cat_lbl = ext.category_label;
+                                        let badge = ext.badge;
+                                        let note = ext.protocol_note;
+                                        let icon = ext.icon;
+                                        let tags = ext.tags;
+                                        let locked = ext.admin_only && !is_adm;
+
+                                        view! {
+                                            <article
+                                                class="wh-card wh-card-interactive wh-stagger"
+                                                style=format!(
+                                                    "--i:{};padding:22px;display:flex;flex-direction:column;justify-content:space-between;gap:18px;{}",
+                                                    idx + 1,
+                                                    if locked { "opacity:0.82;" } else { "" }
+                                                )
+                                            >
+                                                <button
+                                                    type="button"
+                                                    on:click=move |ev| {
+                                                        ev.stop_propagation();
+                                                        open_extension(id);
+                                                    }
+                                                    style="display:flex;flex-direction:column;gap:13px;background:none;border:none;padding:0;color:inherit;text-align:left;cursor:pointer;width:100%;"
+                                                >
+                                                    <div style="display:flex;align-items:center;justify-content:space-between;width:100%;">
+                                                        <span class="wh-icon-emblem">
+                                                            <Icon name=icon size=19 />
+                                                        </span>
+                                                        <span class=if locked { "wh-badge" } else { "wh-badge wh-badge-orange" }>
+                                                            {if locked {
+                                                                view! { <><Icon name="lock" size=10 /><span>"Chỉ Admin"</span></> }.into_any()
+                                                            } else {
+                                                                view! { <span>{badge}</span> }.into_any()
+                                                            }}
+                                                        </span>
+                                                    </div>
+
+                                                    <div style="width:100%;">
+                                                        <div class="wh-mono" style="font-size:10.5px;font-weight:700;color:var(--wh-orange);text-transform:uppercase;letter-spacing:0.05em;">
+                                                            {cat_lbl}
+                                                        </div>
+                                                        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 7px;">
+                                                            <h2 style="margin:0;font-size:16.5px;font-weight:800;color:var(--wh-text-primary);">
+                                                                {title}
+                                                            </h2>
+                                                            <span class="wh-arrow-hint">
+                                                                <Icon name=if locked { "lock" } else { "arrow-up-right" } size=16 />
+                                                            </span>
+                                                        </div>
+                                                        <p style="margin:0;font-size:12.5px;color:var(--wh-text-secondary);line-height:1.58;">
+                                                            {subtitle}
+                                                        </p>
+                                                    </div>
+
+                                                    <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                                                        {tags
+                                                            .iter()
+                                                            .map(|tg| view! { <span class="wh-badge" style="font-size:10px;">{*tg}</span> })
+                                                            .collect_view()}
+                                                    </div>
+                                                </button>
+
+                                                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--wh-border-subtle);padding-top:13px;">
+                                                    <span class="wh-mono" style="font-size:11px;font-weight:600;color:var(--wh-text-secondary);">
+                                                        {note}
+                                                    </span>
+                                                    <div style="display:flex;align-items:center;gap:6px;">
+                                                        <button
+                                                            type="button"
+                                                            class="wh-btn wh-btn-sm"
+                                                            style="padding:0 9px;"
+                                                            title="Chia sẻ liên kết tiện ích"
+                                                            aria-label="Chia sẻ tiện ích"
+                                                            on:click=move |ev| {
+                                                                ev.stop_propagation();
+                                                                let url = format!("{}/extensions?ext={}", current_origin(), id);
+                                                                ctx.open_share(title, subtitle, url);
+                                                            }
+                                                        >
+                                                            <Icon name="share" size=13 />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            class=if locked { "wh-btn wh-btn-sm" } else { "wh-btn wh-btn-primary wh-btn-sm" }
+                                                            on:click=move |ev| {
+                                                                ev.stop_propagation();
+                                                                open_extension(id);
+                                                            }
+                                                        >
+                                                            {if locked {
+                                                                view! { <><Icon name="lock" size=12 /><span>"Chỉ Admin"</span></> }.into_any()
+                                                            } else {
+                                                                view! { <><span>"Mở tiện ích"</span><Icon name="arrow-up-right" size=13 /></> }.into_any()
+                                                            }}
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </article>
+                                        }
+                                    })
+                                    .collect_view()
+                            }}
+                        </div>
+                    </div>
                 }
                 .into_any()
             }}
@@ -900,7 +915,7 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                 />
                             </label>
 
-                            <label style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;font-weight:700;">
+                            <div style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;font-weight:700;">
                                 <span>"Mật khẩu Locket"</span>
                                 <div style="display:flex;gap:8px;">
                                     <input
@@ -917,10 +932,10 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                         on:click=move |_| show_password.update(|v| *v = !*v)
                                         aria-label="Hiện hoặc ẩn mật khẩu"
                                     >
-                                        <Icon name=if show_password.get() { "eye-off" } else { "eye" } size=14 />
+                                        <Icon name=Signal::derive(move || if show_password.get() { "eye-off" } else { "eye" }) size=14 />
                                     </button>
                                 </div>
-                            </label>
+                            </div>
 
                             <div class="wh-surface-inset" style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;">
                                 <span style="font-size:12px;color:var(--wh-text-secondary);">
@@ -929,8 +944,9 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                 <button
                                     type="button"
                                     role="switch"
-                                    class="wh-switch"
-                                    attr:data-checked=move || if save_password.get() { "true" } else { "false" }
+                                    class=move || if save_password.get() { "wh-switch is-checked" } else { "wh-switch" }
+                                    aria-checked=move || if save_password.get() { "true" } else { "false" }
+                                    data-checked=move || if save_password.get() { "true" } else { "false" }
                                     on:click=move |_| save_password.update(|v| *v = !*v)
                                 >
                                     <span class="wh-switch-thumb" />
@@ -1228,7 +1244,7 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                             type="button"
                                             class="wh-tab"
                                             style="justify-content:center;"
-                                            attr:data-active=move || if photo_source.get() == "ticket" { "true" } else { "false" }
+                                            data-active=move || if photo_source.get() == "ticket" { "true" } else { "false" }
                                             on:click=move |_| photo_source.set("ticket".to_string())
                                         >
                                             "Thẻ WindHub"
@@ -1237,7 +1253,7 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                             type="button"
                                             class="wh-tab"
                                             style="justify-content:center;"
-                                            attr:data-active=move || if photo_source.get() == "drive" { "true" } else { "false" }
+                                            data-active=move || if photo_source.get() == "drive" { "true" } else { "false" }
                                             on:click=move |_| {
                                                 photo_source.set("drive".to_string());
                                                 if drive_files.get_untracked().is_empty()
@@ -1434,7 +1450,7 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                                         type="button"
                                                         class="wh-tab"
                                                         style="justify-content:center;"
-                                                        attr:data-active=move || if drive_when_finished.get() == "loop" { "true" } else { "false" }
+                                                        data-active=move || if drive_when_finished.get() == "loop" { "true" } else { "false" }
                                                         on:click=move |_| drive_when_finished.set("loop".to_string())
                                                     >
                                                         "Quay vòng về ảnh #1"
@@ -1443,7 +1459,7 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                                         type="button"
                                                         class="wh-tab"
                                                         style="justify-content:center;"
-                                                        attr:data-active=move || if drive_when_finished.get() == "ticket" { "true" } else { "false" }
+                                                        data-active=move || if drive_when_finished.get() == "ticket" { "true" } else { "false" }
                                                         on:click=move |_| drive_when_finished.set("ticket".to_string())
                                                     >
                                                         "Chuyển sang Thẻ WindHub"
@@ -1574,8 +1590,9 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                             <button
                                                 type="button"
                                                 role="switch"
-                                                class="wh-switch"
-                                                attr:data-checked=move || if streak_enabled.get() { "true" } else { "false" }
+                                                class=move || if streak_enabled.get() { "wh-switch is-checked" } else { "wh-switch" }
+                                                aria-checked=move || if streak_enabled.get() { "true" } else { "false" }
+                                                data-checked=move || if streak_enabled.get() { "true" } else { "false" }
                                                 on:click=move |_| streak_enabled.update(|v| *v = !*v)
                                             >
                                                 <span class="wh-switch-thumb" />
@@ -1587,8 +1604,9 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                             <button
                                                 type="button"
                                                 role="switch"
-                                                class="wh-switch"
-                                                attr:data-checked=move || if is_private.get() { "true" } else { "false" }
+                                                class=move || if is_private.get() { "wh-switch is-checked" } else { "wh-switch" }
+                                                aria-checked=move || if is_private.get() { "true" } else { "false" }
+                                                data-checked=move || if is_private.get() { "true" } else { "false" }
                                                 on:click=move |_| is_private.update(|v| *v = !*v)
                                             >
                                                 <span class="wh-switch-thumb" />
@@ -1600,8 +1618,9 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                             <button
                                                 type="button"
                                                 role="switch"
-                                                class="wh-switch"
-                                                attr:data-checked=move || if auto_delete.get() { "true" } else { "false" }
+                                                class=move || if auto_delete.get() { "wh-switch is-checked" } else { "wh-switch" }
+                                                aria-checked=move || if auto_delete.get() { "true" } else { "false" }
+                                                data-checked=move || if auto_delete.get() { "true" } else { "false" }
                                                 on:click=move |_| auto_delete.update(|v| *v = !*v)
                                             >
                                                 <span class="wh-switch-thumb" />
@@ -2461,7 +2480,7 @@ fn LocketCelebWorkspace() -> impl IntoView {
                                     class="wh-btn wh-btn-sm"
                                     on:click=move |_| show_pw.update(|v| *v = !*v)
                                 >
-                                    <Icon name=if show_pw.get() { "eye-off" } else { "eye" } size=14 />
+                                    <Icon name=Signal::derive(move || if show_pw.get() { "eye-off" } else { "eye" }) size=14 />
                                 </button>
                             </div>
                             <button
@@ -2509,7 +2528,7 @@ fn LocketCelebWorkspace() -> impl IntoView {
                         <button
                             type="button"
                             class="wh-tab"
-                            attr:data-active=move || if mode.get() == "directory" { "true" } else { "false" }
+                            data-active=move || if mode.get() == "directory" { "true" } else { "false" }
                             on:click=move |_| {
                                 mode.set("directory".to_string());
                                 if directory_items.get_untracked().is_empty() {
@@ -2523,7 +2542,7 @@ fn LocketCelebWorkspace() -> impl IntoView {
                         <button
                             type="button"
                             class="wh-tab"
-                            attr:data-active=move || if mode.get() == "my-celebs" { "true" } else { "false" }
+                            data-active=move || if mode.get() == "my-celebs" { "true" } else { "false" }
                             on:click=move |_| mode.set("my-celebs".to_string())
                         >
                             <Icon name="users" size=13 />
@@ -2532,7 +2551,7 @@ fn LocketCelebWorkspace() -> impl IntoView {
                         <button
                             type="button"
                             class="wh-tab"
-                            attr:data-active=move || if mode.get() == "lookup" { "true" } else { "false" }
+                            data-active=move || if mode.get() == "lookup" { "true" } else { "false" }
                             on:click=move |_| mode.set("lookup".to_string())
                         >
                             <Icon name="search" size=13 />
@@ -2541,7 +2560,7 @@ fn LocketCelebWorkspace() -> impl IntoView {
                         <button
                             type="button"
                             class="wh-tab"
-                            attr:data-active=move || if mode.get() == "requests" { "true" } else { "false" }
+                            data-active=move || if mode.get() == "requests" { "true" } else { "false" }
                             on:click=move |_| {
                                 mode.set("requests".to_string());
                                 load_reqs_stored.with_value(|f| f());
@@ -3204,7 +3223,7 @@ fn FacebookAnalyzerWorkspace() -> impl IntoView {
                                                 ctx.toast("success", "Đã sao chép UID!");
                                             }
                                         >
-                                            <Icon name=if copied_uid.get() { "check" } else { "copy" } size=13 />
+                                            <Icon name=Signal::derive(move || if copied_uid.get() { "check" } else { "copy" }) size=13 />
                                         </button>
                                     }.into_any()
                                 } else {

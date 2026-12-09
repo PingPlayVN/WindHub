@@ -158,10 +158,10 @@ pub fn SettingsPage() -> impl IntoView {
                     <button
                         type="button"
                         role="switch"
-                        class="wh-switch"
+                        class=move || if ctx.theme.get().liquid_glass { "wh-switch is-checked" } else { "wh-switch" }
                         aria-label="Hiệu ứng kính mờ thanh tiêu đề"
-                        attr:aria-checked=move || if ctx.theme.get().liquid_glass { "true" } else { "false" }
-                        attr:data-checked=move || if ctx.theme.get().liquid_glass { "true" } else { "false" }
+                        aria-checked=move || if ctx.theme.get().liquid_glass { "true" } else { "false" }
+                        data-checked=move || if ctx.theme.get().liquid_glass { "true" } else { "false" }
                         on:click=toggle_glass
                     >
                         <span class="wh-switch-thumb" />
@@ -187,7 +187,7 @@ pub fn SettingsPage() -> impl IntoView {
                                 <button
                                     type="button"
                                     class="wh-tab"
-                                    attr:data-active=move || if ctx.theme.get().motion_level == lvl { "true" } else { "false" }
+                                    data-active=move || if ctx.theme.get().motion_level == lvl { "true" } else { "false" }
                                     on:click=move |_| set_motion(lvl)
                                 >
                                     {lbl}
@@ -311,7 +311,7 @@ pub fn SettingsPage() -> impl IntoView {
                                                         ctx.toast("success", "Đã sao chép UID!");
                                                     }
                                                 >
-                                                    <Icon name=if copied_uid.get() { "check" } else { "copy" } size=13 />
+                                                    <Icon name=Signal::derive(move || if copied_uid.get() { "check" } else { "copy" }) size=13 />
                                                 </button>
                                             </div>
                                         }.into_any()
@@ -395,7 +395,7 @@ pub fn SettingsPage() -> impl IntoView {
                         type="submit"
                         class=move || if saved_p2p_flash.get() { "wh-btn wh-btn-primary wh-celebrate" } else { "wh-btn" }
                     >
-                        <Icon name=if saved_p2p_flash.get() { "check" } else { "laptop" } size=15 />
+                        <Icon name=Signal::derive(move || if saved_p2p_flash.get() { "check" } else { "laptop" }) size=15 />
                         <span>{move || if saved_p2p_flash.get() { "Đã lưu tên thiết bị" } else { "Lưu tên thiết bị" }}</span>
                     </button>
                 </form>

@@ -33,13 +33,21 @@ test('Compiled Leptos WebAssembly binary validates & exports mount_windhub_lepto
     'windhub-p2p-device-name', // P2P device name persistence key
     'LOCKET_APP_CHECK_DEVICE_TOKEN', // Locket Celebrity Hub AppCheck device token support
     'toolId', // Deep-link query compatibility (?toolId= / ?tool=)
-    'wh-studio-window', // Spatial Studio Floating Window
+    'wh-inline-workspace-bar', // Inline Tool & Extension Workspace Bar (no floating window)
     'wh-mobile-drawer', // Mobile Slide-Over Navigation Drawer
   ]) {
     assert.equal(
       wasmUtf8.includes(parityMarker),
       true,
       `Compiled WASM binary must contain restored feature parity marker: ${parityMarker}`,
+    );
+  }
+
+  for (const forbiddenAttrPrefix of ['attr:data-', 'attr:aria-', 'wh-studio-window']) {
+    assert.equal(
+      wasmUtf8.includes(forbiddenAttrPrefix),
+      false,
+      `Compiled WASM binary must NOT contain legacy prefix or floating window marker: ${forbiddenAttrPrefix}`,
     );
   }
 });
@@ -105,7 +113,8 @@ test('V2 Pure Black x Vibrant Orange Design System & Playful Motion tokens are p
     '.wh-switch',
     '.wh-bento-grid',
     '.wh-mobile-drawer',
-    '.wh-studio-window',
+    '.wh-inline-workspace-bar',
+    '.wh-overlay-backdrop',
     '.wh-ascii-layout',
     '#windhub-files-sdk-slot',
     '#windhub-p2p-sdk-slot',

@@ -312,10 +312,10 @@ pub fn DashboardPage() -> impl IntoView {
                             <button
                                 type="button"
                                 role="switch"
-                                class="wh-switch"
+                                class=move || if ctx.theme.get().motion_level != "reduced" { "wh-switch is-checked" } else { "wh-switch" }
                                 aria-label="Bật hoặc tắt chuyển động đàn hồi"
-                                attr:aria-checked=move || if ctx.theme.get().motion_level != "reduced" { "true" } else { "false" }
-                                attr:data-checked=move || if ctx.theme.get().motion_level != "reduced" { "true" } else { "false" }
+                                aria-checked=move || if ctx.theme.get().motion_level != "reduced" { "true" } else { "false" }
+                                data-checked=move || if ctx.theme.get().motion_level != "reduced" { "true" } else { "false" }
                                 on:click=toggle_motion_quick
                             >
                                 <span class="wh-switch-thumb" />

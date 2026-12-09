@@ -129,7 +129,7 @@ pub fn DesktopSidebar() -> impl IntoView {
     view! {
         <aside
             class="wh-sidebar"
-            attr:data-collapsed=move || if ctx.sidebar_collapsed.get() { "true" } else { "false" }
+            data-collapsed=move || if ctx.sidebar_collapsed.get() { "true" } else { "false" }
             aria-label="Điều hướng chính WindHub"
         >
             <div class="wh-sidebar-brand">
@@ -180,7 +180,7 @@ pub fn DesktopSidebar() -> impl IntoView {
                                     <button
                                         type="button"
                                         class="wh-nav-item"
-                                        attr:data-active=move || {
+                                        data-active=move || {
                                             if is_route_active(path, &ctx.path.get()) { "true" } else { "false" }
                                         }
                                         on:click=move |_| ctx.navigate(path)
@@ -217,7 +217,7 @@ pub fn DesktopSidebar() -> impl IntoView {
                                     <button
                                         type="button"
                                         class="wh-nav-item"
-                                        attr:data-active=move || {
+                                        data-active=move || {
                                             if is_route_active(path, &ctx.path.get()) { "true" } else { "false" }
                                         }
                                         on:click=move |_| ctx.navigate(path)
@@ -243,7 +243,7 @@ pub fn DesktopSidebar() -> impl IntoView {
                 <button
                     type="button"
                     class="wh-nav-item"
-                    attr:data-active=move || {
+                    data-active=move || {
                         if is_route_active("/settings", &ctx.path.get()) { "true" } else { "false" }
                     }
                     on:click=move |_| ctx.navigate("/settings")
@@ -280,20 +280,26 @@ pub fn MobileSlideDrawer() -> impl IntoView {
         <Show when=move || ctx.mobile_drawer_open.get()>
             <div
                 class="wh-mobile-drawer-overlay"
-                on:click=move |_| ctx.mobile_drawer_open.set(false)
                 role="dialog"
                 aria-modal="true"
                 aria-label="Menu điều hướng di động"
             >
-                <aside
-                    class="wh-mobile-drawer"
-                    on:click=move |ev| ev.stop_propagation()
-                >
+                <div
+                    class="wh-overlay-backdrop"
+                    on:click=move |ev| {
+                        ev.stop_propagation();
+                        ctx.mobile_drawer_open.set(false);
+                    }
+                />
+                <aside class="wh-mobile-drawer">
                     <div class="wh-sidebar-brand">
                         <button
                             type="button"
                             class="wh-brand-btn"
-                            on:click=move |_| ctx.navigate("/")
+                            on:click=move |ev| {
+                                ev.stop_propagation();
+                                ctx.navigate("/");
+                            }
                         >
                             <span class="wh-brand-mark">"W"</span>
                             <div style="text-align:left;">
@@ -305,7 +311,10 @@ pub fn MobileSlideDrawer() -> impl IntoView {
                         <button
                             type="button"
                             class="wh-btn wh-btn-ghost wh-btn-sm"
-                            on:click=move |_| ctx.mobile_drawer_open.set(false)
+                            on:click=move |ev| {
+                                ev.stop_propagation();
+                                ctx.mobile_drawer_open.set(false);
+                            }
                             aria-label="Đóng menu di động"
                         >
                             <Icon name="x" size=16 />
@@ -324,10 +333,13 @@ pub fn MobileSlideDrawer() -> impl IntoView {
                                         <button
                                             type="button"
                                             class="wh-nav-item"
-                                            attr:data-active=move || {
+                                            data-active=move || {
                                                 if is_route_active(path, &ctx.path.get()) { "true" } else { "false" }
                                             }
-                                            on:click=move |_| ctx.navigate(path)
+                                            on:click=move |ev| {
+                                                ev.stop_propagation();
+                                                ctx.navigate(path);
+                                            }
                                         >
                                             <span class="wh-nav-icon">
                                                 <Icon name=icon size=17 />
@@ -344,10 +356,13 @@ pub fn MobileSlideDrawer() -> impl IntoView {
                         <button
                             type="button"
                             class="wh-nav-item"
-                            attr:data-active=move || {
+                            data-active=move || {
                                 if is_route_active("/settings", &ctx.path.get()) { "true" } else { "false" }
                             }
-                            on:click=move |_| ctx.navigate("/settings")
+                            on:click=move |ev| {
+                                ev.stop_propagation();
+                                ctx.navigate("/settings");
+                            }
                         >
                             <span class="wh-nav-icon">
                                 <Icon name="settings" size=17 />
@@ -358,7 +373,8 @@ pub fn MobileSlideDrawer() -> impl IntoView {
                         <button
                             type="button"
                             class="wh-nav-item"
-                            on:click=move |_| {
+                            on:click=move |ev| {
+                                ev.stop_propagation();
                                 ctx.mobile_drawer_open.set(false);
                                 ctx.profile_modal_open.set(true);
                             }
@@ -593,7 +609,7 @@ pub fn MobileBottomDock() -> impl IntoView {
                         <button
                             type="button"
                             class="wh-mobile-dock-btn"
-                            attr:data-active=move || {
+                            data-active=move || {
                                 if is_route_active(path, &ctx.path.get()) { "true" } else { "false" }
                             }
                             on:click=move |_| ctx.navigate(path)
@@ -622,15 +638,20 @@ pub fn UserProfileControlModal() -> impl IntoView {
         <Show when=move || ctx.profile_modal_open.get()>
             <div
                 class="wh-overlay"
-                on:click=move |_| ctx.profile_modal_open.set(false)
                 role="dialog"
                 aria-modal="true"
                 aria-label="Hồ sơ và Bảng điều khiển hệ thống"
             >
                 <div
+                    class="wh-overlay-backdrop"
+                    on:click=move |ev| {
+                        ev.stop_propagation();
+                        ctx.profile_modal_open.set(false);
+                    }
+                />
+                <div
                     class="wh-dialog wh-dialog-sm"
                     style="max-width:500px;"
-                    on:click=move |ev| ev.stop_propagation()
                 >
                     <div style="display:flex;align-items:center;justify-content:space-between;padding:15px 18px;border-bottom:1px solid var(--wh-border-default);background:var(--wh-deep-black);">
                         <div>
@@ -642,7 +663,10 @@ pub fn UserProfileControlModal() -> impl IntoView {
                         <button
                             type="button"
                             class="wh-btn wh-btn-ghost wh-btn-sm"
-                            on:click=move |_| ctx.profile_modal_open.set(false)
+                            on:click=move |ev| {
+                                ev.stop_propagation();
+                                ctx.profile_modal_open.set(false);
+                            }
                             aria-label="Đóng"
                         >
                             <Icon name="x" size=15 />
@@ -742,7 +766,7 @@ pub fn UserProfileControlModal() -> impl IntoView {
                                                                     ctx.toast("success", "Đã sao chép UID!");
                                                                 }
                                                             >
-                                                                <Icon name=if copied_uid.get() { "check" } else { "copy" } size=12 />
+                                                                <Icon name=Signal::derive(move || if copied_uid.get() { "check" } else { "copy" }) size=12 />
                                                             </button>
                                                         </div>
                                                     }.into_any()
@@ -771,7 +795,7 @@ pub fn UserProfileControlModal() -> impl IntoView {
                                                     type="button"
                                                     class="wh-tab"
                                                     style="min-height:27px;padding:0 10px;font-size:11.5px;"
-                                                    attr:data-active=move || if ctx.theme.get().theme_mode == m { "true" } else { "false" }
+                                                    data-active=move || if ctx.theme.get().theme_mode == m { "true" } else { "false" }
                                                     on:click=move |_| {
                                                         let cur = ctx.theme.get_untracked();
                                                         ctx.theme.set(set_theme_settings(m, cur.liquid_glass, &cur.motion_level));
@@ -790,10 +814,10 @@ pub fn UserProfileControlModal() -> impl IntoView {
                                 <button
                                     type="button"
                                     role="switch"
-                                    class="wh-switch"
+                                    class=move || if ctx.theme.get().liquid_glass { "wh-switch is-checked" } else { "wh-switch" }
                                     aria-label="Subtle Glass"
-                                    attr:aria-checked=move || if ctx.theme.get().liquid_glass { "true" } else { "false" }
-                                    attr:data-checked=move || if ctx.theme.get().liquid_glass { "true" } else { "false" }
+                                    aria-checked=move || if ctx.theme.get().liquid_glass { "true" } else { "false" }
+                                    data-checked=move || if ctx.theme.get().liquid_glass { "true" } else { "false" }
                                     on:click=move |_| {
                                         let cur = ctx.theme.get_untracked();
                                         ctx.theme.set(set_theme_settings(&cur.theme_mode, !cur.liquid_glass, &cur.motion_level));
@@ -814,7 +838,7 @@ pub fn UserProfileControlModal() -> impl IntoView {
                                                     type="button"
                                                     class="wh-tab"
                                                     style="min-height:26px;padding:0 9px;font-size:11px;"
-                                                    attr:data-active=move || if ctx.theme.get().motion_level == lvl { "true" } else { "false" }
+                                                    data-active=move || if ctx.theme.get().motion_level == lvl { "true" } else { "false" }
                                                     on:click=move |_| {
                                                         let cur = ctx.theme.get_untracked();
                                                         ctx.theme.set(set_theme_settings(&cur.theme_mode, cur.liquid_glass, lvl));
@@ -835,7 +859,10 @@ pub fn UserProfileControlModal() -> impl IntoView {
                                 type="button"
                                 class="wh-btn"
                                 style="width:100%;justify-content:space-between;"
-                                on:click=move |_| ctx.navigate("/settings")
+                                on:click=move |ev| {
+                                    ev.stop_propagation();
+                                    ctx.navigate("/settings");
+                                }
                             >
                                 <span style="display:inline-flex;align-items:center;gap:8px;">
                                     <Icon name="settings" size=15 />
@@ -849,7 +876,8 @@ pub fn UserProfileControlModal() -> impl IntoView {
                                     <button
                                         type="button"
                                         class="wh-btn wh-btn-sm"
-                                        on:click=move |_| {
+                                        on:click=move |ev| {
+                                            ev.stop_propagation();
                                             ctx.profile_modal_open.set(false);
                                             ctx.shortcuts_modal_open.set(true);
                                         }
@@ -860,7 +888,8 @@ pub fn UserProfileControlModal() -> impl IntoView {
                                     <button
                                         type="button"
                                         class="wh-btn wh-btn-sm"
-                                        on:click=move |_| {
+                                        on:click=move |ev| {
+                                            ev.stop_propagation();
                                             let state = toggle_eruda_console();
                                             ctx.profile_modal_open.set(false);
                                             match state.as_str() {
@@ -942,15 +971,18 @@ pub fn AdminShortcutsModal() -> impl IntoView {
         <Show when=move || ctx.shortcuts_modal_open.get()>
             <div
                 class="wh-overlay"
-                on:click=move |_| ctx.shortcuts_modal_open.set(false)
                 role="dialog"
                 aria-modal="true"
                 aria-label="Phím tắt hệ thống và Quản lý tệp"
             >
                 <div
-                    class="wh-dialog wh-dialog-sm"
-                    on:click=move |ev| ev.stop_propagation()
-                >
+                    class="wh-overlay-backdrop"
+                    on:click=move |ev| {
+                        ev.stop_propagation();
+                        ctx.shortcuts_modal_open.set(false);
+                    }
+                />
+                <div class="wh-dialog wh-dialog-sm">
                     <div style="display:flex;align-items:center;justify-content:space-between;padding:15px 18px;border-bottom:1px solid var(--wh-border-default);background:var(--wh-deep-black);">
                         <div>
                             <div class="wh-mono" style="font-size:10px;font-weight:800;color:var(--wh-orange);">"WINDOS SHORTCUTS"</div>
@@ -959,7 +991,10 @@ pub fn AdminShortcutsModal() -> impl IntoView {
                         <button
                             type="button"
                             class="wh-btn wh-btn-ghost wh-btn-sm"
-                            on:click=move |_| ctx.shortcuts_modal_open.set(false)
+                            on:click=move |ev| {
+                                ev.stop_propagation();
+                                ctx.shortcuts_modal_open.set(false);
+                            }
                         >
                             <Icon name="x" size=15 />
                         </button>
@@ -1000,15 +1035,20 @@ pub fn PwaInstallHelpModal() -> impl IntoView {
         <Show when=move || ctx.install_help_open.get()>
             <div
                 class="wh-overlay"
-                on:click=move |_| ctx.install_help_open.set(false)
                 role="dialog"
                 aria-modal="true"
                 aria-label="Cài đặt WindHub vào thiết bị"
             >
                 <div
+                    class="wh-overlay-backdrop"
+                    on:click=move |ev| {
+                        ev.stop_propagation();
+                        ctx.install_help_open.set(false);
+                    }
+                />
+                <div
                     class="wh-dialog wh-dialog-sm"
                     style="max-width:440px;"
-                    on:click=move |ev| ev.stop_propagation()
                 >
                     <div style="padding:18px;display:flex;flex-direction:column;gap:14px;">
                         <div style="display:flex;align-items:center;justify-content:space-between;">
@@ -1016,7 +1056,10 @@ pub fn PwaInstallHelpModal() -> impl IntoView {
                             <button
                                 type="button"
                                 class="wh-btn wh-btn-ghost wh-btn-sm"
-                                on:click=move |_| ctx.install_help_open.set(false)
+                                on:click=move |ev| {
+                                    ev.stop_propagation();
+                                    ctx.install_help_open.set(false);
+                                }
                             >
                                 <Icon name="x" size=15 />
                             </button>
@@ -1032,7 +1075,10 @@ pub fn PwaInstallHelpModal() -> impl IntoView {
                         <button
                             type="button"
                             class="wh-btn wh-btn-primary"
-                            on:click=move |_| ctx.install_help_open.set(false)
+                            on:click=move |ev| {
+                                ev.stop_propagation();
+                                ctx.install_help_open.set(false);
+                            }
                         >
                             "Đã hiểu"
                         </button>
@@ -1053,14 +1099,18 @@ pub fn ShareToolModal() -> impl IntoView {
         <Show when=move || ctx.share_modal.get().is_some()>
             <div
                 class="wh-overlay"
-                on:click=move |_| {
-                    copied.set(false);
-                    ctx.share_modal.set(None);
-                }
                 role="dialog"
                 aria-modal="true"
                 aria-label="Chia sẻ liên kết trực tiếp"
             >
+                <div
+                    class="wh-overlay-backdrop"
+                    on:click=move |ev| {
+                        ev.stop_propagation();
+                        copied.set(false);
+                        ctx.share_modal.set(None);
+                    }
+                />
                 {move || {
                     let Some(payload) = ctx.share_modal.get() else {
                         return view! { <span /> }.into_any();
@@ -1074,7 +1124,6 @@ pub fn ShareToolModal() -> impl IntoView {
                         <div
                             class="wh-dialog wh-dialog-sm"
                             style="max-width:480px;"
-                            on:click=move |ev| ev.stop_propagation()
                         >
                             <div style="display:flex;align-items:center;justify-content:space-between;padding:15px 18px;border-bottom:1px solid var(--wh-border-default);background:var(--wh-deep-black);">
                                 <div>
@@ -1084,7 +1133,8 @@ pub fn ShareToolModal() -> impl IntoView {
                                 <button
                                     type="button"
                                     class="wh-btn wh-btn-ghost wh-btn-sm"
-                                    on:click=move |_| {
+                                    on:click=move |ev| {
+                                        ev.stop_propagation();
                                         copied.set(false);
                                         ctx.share_modal.set(None);
                                     }
@@ -1168,164 +1218,125 @@ pub fn ShareToolModal() -> impl IntoView {
     }
 }
 
-/// Spatial Studio Floating Window (`StudioFloatingWindow.jsx` parity in Pure Black × Vibrant Orange):
-/// - Desktop: Floating window with sibling quick-switcher pill dock, Share button, Maximize/Minimize, and Esc/Backdrop close.
-/// - Mobile: Full-bleed bottom sheet maximizing usable tool area.
+/// Clean Inline Tool & Extension Workspace Bar (No Floating Window — Full-Page Integration!)
 #[derive(Clone, PartialEq)]
-pub struct StudioSiblingItem {
+pub struct InlineSiblingItem {
     pub id: &'static str,
     pub title: &'static str,
     pub icon: &'static str,
 }
 
 #[component]
-pub fn StudioWindowModal(
+pub fn InlineWorkspaceHeader(
     #[prop(into)] item_id: String,
     #[prop(into)] title: String,
     #[prop(into)] category_label: String,
     #[prop(into)] badge: String,
     #[prop(into)] icon: &'static str,
+    #[prop(into)] back_label: &'static str,
     #[prop(into)] share_url: String,
     #[prop(into)] share_subtitle: String,
-    siblings: Vec<StudioSiblingItem>,
+    siblings: Vec<InlineSiblingItem>,
     on_select_sibling: Callback<&'static str>,
-    on_close: Callback<()>,
-    children: Children,
+    on_back: Callback<()>,
 ) -> impl IntoView {
     let ctx = expect_context::<AppContext>();
-    let expanded = RwSignal::new(false);
     let title_for_share = title.clone();
-    let title_aria = title.clone();
 
     view! {
-        <div
-            class="wh-studio-overlay"
-            on:click=move |_| on_close.run(())
-            on:keydown=move |ev| {
-                if ev.key() == "Escape" {
-                    on_close.run(());
-                }
-            }
-            role="dialog"
-            aria-modal="true"
-            aria-label=title_aria
-        >
-            <section
-                class="wh-studio-window"
-                attr:data-expanded=move || if expanded.get() { "true" } else { "false" }
-                on:click=move |ev| ev.stop_propagation()
-            >
-                {/* Titlebar */}
-                <header class="wh-studio-header">
-                    <div style="display:flex;align-items:center;gap:11px;min-width:0;flex:1;">
-                        <span class="wh-icon-emblem" style="width:38px;height:38px;border-radius:12px;">
-                            <Icon name=icon size=18 />
-                        </span>
-                        <div style="min-width:0;">
-                            <div style="display:flex;align-items:center;gap:6px;">
-                                <span class="wh-mono" style="font-size:10px;font-weight:800;color:var(--wh-orange);text-transform:uppercase;letter-spacing:0.06em;">
-                                    {category_label}
-                                </span>
-                                <Show when={
-                                    let b = badge.clone();
-                                    move || !b.is_empty()
-                                }>
+        <header class="wh-inline-workspace-bar">
+            <div style="display:flex;align-items:center;gap:11px;min-width:0;flex-wrap:wrap;">
+                <button
+                    type="button"
+                    class="wh-btn wh-btn-sm"
+                    on:click=move |ev| {
+                        ev.stop_propagation();
+                        on_back.run(());
+                    }
+                >
+                    <Icon name="arrow-left" size=14 />
+                    <span>{back_label}</span>
+                </button>
+
+                <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                    <span class="wh-icon-emblem" style="width:36px;height:36px;border-radius:11px;">
+                        <Icon name=icon size=17 />
+                    </span>
+                    <div style="min-width:0;">
+                        <div style="display:flex;align-items:center;gap:6px;">
+                            <span class="wh-mono" style="font-size:10px;font-weight:800;color:var(--wh-orange);text-transform:uppercase;letter-spacing:0.06em;">
+                                {category_label}
+                            </span>
+                            {(!badge.is_empty()).then(|| {
+                                let b = badge.clone();
+                                view! {
                                     <span class="wh-badge wh-badge-orange wh-hide-mobile" style="padding:1px 7px;font-size:9.5px;">
-                                        {badge.clone()}
+                                        {b}
                                     </span>
-                                </Show>
-                            </div>
-                            <h2 style="margin:1px 0 0;font-size:15.5px;font-weight:800;color:var(--wh-text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-                                {title}
-                            </h2>
+                                }
+                            })}
                         </div>
+                        <h1 style="margin:1px 0 0;font-size:16.5px;font-weight:800;color:var(--wh-text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                            {title}
+                        </h1>
                     </div>
-
-                    {/* Desktop Quick-Switcher Dock */}
-                    {if siblings.len() > 1 {
-                        let cur_id = item_id.clone();
-                        view! {
-                            <nav class="wh-studio-siblings wh-studio-siblings-desktop" aria-label="Chuyển nhanh công cụ">
-                                {siblings
-                                    .into_iter()
-                                    .map(|sib| {
-                                        let is_cur = sib.id == cur_id;
-                                        let target_id = sib.id;
-                                        view! {
-                                            <button
-                                                type="button"
-                                                class="wh-tab"
-                                                style="min-height:28px;padding:0 11px;font-size:11.5px;border-radius:999px;white-space:nowrap;"
-                                                attr:data-active=if is_cur { "true" } else { "false" }
-                                                on:click=move |_| {
-                                                    if !is_cur {
-                                                        on_select_sibling.run(target_id);
-                                                    }
-                                                }
-                                            >
-                                                <Icon name=sib.icon size=13 />
-                                                <span>{sib.title}</span>
-                                            </button>
-                                        }
-                                    })
-                                    .collect_view()}
-                            </nav>
-                        }.into_any()
-                    } else {
-                        view! { <span /> }.into_any()
-                    }}
-
-                    {/* Right Window Controls Capsule */}
-                    <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
-                        <button
-                            type="button"
-                            class="wh-btn wh-btn-sm"
-                            title="Chia sẻ liên kết trực tiếp"
-                            on:click=move |_| {
-                                ctx.open_share(
-                                    title_for_share.clone(),
-                                    share_subtitle.clone(),
-                                    share_url.clone(),
-                                );
-                            }
-                        >
-                            <Icon name="share" size=13 />
-                            <span class="wh-hide-mobile">"Chia sẻ"</span>
-                        </button>
-
-                        <button
-                            type="button"
-                            class="wh-btn wh-btn-sm wh-hide-mobile"
-                            style="padding:0 9px;"
-                            title="Phóng to / Thu nhỏ cửa sổ"
-                            on:click=move |_| expanded.update(|v| *v = !*v)
-                        >
-                            {move || if expanded.get() {
-                                view! { <Icon name="minimize" size=14 /> }.into_any()
-                            } else {
-                                view! { <Icon name="maximize" size=14 /> }.into_any()
-                            }}
-                        </button>
-
-                        <button
-                            type="button"
-                            class="wh-btn wh-btn-danger wh-btn-sm"
-                            style="padding:0 9px;"
-                            title="Đóng cửa sổ (Esc)"
-                            aria-label="Đóng cửa sổ"
-                            on:click=move |_| on_close.run(())
-                        >
-                            <Icon name="x" size=15 />
-                        </button>
-                    </div>
-                </header>
-
-                {/* Scrollable Studio Body */}
-                <div class="wh-studio-body">
-                    {children()}
                 </div>
-            </section>
-        </div>
+            </div>
+
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;max-width:100%;">
+                {if siblings.len() > 1 {
+                    let cur_id = item_id.clone();
+                    view! {
+                        <nav class="wh-inline-siblings" aria-label="Chuyển nhanh">
+                            {siblings
+                                .into_iter()
+                                .map(|sib| {
+                                    let is_cur = sib.id == cur_id;
+                                    let target_id = sib.id;
+                                    view! {
+                                        <button
+                                            type="button"
+                                            class="wh-tab"
+                                            style="min-height:29px;padding:0 11px;font-size:11.5px;white-space:nowrap;"
+                                            data-active=if is_cur { "true" } else { "false" }
+                                            on:click=move |ev| {
+                                                ev.stop_propagation();
+                                                if !is_cur {
+                                                    on_select_sibling.run(target_id);
+                                                }
+                                            }
+                                        >
+                                            <Icon name=sib.icon size=13 />
+                                            <span>{sib.title}</span>
+                                        </button>
+                                    }
+                                })
+                                .collect_view()}
+                        </nav>
+                    }
+                    .into_any()
+                } else {
+                    view! { <span /> }.into_any()
+                }}
+
+                <button
+                    type="button"
+                    class="wh-btn wh-btn-sm"
+                    title="Chia sẻ liên kết trực tiếp"
+                    on:click=move |ev| {
+                        ev.stop_propagation();
+                        ctx.open_share(
+                            title_for_share.clone(),
+                            share_subtitle.clone(),
+                            share_url.clone(),
+                        );
+                    }
+                >
+                    <Icon name="share" size=13 />
+                    <span>"Chia sẻ"</span>
+                </button>
+            </div>
+        </header>
     }
 }
 
@@ -1340,15 +1351,18 @@ pub fn CommandPaletteModal() -> impl IntoView {
         <Show when=move || ctx.cmd_open.get()>
             <div
                 class="wh-overlay"
-                on:click=move |_| ctx.cmd_open.set(false)
                 role="dialog"
                 aria-modal="true"
                 aria-label="Bảng tìm kiếm lệnh nhanh"
             >
                 <div
-                    class="wh-dialog wh-dialog-sm"
-                    on:click=move |ev| ev.stop_propagation()
-                >
+                    class="wh-overlay-backdrop"
+                    on:click=move |ev| {
+                        ev.stop_propagation();
+                        ctx.cmd_open.set(false);
+                    }
+                />
+                <div class="wh-dialog wh-dialog-sm">
                     <div style="display:flex;align-items:center;gap:11px;padding:14px 16px;border-bottom:1.5px solid var(--wh-border-default);background:var(--wh-deep-black);">
                         <span style="color:var(--wh-orange);display:inline-flex;">
                             <Icon name="search" size=17 />
@@ -1398,7 +1412,10 @@ pub fn CommandPaletteModal() -> impl IntoView {
                             type="button"
                             class="wh-kbd"
                             style="cursor:pointer;"
-                            on:click=move |_| ctx.cmd_open.set(false)
+                            on:click=move |ev| {
+                                ev.stop_propagation();
+                                ctx.cmd_open.set(false);
+                            }
                         >
                             "ESC"
                         </button>
@@ -1433,10 +1450,11 @@ pub fn CommandPaletteModal() -> impl IntoView {
                                                         <button
                                                             type="button"
                                                             class="wh-nav-item"
-                                                            attr:data-active=if is_sel { "true" } else { "false" }
+                                                            data-active=if is_sel { "true" } else { "false" }
                                                             style="justify-content:space-between;padding:10px 13px;"
                                                             on:mouseenter=move |_| selected_idx.set(idx)
-                                                            on:click=move |_| {
+                                                            on:click=move |ev| {
+                                                                ev.stop_propagation();
                                                                 query_sig.set(String::new());
                                                                 selected_idx.set(0);
                                                                 ctx.navigate(&action_path);
@@ -1526,7 +1544,8 @@ pub fn ToastViewport() -> impl IntoView {
                                 type="button"
                                 class="wh-btn wh-btn-ghost wh-btn-sm"
                                 style="padding:0 6px;min-height:26px;"
-                                on:click=move |_| {
+                                on:click=move |ev| {
+                                    ev.stop_propagation();
                                     ctx.toasts.update(|list| list.retain(|t| t.id != id));
                                 }
                                 aria-label="Đóng thông báo"

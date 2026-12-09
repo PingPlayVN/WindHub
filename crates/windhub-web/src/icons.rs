@@ -2,13 +2,8 @@
 
 use leptos::prelude::*;
 
-#[component]
-pub fn Icon(
-    #[prop(into)] name: &'static str,
-    #[prop(optional, default = 16)] size: u32,
-    #[prop(optional, into)] class: String,
-) -> impl IntoView {
-    let svg_inner = match name {
+fn resolve_svg_inner(name: &str) -> &'static str {
+    match name {
         "grid" => r#"<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>"#,
         "folder" => r#"<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>"#,
         "terminal" => r#"<polyline points="4 17 10 11 4 5"/><line x1="12" x2="20" y1="19" y2="19"/>"#,
@@ -78,9 +73,17 @@ pub fn Icon(
         "trophy" => r#"<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>"#,
         "lock" => r#"<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>"#,
         "clipboard-paste" => r#"<path d="M15 2H9a1 1 0 0 0-1 1v2c0 .6.4 1 1 1h6c.6 0 1-.4 1-1V3c0-.6-.4-1-1-1Z"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2M16 4h2a2 2 0 0 1 2 2v2M11 14h10"/><path d="m17 10 4 4-4 4"/>"#,
+        "arrow-left" => r#"<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>"#,
         _ => r#"<circle cx="12" cy="12" r="9"/>"#,
-    };
+    }
+}
 
+#[component]
+pub fn Icon(
+    #[prop(into)] name: Signal<&'static str>,
+    #[prop(optional, default = 16)] size: u32,
+    #[prop(optional, into)] class: String,
+) -> impl IntoView {
     view! {
         <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -94,7 +97,7 @@ pub fn Icon(
             stroke-linejoin="round"
             aria-hidden="true"
             class=class
-            inner_html=svg_inner
+            inner_html=move || resolve_svg_inner(name.get())
         />
     }
 }

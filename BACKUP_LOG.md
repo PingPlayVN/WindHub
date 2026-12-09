@@ -70,6 +70,13 @@ D:\Project\repo\node\WindHub_Backups\
 - **Protected Entertainment Verification:** `34/34` files SHA-256 verified (`0` diffs).
 - **Verification Status:** `PASS` (`120/120` Node + WASM parity validation tests, `6/6` Rust workspace tests, `0` lint warnings/errors, live `http://localhost:5173/` 15/15 endpoints & WASM validation verified)
 
+### 7. `CP-V2-INLINE-TOGGLE-FIX`
+- **Timestamp:** `2026-12-09T22:38:00+07:00`
+- **Migration Phase:** Eliminated `tachys` Delegated Event Closure-Drop Crash (`HTMLDivElement.real`), Fixed Leptos 0.7 `data-*` / `aria-*` Toggle & Tab Attributes, Restored Inline Tool/Extension Workspaces (`checkpoints/v2-inline-toggle-fix`)
+- **Active Migration Branch:** `feat/rust-leptos-commercial-migration` (original `main` branch preserved untouched at `ad0b1431334f52adbd4f3c1538a3e671b8ad4555`)
+- **Protected Entertainment Verification:** `34/34` files SHA-256 verified (`0` diffs).
+- **Verification Status:** `PASS` (`120/120` Node + WASM validation tests, `0` lint warnings/errors, live `http://localhost:5173/` WASM binary verified)
+
 ## Safe Rollback Procedure (Zero Destructive Git Commands)
 
 Never execute `git reset --hard`, `git clean -fd`, or `git push --force`.

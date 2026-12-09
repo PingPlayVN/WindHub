@@ -9,7 +9,7 @@ use crate::{
         export_ascii_svg_or_html, ls_get, ls_set, sample_image_to_rgba,
     },
     icons::Icon,
-    shell::{StudioSiblingItem, StudioWindowModal},
+    shell::{InlineSiblingItem, InlineWorkspaceHeader},
     state::AppContext,
 };
 use leptos::{prelude::*, task::spawn_local};
@@ -115,9 +115,9 @@ pub fn ToolsHubPage() -> impl IntoView {
         }
     };
 
-    let siblings: Vec<StudioSiblingItem> = TOOL_CATALOG
+    let siblings: Vec<InlineSiblingItem> = TOOL_CATALOG
         .iter()
-        .map(|t| StudioSiblingItem {
+        .map(|t| InlineSiblingItem {
             id: t.id,
             title: t.title,
             icon: t.icon,
@@ -126,215 +126,230 @@ pub fn ToolsHubPage() -> impl IntoView {
 
     view! {
         <div style="display:flex;flex-direction:column;gap:18px;">
-            {/* Header Banner */}
-            <div
-                class="wh-card wh-stagger"
-                style="--i:0;padding:22px 24px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;border-color:var(--wh-orange-border);"
-            >
-                <div style="max-width:650px;">
-                    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
-                        <span class="wh-badge wh-badge-solid-orange">
-                            <Icon name="zap" size=11 />
-                            <span>"WASM UTILITY SUITE"</span>
-                        </span>
-                        <button
-                            type="button"
-                            class="wh-btn wh-btn-ghost wh-btn-sm"
-                            style="min-height:24px;padding:0 8px;font-size:11px;"
-                            on:click=move |_| ctx.navigate("/extensions")
-                        >
-                            <Icon name="blocks" size=12 />
-                            <span>"Tiện ích mở rộng"</span>
-                            <Icon name="arrow-up-right" size=11 />
-                        </button>
-                    </div>
-                    <h1 style="margin:9px 0 5px;font-family:var(--wh-font-display);font-size:22px;font-weight:800;letter-spacing:-0.025em;">
-                        "Hệ sinh thái Công cụ Kỹ thuật & Đồ họa"
-                    </h1>
-                    <p style="margin:0;color:var(--wh-text-secondary);font-size:13.5px;line-height:1.58;">
-                        "Toàn bộ thuật toán biên dịch mã hex Casio, xử lý điểm ảnh ASCII/Braille và chấm điểm từ vựng vận hành 100% cục bộ trên nhân Rust WebAssembly."
-                    </p>
-                </div>
-
-                <div style="min-width:240px;flex:0 1 280px;">
-                    <input
-                        type="search"
-                        class="wh-input"
-                        placeholder="Tìm nhanh công cụ..."
-                        prop:value=move || search_q.get()
-                        on:input=move |ev| search_q.set(event_target_value(&ev))
-                    />
-                </div>
-            </div>
-
-            {/* Segmented Pill Category Tabs with Counts */}
-            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
-                <div class="wh-tabs" role="tablist" aria-label="Danh mục công cụ">
-                    {[
-                        ("all", "Tất cả (3)"),
-                        ("hardware", "Kỹ thuật (1)"),
-                        ("graphics", "Đồ họa & Ký tự (1)"),
-                        ("language", "Ngôn ngữ (1)"),
-                    ]
-                    .into_iter()
-                    .map(|(id, label)| {
-                        view! {
-                            <button
-                                type="button"
-                                role="tab"
-                                class="wh-tab"
-                                attr:aria-selected=move || if filter_cat.get() == id { "true" } else { "false" }
-                                attr:data-active=move || if filter_cat.get() == id { "true" } else { "false" }
-                                on:click=move |_| filter_cat.set(id.to_string())
-                            >
-                                {label}
-                            </button>
-                        }
-                    })
-                    .collect_view()}
-                </div>
-            </div>
-
-            {/* Tool Cards Grid */}
-            <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(300px, 1fr));gap:14px;">
-                {move || {
-                    let cat = filter_cat.get();
-                    let q = search_q.get().to_lowercase();
-                    TOOL_CATALOG
-                        .iter()
-                        .filter(|t| {
-                            (cat == "all" || t.category == cat)
-                                && (q.is_empty()
-                                    || t.title.to_lowercase().contains(&q)
-                                    || t.subtitle.to_lowercase().contains(&q)
-                                    || t.tags.iter().any(|tg| tg.to_lowercase().contains(&q)))
-                        })
-                        .enumerate()
-                        .map(|(idx, t)| {
-                            let id = t.id;
-                            let title = t.title;
-                            let subtitle = t.subtitle;
-                            let cat_label = t.category_label;
-                            let badge = t.badge;
-                            let runtime = t.runtime_note;
-                            let icon = t.icon;
-                            let tags = t.tags;
-
-                            view! {
-                                <article
-                                    class="wh-card wh-card-interactive wh-stagger"
-                                    style=format!("--i:{};padding:22px;display:flex;flex-direction:column;justify-content:space-between;gap:18px;", idx + 1)
-                                    on:click=move |_| open_workspace(id)
-                                >
-                                    <div style="display:flex;flex-direction:column;gap:13px;">
-                                        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                                            <span class="wh-icon-emblem">
-                                                <Icon name=icon size=19 />
-                                            </span>
-                                            <span class="wh-badge wh-badge-orange">{badge}</span>
-                                        </div>
-
-                                        <div>
-                                            <div class="wh-mono" style="font-size:10.5px;font-weight:700;color:var(--wh-orange);text-transform:uppercase;letter-spacing:0.05em;">
-                                                {cat_label}
-                                            </div>
-                                            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 7px;">
-                                                <h2 style="margin:0;font-size:16.5px;font-weight:800;color:var(--wh-text-primary);">
-                                                    {title}
-                                                </h2>
-                                                <span class="wh-arrow-hint">
-                                                    <Icon name="arrow-up-right" size=16 />
-                                                </span>
-                                            </div>
-                                            <p style="margin:0;font-size:12.5px;color:var(--wh-text-secondary);line-height:1.58;">
-                                                {subtitle}
-                                            </p>
-                                        </div>
-
-                                        <div style="display:flex;flex-wrap:wrap;gap:6px;">
-                                            {tags
-                                                .iter()
-                                                .map(|tg| view! { <span class="wh-badge" style="font-size:10px;">{*tg}</span> })
-                                                .collect_view()}
-                                        </div>
-                                    </div>
-
-                                    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--wh-border-subtle);padding-top:13px;">
-                                        <span class="wh-mono" style="font-size:11px;font-weight:600;color:var(--wh-text-secondary);">
-                                            {runtime}
-                                        </span>
-                                        <div style="display:flex;align-items:center;gap:6px;">
-                                            <button
-                                                type="button"
-                                                class="wh-btn wh-btn-sm"
-                                                style="padding:0 9px;"
-                                                title="Chia sẻ liên kết trực tiếp"
-                                                aria-label="Chia sẻ công cụ"
-                                                on:click=move |ev| {
-                                                    ev.stop_propagation();
-                                                    let url = format!("{}/tools?toolId={}", current_origin(), id);
-                                                    ctx.open_share(title, subtitle, url);
-                                                }
-                                            >
-                                                <Icon name="share" size=13 />
-                                            </button>
-                                            <button
-                                                type="button"
-                                                class="wh-btn wh-btn-primary wh-btn-sm"
-                                                on:click=move |ev| {
-                                                    ev.stop_propagation();
-                                                    open_workspace(id);
-                                                }
-                                            >
-                                                <span>"Mở cửa sổ"</span>
-                                                <Icon name="arrow-up-right" size=13 />
-                                            </button>
-                                        </div>
-                                    </div>
-                                </article>
-                            }
-                        })
-                        .collect_view()
-                }}
-            </div>
-
-            {/* Spatial Studio Floating Window Modal when a tool is active */}
             {move || {
-                let Some(cur_id) = active_tool.get() else {
-                    return view! { <span /> }.into_any();
-                };
-                let meta = TOOL_CATALOG
-                    .iter()
-                    .find(|t| t.id == cur_id)
-                    .unwrap_or(&TOOL_CATALOG[0]);
-                let share_url = format!("{}/tools?toolId={}", current_origin(), meta.id);
-                let sibs = siblings.clone();
+                if let Some(cur_id) = active_tool.get() {
+                    let meta = TOOL_CATALOG
+                        .iter()
+                        .find(|t| t.id == cur_id)
+                        .unwrap_or(&TOOL_CATALOG[0]);
+                    let share_url = format!("{}/tools?toolId={}", current_origin(), meta.id);
+                    let sibs = siblings.clone();
+
+                    return view! {
+                        <div class="wh-page-enter" style="display:flex;flex-direction:column;gap:16px;">
+                            <InlineWorkspaceHeader
+                                item_id=meta.id
+                                title=meta.title
+                                category_label=meta.category_label
+                                badge=meta.badge
+                                icon=meta.icon
+                                back_label="Tất cả công cụ"
+                                share_url=share_url
+                                share_subtitle=meta.subtitle
+                                siblings=sibs
+                                on_select_sibling=Callback::new(move |next_id: &'static str| {
+                                    open_workspace(next_id);
+                                })
+                                on_back=Callback::new(move |_| {
+                                    active_tool.set(None);
+                                    ctx.navigate("/tools");
+                                })
+                            />
+
+                            {match cur_id {
+                                "Casio580Spell" => view! { <CasioSpellWorkspace /> }.into_any(),
+                                "ImageArtStudio" => view! { <ImageArtStudioWorkspace /> }.into_any(),
+                                "VocabularyPractice" => view! { <VocabularyWorkspace /> }.into_any(),
+                                _ => view! { <CasioSpellWorkspace /> }.into_any(),
+                            }}
+                        </div>
+                    }
+                    .into_any();
+                }
 
                 view! {
-                    <StudioWindowModal
-                        item_id=meta.id
-                        title=meta.title
-                        category_label=meta.category_label
-                        badge=meta.badge
-                        icon=meta.icon
-                        share_url=share_url
-                        share_subtitle=meta.subtitle
-                        siblings=sibs
-                        on_select_sibling=Callback::new(move |next_id: &'static str| {
-                            open_workspace(next_id);
-                        })
-                        on_close=Callback::new(move |_| {
-                            active_tool.set(None);
-                            ctx.navigate("/tools");
-                        })
-                    >
-                        {match cur_id {
-                            "Casio580Spell" => view! { <CasioSpellWorkspace /> }.into_any(),
-                            "ImageArtStudio" => view! { <ImageArtStudioWorkspace /> }.into_any(),
-                            "VocabularyPractice" => view! { <VocabularyWorkspace /> }.into_any(),
-                            _ => view! { <CasioSpellWorkspace /> }.into_any(),
-                        }}
-                    </StudioWindowModal>
+                    <div style="display:flex;flex-direction:column;gap:18px;">
+                        {/* Header Banner */}
+                        <div
+                            class="wh-card wh-stagger"
+                            style="--i:0;padding:22px 24px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;border-color:var(--wh-orange-border);"
+                        >
+                            <div style="max-width:650px;">
+                                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+                                    <span class="wh-badge wh-badge-solid-orange">
+                                        <Icon name="zap" size=11 />
+                                        <span>"WASM UTILITY SUITE"</span>
+                                    </span>
+                                    <button
+                                        type="button"
+                                        class="wh-btn wh-btn-ghost wh-btn-sm"
+                                        style="min-height:24px;padding:0 8px;font-size:11px;"
+                                        on:click=move |ev| {
+                                            ev.stop_propagation();
+                                            ctx.navigate("/extensions");
+                                        }
+                                    >
+                                        <Icon name="blocks" size=12 />
+                                        <span>"Tiện ích mở rộng"</span>
+                                        <Icon name="arrow-up-right" size=11 />
+                                    </button>
+                                </div>
+                                <h1 style="margin:9px 0 5px;font-family:var(--wh-font-display);font-size:22px;font-weight:800;letter-spacing:-0.025em;">
+                                    "Hệ sinh thái Công cụ Kỹ thuật & Đồ họa"
+                                </h1>
+                                <p style="margin:0;color:var(--wh-text-secondary);font-size:13.5px;line-height:1.58;">
+                                    "Toàn bộ thuật toán biên dịch mã hex Casio, xử lý điểm ảnh ASCII/Braille và chấm điểm từ vựng vận hành 100% cục bộ trên nhân Rust WebAssembly."
+                                </p>
+                            </div>
+
+                            <div style="min-width:240px;flex:0 1 280px;">
+                                <input
+                                    type="search"
+                                    class="wh-input"
+                                    placeholder="Tìm nhanh công cụ..."
+                                    prop:value=move || search_q.get()
+                                    on:input=move |ev| search_q.set(event_target_value(&ev))
+                                />
+                            </div>
+                        </div>
+
+                        {/* Segmented Pill Category Tabs with Counts */}
+                        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+                            <div class="wh-tabs" role="tablist" aria-label="Danh mục công cụ">
+                                {[
+                                    ("all", "Tất cả (3)"),
+                                    ("hardware", "Kỹ thuật (1)"),
+                                    ("graphics", "Đồ họa & Ký tự (1)"),
+                                    ("language", "Ngôn ngữ (1)"),
+                                ]
+                                .into_iter()
+                                .map(|(id, label)| {
+                                    view! {
+                                        <button
+                                            type="button"
+                                            role="tab"
+                                            class="wh-tab"
+                                            aria-selected=move || if filter_cat.get() == id { "true" } else { "false" }
+                                            data-active=move || if filter_cat.get() == id { "true" } else { "false" }
+                                            on:click=move |_| filter_cat.set(id.to_string())
+                                        >
+                                            {label}
+                                        </button>
+                                    }
+                                })
+                                .collect_view()}
+                            </div>
+                        </div>
+
+                        {/* Tool Cards Grid (Zero nested interactive elements inside <article>) */}
+                        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(300px, 1fr));gap:14px;">
+                            {move || {
+                                let cat = filter_cat.get();
+                                let q = search_q.get().to_lowercase();
+                                TOOL_CATALOG
+                                    .iter()
+                                    .filter(|t| {
+                                        (cat == "all" || t.category == cat)
+                                            && (q.is_empty()
+                                                || t.title.to_lowercase().contains(&q)
+                                                || t.subtitle.to_lowercase().contains(&q)
+                                                || t.tags.iter().any(|tg| tg.to_lowercase().contains(&q)))
+                                    })
+                                    .enumerate()
+                                    .map(|(idx, t)| {
+                                        let id = t.id;
+                                        let title = t.title;
+                                        let subtitle = t.subtitle;
+                                        let cat_label = t.category_label;
+                                        let badge = t.badge;
+                                        let runtime = t.runtime_note;
+                                        let icon = t.icon;
+                                        let tags = t.tags;
+
+                                        view! {
+                                            <article
+                                                class="wh-card wh-card-interactive wh-stagger"
+                                                style=format!("--i:{};padding:22px;display:flex;flex-direction:column;justify-content:space-between;gap:18px;", idx + 1)
+                                            >
+                                                <button
+                                                    type="button"
+                                                    on:click=move |ev| {
+                                                        ev.stop_propagation();
+                                                        open_workspace(id);
+                                                    }
+                                                    style="display:flex;flex-direction:column;gap:13px;background:none;border:none;padding:0;color:inherit;text-align:left;cursor:pointer;width:100%;"
+                                                >
+                                                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;">
+                                                        <span class="wh-icon-emblem">
+                                                            <Icon name=icon size=19 />
+                                                        </span>
+                                                        <span class="wh-badge wh-badge-orange">{badge}</span>
+                                                    </div>
+
+                                                    <div style="width:100%;">
+                                                        <div class="wh-mono" style="font-size:10.5px;font-weight:700;color:var(--wh-orange);text-transform:uppercase;letter-spacing:0.05em;">
+                                                            {cat_label}
+                                                        </div>
+                                                        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 7px;">
+                                                            <h2 style="margin:0;font-size:16.5px;font-weight:800;color:var(--wh-text-primary);">
+                                                                {title}
+                                                            </h2>
+                                                            <span class="wh-arrow-hint">
+                                                                <Icon name="arrow-up-right" size=16 />
+                                                            </span>
+                                                        </div>
+                                                        <p style="margin:0;font-size:12.5px;color:var(--wh-text-secondary);line-height:1.58;">
+                                                            {subtitle}
+                                                        </p>
+                                                    </div>
+
+                                                    <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                                                        {tags
+                                                            .iter()
+                                                            .map(|tg| view! { <span class="wh-badge" style="font-size:10px;">{*tg}</span> })
+                                                            .collect_view()}
+                                                    </div>
+                                                </button>
+
+                                                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--wh-border-subtle);padding-top:13px;">
+                                                    <span class="wh-mono" style="font-size:11px;font-weight:600;color:var(--wh-text-secondary);">
+                                                        {runtime}
+                                                    </span>
+                                                    <div style="display:flex;align-items:center;gap:6px;">
+                                                        <button
+                                                            type="button"
+                                                            class="wh-btn wh-btn-sm"
+                                                            style="padding:0 9px;"
+                                                            title="Chia sẻ liên kết trực tiếp"
+                                                            aria-label="Chia sẻ công cụ"
+                                                            on:click=move |ev| {
+                                                                ev.stop_propagation();
+                                                                let url = format!("{}/tools?toolId={}", current_origin(), id);
+                                                                ctx.open_share(title, subtitle, url);
+                                                            }
+                                                        >
+                                                            <Icon name="share" size=13 />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            class="wh-btn wh-btn-primary wh-btn-sm"
+                                                            on:click=move |ev| {
+                                                                ev.stop_propagation();
+                                                                open_workspace(id);
+                                                            }
+                                                        >
+                                                            <span>"Mở công cụ"</span>
+                                                            <Icon name="arrow-up-right" size=13 />
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </article>
+                                        }
+                                    })
+                                    .collect_view()
+                            }}
+                        </div>
+                    </div>
                 }
                 .into_any()
             }}
@@ -468,7 +483,7 @@ fn CasioSpellWorkspace() -> impl IntoView {
                         <button
                             type="button"
                             class="wh-tab"
-                            attr:data-active=move || if mode.get() == "var" { "true" } else { "false" }
+                            data-active=move || if mode.get() == "var" { "true" } else { "false" }
                             on:click=move |_| {
                                 mode.set("var".to_string());
                                 copied_flash.set(false);
@@ -479,7 +494,7 @@ fn CasioSpellWorkspace() -> impl IntoView {
                         <button
                             type="button"
                             class="wh-tab"
-                            attr:data-active=move || if mode.get() == "inj" { "true" } else { "false" }
+                            data-active=move || if mode.get() == "inj" { "true" } else { "false" }
                             on:click=move |_| {
                                 mode.set("inj".to_string());
                                 copied_flash.set(false);
@@ -490,7 +505,7 @@ fn CasioSpellWorkspace() -> impl IntoView {
                         <button
                             type="button"
                             class="wh-tab"
-                            attr:data-active=move || if mode.get() == "snake" { "true" } else { "false" }
+                            data-active=move || if mode.get() == "snake" { "true" } else { "false" }
                             on:click=move |_| {
                                 mode.set("snake".to_string());
                                 copied_flash.set(false);
@@ -800,7 +815,7 @@ fn CasioSpellWorkspace() -> impl IntoView {
                                 ctx.toast("success", "Đã sao chép toàn bộ hướng dẫn mã máy Casio!");
                             }
                         >
-                            <Icon name=if copied_flash.get() { "check" } else { "copy" } size=14 />
+                            <Icon name=Signal::derive(move || if copied_flash.get() { "check" } else { "copy" }) size=14 />
                             <span>{move || if copied_flash.get() { "Đã sao chép toàn bộ!" } else { "Sao chép toàn bộ lệnh" }}</span>
                         </button>
                     </Show>
@@ -899,7 +914,7 @@ fn CasioSpellWorkspace() -> impl IntoView {
                                         <button
                                             type="button"
                                             class="wh-tab"
-                                            attr:data-active=move || if output_tab.get() == tid { "true" } else { "false" }
+                                            data-active=move || if output_tab.get() == tid { "true" } else { "false" }
                                             on:click=move |_| output_tab.set(tid.to_string())
                                         >
                                             {lbl}
@@ -1226,7 +1241,7 @@ fn ImageArtStudioWorkspace() -> impl IntoView {
                                 type="button"
                                 class="wh-tab"
                                 style="min-height:27px;padding:0 10px;font-size:11.5px;"
-                                attr:data-active=move || if stage_view.get() == "result" { "true" } else { "false" }
+                                data-active=move || if stage_view.get() == "result" { "true" } else { "false" }
                                 on:click=move |_| stage_view.set("result".to_string())
                             >
                                 "Kết quả ASCII"
@@ -1235,7 +1250,7 @@ fn ImageArtStudioWorkspace() -> impl IntoView {
                                 type="button"
                                 class="wh-tab"
                                 style="min-height:27px;padding:0 10px;font-size:11.5px;"
-                                attr:data-active=move || if stage_view.get() == "split" { "true" } else { "false" }
+                                data-active=move || if stage_view.get() == "split" { "true" } else { "false" }
                                 on:click=move |_| stage_view.set("split".to_string())
                             >
                                 "Song song ảnh gốc"
@@ -1257,7 +1272,7 @@ fn ImageArtStudioWorkspace() -> impl IntoView {
                             }
                         }
                     >
-                        <Icon name=if copied_txt.get() { "check" } else { "copy" } size=13 />
+                        <Icon name=Signal::derive(move || if copied_txt.get() { "check" } else { "copy" }) size=13 />
                         <span>{move || if copied_txt.get() { "Đã Copy" } else { "Copy" }}</span>
                     </button>
 
@@ -1479,10 +1494,10 @@ fn ImageArtStudioWorkspace() -> impl IntoView {
                             <button
                                 type="button"
                                 role="switch"
-                                class="wh-switch"
+                                class=move || if live_color_preview.get() { "wh-switch is-checked" } else { "wh-switch" }
                                 aria-label="Hiển thị màu RGB trực tiếp"
-                                attr:aria-checked=move || if live_color_preview.get() { "true" } else { "false" }
-                                attr:data-checked=move || if live_color_preview.get() { "true" } else { "false" }
+                                aria-checked=move || if live_color_preview.get() { "true" } else { "false" }
+                                data-checked=move || if live_color_preview.get() { "true" } else { "false" }
                                 on:click=move |_| live_color_preview.update(|v| *v = !*v)
                             >
                                 <span class="wh-switch-thumb" />
@@ -1494,10 +1509,10 @@ fn ImageArtStudioWorkspace() -> impl IntoView {
                             <button
                                 type="button"
                                 role="switch"
-                                class="wh-switch"
+                                class=move || if invert.get() { "wh-switch is-checked" } else { "wh-switch" }
                                 aria-label="Đảo chiều sáng tối"
-                                attr:aria-checked=move || if invert.get() { "true" } else { "false" }
-                                attr:data-checked=move || if invert.get() { "true" } else { "false" }
+                                aria-checked=move || if invert.get() { "true" } else { "false" }
+                                data-checked=move || if invert.get() { "true" } else { "false" }
                                 on:click=move |_| invert.update(|v| *v = !*v)
                             >
                                 <span class="wh-switch-thumb" />
@@ -1509,10 +1524,10 @@ fn ImageArtStudioWorkspace() -> impl IntoView {
                             <button
                                 type="button"
                                 role="switch"
-                                class="wh-switch"
+                                class=move || if colorize.get() { "wh-switch is-checked" } else { "wh-switch" }
                                 aria-label="Giữ màu gốc khi xuất"
-                                attr:aria-checked=move || if colorize.get() { "true" } else { "false" }
-                                attr:data-checked=move || if colorize.get() { "true" } else { "false" }
+                                aria-checked=move || if colorize.get() { "true" } else { "false" }
+                                data-checked=move || if colorize.get() { "true" } else { "false" }
                                 on:click=move |_| colorize.update(|v| *v = !*v)
                             >
                                 <span class="wh-switch-thumb" />
@@ -1915,7 +1930,7 @@ fn VocabularyWorkspace() -> impl IntoView {
                             <button
                                 type="button"
                                 class="wh-tab"
-                                attr:data-active=move || if tab.get() == k { "true" } else { "false" }
+                                data-active=move || if tab.get() == k { "true" } else { "false" }
                                 on:click=move |_| tab.set(k.to_string())
                             >
                                 {label}
@@ -2126,8 +2141,9 @@ fn VocabularyWorkspace() -> impl IntoView {
                                 <button
                                     type="button"
                                     role="switch"
-                                    class="wh-switch"
-                                    attr:data-checked=move || if bulk_vi_first.get() { "true" } else { "false" }
+                                    class=move || if bulk_vi_first.get() { "wh-switch is-checked" } else { "wh-switch" }
+                                    aria-checked=move || if bulk_vi_first.get() { "true" } else { "false" }
+                                    data-checked=move || if bulk_vi_first.get() { "true" } else { "false" }
                                     on:click=move |_| bulk_vi_first.update(|v| *v = !*v)
                                 >
                                     <span class="wh-switch-thumb" />
@@ -2177,7 +2193,7 @@ fn VocabularyWorkspace() -> impl IntoView {
                             />
                             <div style="display:flex;gap:6px;">
                                 <button type="submit" class="wh-btn wh-btn-primary" style="flex:1;">
-                                    <Icon name=if editing_word_id.get().is_some() { "check" } else { "plus" } size=14 />
+                                    <Icon name=Signal::derive(move || if editing_word_id.get().is_some() { "check" } else { "plus" }) size=14 />
                                     <span>{move || if editing_word_id.get().is_some() { "Cập nhật từ" } else { "Thêm từ mới" }}</span>
                                 </button>
                                 <Show when=move || editing_word_id.get().is_some()>
@@ -2433,7 +2449,7 @@ fn VocabularyWorkspace() -> impl IntoView {
                                                 }
                                             }
                                         >
-                                            <Icon name=if feedback_kind.get() == "correct" { "sparkles" } else { "alert-circle" } size=15 />
+                                            <Icon name=Signal::derive(move || if feedback_kind.get() == "correct" { "sparkles" } else { "alert-circle" }) size=15 />
                                             <span>{move || feedback.get()}</span>
                                         </div>
                                     </Show>
