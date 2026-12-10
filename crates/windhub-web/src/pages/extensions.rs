@@ -892,7 +892,6 @@ fn LocketStreakWorkspace() -> impl IntoView {
         });
     };
 
-    let display_origin = site_origin.clone();
     let display_host = site_origin
         .trim_start_matches("https://")
         .trim_start_matches("http://")
