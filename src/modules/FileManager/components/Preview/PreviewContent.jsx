@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ExternalLink, FileText, Maximize2, Music } from 'lucide-react';
+import { ExternalLink, FileText, Lock, Maximize2, Music, Unlock } from 'lucide-react';
 import { PDFViewer } from '@embedpdf/react-pdf-viewer';
 import mammoth from 'mammoth';
 import * as XLSX from 'xlsx';
@@ -140,13 +140,21 @@ const GDRIVE_MIN_LANDSCAPE_H = 560;
 function GoogleDriveFrame({
   url,
   isLocked,
+  isVideo = false,
   title = 'Google Drive Preview',
   isImmersive = false,
   onToggleFullscreen,
 }) {
   const hostRef = useRef(null);
+  const iframeRef = useRef(null);
+  const shieldHintTimerRef = useRef(null);
   const [stageSize, setStageSize] = useState({ w: 0, h: 0 });
   const [isMobileTouch] = useState(() => isCoarseMobileDevice());
+  const [screenGuardEnabled, setScreenGuardEnabled] = useState(true);
+  const [playedUrl, setPlayedUrl] = useState(null);
+  const [showShieldHint, setShowShieldHint] = useState(false);
+
+  const hasStartedPlayback = playedUrl === url;
 
   useEffect(() => {
     const el = hostRef.current;
@@ -175,25 +183,76 @@ function GoogleDriveFrame({
     };
   }, []);
 
+  // Detect the initial tap on Google Drive's center Play (▶) triangle via cross-origin iframe focus transfer,
+  // then automatically arm the upper-screen Touch Guard 900ms later so subsequent taps on the movie frame do NOT pause.
+  useEffect(() => {
+    if (!isVideo || hasStartedPlayback) return undefined;
+    let armTimer = null;
+
+    const handleWindowBlur = () => {
+      if (document.activeElement && document.activeElement === iframeRef.current) {
+        armTimer = window.setTimeout(() => {
+          setPlayedUrl(url);
+        }, 900);
+      }
+    };
+
+    window.addEventListener('blur', handleWindowBlur);
+    return () => {
+      if (armTimer) clearTimeout(armTimer);
+      window.removeEventListener('blur', handleWindowBlur);
+    };
+  }, [hasStartedPlayback, isVideo, url]);
+
+  useEffect(() => {
+    return () => {
+      if (shieldHintTimerRef.current) clearTimeout(shieldHintTimerRef.current);
+    };
+  }, []);
+
   // Apply virtual desktop scaling whenever in landscape (w > h) and height < 560px or width < 1040px
   const isLandscapeBox = stageSize.w > stageSize.h && stageSize.w > 0 && stageSize.h > 0;
   const needsDesktopScale =
     isLandscapeBox && (stageSize.h < GDRIVE_MIN_LANDSCAPE_H || stageSize.w < GDRIVE_MIN_LANDSCAPE_W);
 
+  const activeScale = needsDesktopScale
+    ? Math.min(1, stageSize.w / GDRIVE_MIN_LANDSCAPE_W, stageSize.h / GDRIVE_MIN_LANDSCAPE_H)
+    : 1;
+
   let iframeStyle;
   if (needsDesktopScale) {
-    const scale = Math.min(1, stageSize.w / GDRIVE_MIN_LANDSCAPE_W, stageSize.h / GDRIVE_MIN_LANDSCAPE_H);
     iframeStyle = {
-      width: `${Math.ceil(stageSize.w / scale)}px`,
-      height: `${Math.ceil(stageSize.h / scale)}px`,
-      transform: `scale(${scale})`,
+      width: `${Math.ceil(stageSize.w / activeScale)}px`,
+      height: `${Math.ceil(stageSize.h / activeScale)}px`,
+      transform: `scale(${activeScale})`,
       transformOrigin: '0 0',
     };
   }
 
+  // Keep the bottom control bar strip (seekbar + Play/Pause ▶/|| button + 10s + settings) uncovered
+  // while shielding the entire upper ~78-80% movie canvas from accidental pause taps.
+  const openBottomControlStripPx = needsDesktopScale
+    ? Math.max(78, Math.round(122 * activeScale))
+    : isMobileTouch
+      ? 96
+      : 112;
+
+  const isShieldArmed = Boolean(isVideo && screenGuardEnabled && hasStartedPlayback);
+
+  const handleBlockedScreenTap = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setShowShieldHint(true);
+    if (shieldHintTimerRef.current) clearTimeout(shieldHintTimerRef.current);
+    shieldHintTimerRef.current = window.setTimeout(() => {
+      setShowShieldHint(false);
+    }, 1500);
+  };
+
   return (
     <div ref={hostRef} className="relative h-full w-full overflow-hidden bg-black">
       <iframe
+        ref={iframeRef}
         src={url}
         allowFullScreen={!isMobileTouch}
         allow={
@@ -210,18 +269,75 @@ function GoogleDriveFrame({
         }
       />
       {isLocked && <div aria-hidden="true" className="absolute right-0 top-0 z-10 h-14 w-14 bg-transparent" />}
-      {isMobileTouch && onToggleFullscreen && !isImmersive && (
-        <button
-          type="button"
-          onClick={onToggleFullscreen}
-          title="Toàn màn hình xoay ngang"
-          aria-label="Toàn màn hình xoay ngang"
-          className="absolute top-2.5 left-2.5 z-20 inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-black/75 px-3 py-1.5 text-[11px] font-semibold text-white/95 shadow-lg backdrop-blur-md active:scale-95 cursor-pointer"
-        >
-          <Maximize2 size={13} />
-          <span>Toàn màn hình ngang</span>
-        </button>
+
+      {/* Anti-Accidental-Pause Screen Shield: blocks taps on the video frame from pausing, leaving bottom Play/Pause ▶/|| bar active */}
+      {isShieldArmed && (
+        <div
+          aria-hidden="true"
+          onClick={handleBlockedScreenTap}
+          style={{ bottom: `${openBottomControlStripPx}px` }}
+          className="wh-video-touch-guard absolute inset-x-0 top-0 z-15 bg-transparent select-none"
+        />
       )}
+
+      {showShieldHint && isShieldArmed && (
+        <div className="pointer-events-none absolute top-14 left-1/2 z-25 -translate-x-1/2 rounded-full border border-white/15 bg-black/75 px-3.5 py-1.5 text-[11px] font-medium whitespace-nowrap text-white/90 shadow-lg backdrop-blur-md">
+          Nhấn nút ▶ / || ở thanh dưới để Tạm dừng
+        </div>
+      )}
+
+      {/* Top-Left Utility Pills (Fullscreen & Screen Touch-Guard Toggle) */}
+      <div
+        style={{
+          left: isImmersive
+            ? 'calc(max(0.65rem, env(safe-area-inset-left, 0px)) + 5.25rem)'
+            : '0.625rem',
+          top: isImmersive ? 'max(0.65rem, env(safe-area-inset-top, 0px))' : '0.625rem',
+        }}
+        className="absolute z-20 flex items-center gap-1.5"
+      >
+        {isMobileTouch && onToggleFullscreen && !isImmersive && (
+          <button
+            type="button"
+            onClick={onToggleFullscreen}
+            title="Toàn màn hình xoay ngang"
+            aria-label="Toàn màn hình xoay ngang"
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-black/75 px-3 py-1.5 text-[11px] font-semibold text-white/95 shadow-lg backdrop-blur-md active:scale-95 cursor-pointer"
+          >
+            <Maximize2 size={13} />
+            <span>Toàn màn hình ngang</span>
+          </button>
+        )}
+
+        {isVideo && (
+          <button
+            type="button"
+            onClick={() => {
+              if (!hasStartedPlayback) {
+                setPlayedUrl(url);
+                setScreenGuardEnabled(true);
+              } else {
+                setScreenGuardEnabled((prev) => !prev);
+              }
+              setShowShieldHint(false);
+            }}
+            title={
+              screenGuardEnabled
+                ? 'Đang chặn chạm màn hình gây Pause (Bấm để mở chạm tự do khi chỉnh ⚙️ Cài đặt)'
+                : 'Bật lại chặn chạm màn hình gây Pause'
+            }
+            aria-label="Khóa chạm màn hình video"
+            className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[11px] font-semibold shadow-lg backdrop-blur-md active:scale-95 cursor-pointer transition-colors ${
+              screenGuardEnabled
+                ? 'border-[#ff6a00]/55 bg-black/70 text-white/95'
+                : 'border-white/20 bg-black/60 text-zinc-300'
+            }`}
+          >
+            {screenGuardEnabled ? <Lock size={12} className="text-[#ff6a00]" /> : <Unlock size={12} />}
+            <span>{screenGuardEnabled ? 'Khóa chạm' : 'Mở chạm'}</span>
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -249,6 +365,7 @@ export default function PreviewContent({
           <GoogleDriveFrame
             url={url}
             isLocked={isLocked}
+            isVideo={type === 'video'}
             isImmersive={isImmersive}
             onToggleFullscreen={type === 'video' ? onToggleFullscreen : undefined}
           />
@@ -257,7 +374,7 @@ export default function PreviewContent({
     );
   }
   if (type === 'image') return mediaError ? <UnavailablePreview url={url} isLocked={isLocked} message="Không thể tải hình ảnh." /> : <img key={url} src={url} alt={name} onError={() => setMediaError(true)} className="max-h-[75vh] max-w-full rounded-xl object-contain shadow-[0_0_30px_rgba(0,0,0,0.5)]" />;
-  if (type === 'video') return mediaError ? <UnavailablePreview url={url} isLocked={isLocked} message="Không thể tải video." /> : <video src={url} controls autoPlay playsInline crossOrigin="anonymous" onError={() => setMediaError(true)} onLoadedData={(event) => { if (!previewFile.thumbnailUrl) { const video = event.target; setTimeout(() => { try { const canvas = document.createElement('canvas'); canvas.width = 320; canvas.height = (video.videoHeight / video.videoWidth) * 320; canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height); canvas.toBlob((blob) => { if (blob) generateAndSaveVideoThumbnail(previewFile.id, blob); }, 'image/jpeg', 0.7); } catch { console.log('Lỗi tạo thumbnail nội bộ'); } }, 1000); } }} className={isImmersive ? 'h-full max-h-none w-full bg-black object-contain outline-none' : 'max-h-[75vh] w-full rounded-xl bg-black outline-none'} />;
+  if (type === 'video') return mediaError ? <UnavailablePreview url={url} isLocked={isLocked} message="Không thể tải video." /> : <video src={url} controls autoPlay playsInline crossOrigin="anonymous" onClick={(event) => { const rect = event.currentTarget.getBoundingClientRect(); if (event.clientY < rect.bottom - 58) event.preventDefault(); }} onError={() => setMediaError(true)} onLoadedData={(event) => { if (!previewFile.thumbnailUrl) { const video = event.target; setTimeout(() => { try { const canvas = document.createElement('canvas'); canvas.width = 320; canvas.height = (video.videoHeight / video.videoWidth) * 320; canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height); canvas.toBlob((blob) => { if (blob) generateAndSaveVideoThumbnail(previewFile.id, blob); }, 'image/jpeg', 0.7); } catch { console.log('Lỗi tạo thumbnail nội bộ'); } }, 1000); } }} className={isImmersive ? 'h-full max-h-none w-full bg-black object-contain outline-none' : 'max-h-[75vh] w-full rounded-xl bg-black outline-none'} />;
   if (type === 'audio') return <div className="flex w-full max-w-md flex-col items-center justify-center rounded-2xl border border-white/5 bg-[#111] p-12 shadow-2xl"><div className="mb-8 flex h-24 w-24 items-center justify-center rounded-full bg-primary-500/20 text-primary-500"><Music size={48} /></div><audio src={url} controls autoPlay className="w-full" /></div>;
 
   const extension = url.split('?')[0].split('.').pop()?.toLowerCase() || '';

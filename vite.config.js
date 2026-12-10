@@ -36,7 +36,7 @@ function offlineAppPlugin() {
       ])];
 
       const workerSource = [
-        'const CACHE_NAME = "windhub-shell-v9";',
+        'const CACHE_NAME = "windhub-shell-v10";',
         'const WINDTANK_CACHE = "windhub-windtank-v1";',
         `const PRECACHE_URLS = ${JSON.stringify(precacheUrls)};`,
         'self.addEventListener("install", (event) => {',

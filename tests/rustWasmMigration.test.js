@@ -154,7 +154,7 @@ test('V2 Pure Black x Vibrant Orange Design System & Playful Motion tokens are p
   const swPath = path.resolve(ROOT, 'dist', 'sw.js');
   if (existsSync(swPath)) {
     const swText = readFileSync(swPath, 'utf8');
-    assert.equal(swText.includes('windhub-shell-v9'), true);
+    assert.equal(swText.includes('windhub-shell-v10'), true);
     assert.equal(swText.includes('wasm'), true, 'Service Worker must cache .wasm assets');
     const distAssets = readdirSync(path.resolve(ROOT, 'dist', 'assets'));
     assert.equal(
@@ -235,7 +235,7 @@ test('FileManager (/files) preserves native mobile touch scrolling without overs
   );
 });
 
-test('Google Drive video preview clears parent transform & resyncs iframe layout on mobile fullscreen/landscape rotation', () => {
+test('Google Drive video preview clears parent transform, scales virtual desktop viewport & guards screen taps from accidental pause', () => {
   const previewModalJsx = readFileSync(
     path.resolve(ROOT, 'src', 'modules', 'FileManager', 'components', 'FileModals', 'PreviewModal.jsx'),
     'utf8',
@@ -264,6 +264,11 @@ test('Google Drive video preview clears parent transform & resyncs iframe layout
     previewContentJsx.includes('ResizeObserver'),
     true,
     'GoogleDriveFrame must observe stage dimensions to scale Drive iframe cleanly across orientation changes',
+  );
+  assert.equal(
+    previewContentJsx.includes('wh-video-touch-guard'),
+    true,
+    'GoogleDriveFrame must shield the main video canvas from accidental pause taps while leaving the bottom Play/Pause bar active',
   );
 });
 
