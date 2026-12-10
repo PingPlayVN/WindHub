@@ -43,7 +43,12 @@ export default function PreviewModal({
   const [isMobileLandscape, setIsMobileLandscape] = useState(() => checkMobileLandscapeViewport());
 
   const isCinemaMode = Boolean(previewFile && cinemaFileId === previewFile.id);
-  const isVideoPreview = previewFile?.type === 'video';
+  const isGDrivePreview = Boolean(
+    previewFile?.url &&
+      (previewFile.url.includes('drive.google.com') || previewFile.url.includes('docs.google.com')),
+  );
+  const isVideoPreview =
+    previewFile?.type === 'video' || (isGDrivePreview && previewFile?.type !== 'image');
   const isImmersive = Boolean(isCinemaMode || (isVideoPreview && isMobileLandscape));
 
   const exitNativeFullscreenSafe = useCallback(async () => {
@@ -264,6 +269,7 @@ export default function PreviewModal({
                 viewerEngine={viewerEngine}
                 setViewerEngine={setViewerEngine}
                 isImmersive={isImmersive}
+                onToggleFullscreen={toggleCinemaFullscreen}
               />
             </div>
           </motion.section>

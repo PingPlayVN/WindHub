@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { ExternalLink, FileText, Music } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ExternalLink, FileText, Maximize2, Music } from 'lucide-react';
 import { PDFViewer } from '@embedpdf/react-pdf-viewer';
 import mammoth from 'mammoth';
 import * as XLSX from 'xlsx';
@@ -124,60 +124,115 @@ function LocalDocumentViewer({ url, extension }) {
   return <LocalTextViewer key={url} url={url} />;
 }
 
-function GoogleDriveFrame({ url, isLocked, title = 'Google Drive Preview' }) {
-  const [nudgeTick, setNudgeTick] = useState(false);
+function isCoarseMobileDevice() {
+  if (typeof window === 'undefined') return false;
+  const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+  const smallSide = Math.min(window.screen?.width || 9999, window.screen?.height || 9999) <= 600;
+  return coarse || smallSide;
+}
+
+// Minimum virtual CSS viewport fed to Google Drive's /preview iframe in landscape/fullscreen
+// so Google's internal Material 3 player NEVER hits its broken < 960x480 mobile breakpoint
+// (which pushes the seekbar to top:0 and stacks oversized control pills).
+const GDRIVE_MIN_LANDSCAPE_W = 1040;
+const GDRIVE_MIN_LANDSCAPE_H = 560;
+
+function GoogleDriveFrame({
+  url,
+  isLocked,
+  title = 'Google Drive Preview',
+  isImmersive = false,
+  onToggleFullscreen,
+}) {
+  const hostRef = useRef(null);
+  const [stageSize, setStageSize] = useState({ w: 0, h: 0 });
+  const [isMobileTouch] = useState(() => isCoarseMobileDevice());
 
   useEffect(() => {
-    const timers = [];
-    const triggerReflowSync = () => {
-      while (timers.length) clearTimeout(timers.pop());
-      // Nudge iframe box by 0.5px after mobile status/gesture bars finish hiding on rotation/fullscreen
-      // so Google Drive's cross-origin Material 3 player recalculates its landscape control bar cleanly
-      // without reloading or interrupting video playback.
-      for (const delayMs of [70, 220, 440]) {
-        timers.push(
-          window.setTimeout(() => {
-            setNudgeTick(true);
-            requestAnimationFrame(() => {
-              requestAnimationFrame(() => setNudgeTick(false));
-            });
-          }, delayMs),
-        );
-      }
+    const el = hostRef.current;
+    if (!el) return undefined;
+
+    const measure = () => {
+      const rect = el.getBoundingClientRect();
+      const nextW = Math.round(rect.width);
+      const nextH = Math.round(rect.height);
+      setStageSize((prev) => (prev.w === nextW && prev.h === nextH ? prev : { w: nextW, h: nextH }));
     };
 
-    window.addEventListener('orientationchange', triggerReflowSync);
-    document.addEventListener('fullscreenchange', triggerReflowSync);
-    document.addEventListener('webkitfullscreenchange', triggerReflowSync);
-    window.visualViewport?.addEventListener('resize', triggerReflowSync);
-    screen.orientation?.addEventListener?.('change', triggerReflowSync);
+    measure();
+    let ro;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(measure);
+      ro.observe(el);
+    }
+    window.addEventListener('orientationchange', measure);
+    window.visualViewport?.addEventListener('resize', measure);
 
     return () => {
-      while (timers.length) clearTimeout(timers.pop());
-      window.removeEventListener('orientationchange', triggerReflowSync);
-      document.removeEventListener('fullscreenchange', triggerReflowSync);
-      document.removeEventListener('webkitfullscreenchange', triggerReflowSync);
-      window.visualViewport?.removeEventListener('resize', triggerReflowSync);
-      screen.orientation?.removeEventListener?.('change', triggerReflowSync);
+      ro?.disconnect();
+      window.removeEventListener('orientationchange', measure);
+      window.visualViewport?.removeEventListener('resize', measure);
     };
   }, []);
 
+  // Apply virtual desktop scaling whenever in landscape (w > h) and height < 560px or width < 1040px
+  const isLandscapeBox = stageSize.w > stageSize.h && stageSize.w > 0 && stageSize.h > 0;
+  const needsDesktopScale =
+    isLandscapeBox && (stageSize.h < GDRIVE_MIN_LANDSCAPE_H || stageSize.w < GDRIVE_MIN_LANDSCAPE_W);
+
+  let iframeStyle;
+  if (needsDesktopScale) {
+    const scale = Math.min(1, stageSize.w / GDRIVE_MIN_LANDSCAPE_W, stageSize.h / GDRIVE_MIN_LANDSCAPE_H);
+    iframeStyle = {
+      width: `${Math.ceil(stageSize.w / scale)}px`,
+      height: `${Math.ceil(stageSize.h / scale)}px`,
+      transform: `scale(${scale})`,
+      transformOrigin: '0 0',
+    };
+  }
+
   return (
-    <>
+    <div ref={hostRef} className="relative h-full w-full overflow-hidden bg-black">
       <iframe
         src={url}
-        allowFullScreen
-        allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
+        allowFullScreen={!isMobileTouch}
+        allow={
+          isMobileTouch
+            ? 'autoplay; picture-in-picture; encrypted-media'
+            : 'autoplay; fullscreen; picture-in-picture; encrypted-media'
+        }
         title={title}
-        style={nudgeTick ? { width: 'calc(100% - 1px)' } : undefined}
-        className="wh-gdrive-iframe absolute inset-0 h-full w-full border-0 bg-[#f9fafb] dark:bg-black"
+        style={iframeStyle}
+        className={
+          needsDesktopScale
+            ? 'wh-gdrive-iframe absolute top-0 left-0 border-0 bg-black'
+            : 'wh-gdrive-iframe absolute inset-0 h-full w-full border-0 bg-[#f9fafb] dark:bg-black'
+        }
       />
       {isLocked && <div aria-hidden="true" className="absolute right-0 top-0 z-10 h-14 w-14 bg-transparent" />}
-    </>
+      {isMobileTouch && onToggleFullscreen && !isImmersive && (
+        <button
+          type="button"
+          onClick={onToggleFullscreen}
+          title="Toàn màn hình xoay ngang"
+          aria-label="Toàn màn hình xoay ngang"
+          className="absolute top-2.5 left-2.5 z-20 inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-black/75 px-3 py-1.5 text-[11px] font-semibold text-white/95 shadow-lg backdrop-blur-md active:scale-95 cursor-pointer"
+        >
+          <Maximize2 size={13} />
+          <span>Toàn màn hình ngang</span>
+        </button>
+      )}
+    </div>
   );
 }
 
-export default function PreviewContent({ previewFile, viewerEngine, setViewerEngine, isImmersive = false }) {
+export default function PreviewContent({
+  previewFile,
+  viewerEngine,
+  setViewerEngine,
+  isImmersive = false,
+  onToggleFullscreen,
+}) {
   const [mediaError, setMediaError] = useState(false);
   const { type, url, name, isLocked } = previewFile;
   const isGDrive = url.includes('drive.google.com') || url.includes('docs.google.com');
@@ -191,7 +246,12 @@ export default function PreviewContent({ previewFile, viewerEngine, setViewerEng
             isImmersive ? 'rounded-none border-0' : 'rounded-xl border border-white/10 shadow-inner'
           }`}
         >
-          <GoogleDriveFrame url={url} isLocked={isLocked} />
+          <GoogleDriveFrame
+            url={url}
+            isLocked={isLocked}
+            isImmersive={isImmersive}
+            onToggleFullscreen={type === 'video' ? onToggleFullscreen : undefined}
+          />
         </div>
       </div>
     );
@@ -206,5 +266,35 @@ export default function PreviewContent({ previewFile, viewerEngine, setViewerEng
   const localName = extension === 'docx' ? 'Trình xem DOCX' : ['xlsx', 'xls', 'csv'].includes(extension) ? 'Bảng tính Excel' : extension === 'pptx' ? 'Slide Trình chiếu' : extension === 'pdf' ? 'PDF Viewer' : 'Trình xem Nội bộ';
   const frameUrl = activeEngine === 'google' ? `https://docs.google.com/viewer?url=${encodeURIComponent(url)}&embedded=true` : `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(url)}`;
 
-  return <div className="flex h-full w-full flex-col p-4 sm:p-5"><div className="mb-3 flex shrink-0 flex-wrap justify-end gap-2">{isGDrive ? <button type="button" className="rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-medium text-white shadow-lg shadow-primary-600/30">Google Drive Preview</button> : <>{locallySupported && <button type="button" onClick={() => setViewerEngine('local')} className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${activeEngine === 'local' ? 'bg-primary-600 text-white shadow-lg shadow-primary-600/30' : 'bg-slate-800 text-slate-400 hover:text-white'}`}>{localName}</button>}<button type="button" onClick={() => setViewerEngine('microsoft')} className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${activeEngine === 'microsoft' ? 'bg-primary-600 text-white shadow-lg shadow-primary-600/30' : 'bg-slate-800 text-slate-400 hover:text-white'}`}>Microsoft Viewer</button><button type="button" onClick={() => setViewerEngine('google')} className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${activeEngine === 'google' ? 'bg-primary-600 text-white shadow-lg shadow-primary-600/30' : 'bg-slate-800 text-slate-400 hover:text-white'}`}>Google Viewer</button></>}</div><div className="relative min-h-0 w-full flex-1 overflow-auto rounded-xl border border-white/5 bg-[#0a0a0a] shadow-inner">{activeEngine === 'gdrive' ? <GoogleDriveFrame url={url} isLocked={isLocked} /> : activeEngine === 'local' && locallySupported ? <LocalDocumentViewer url={url} extension={extension} /> : <iframe key={`${activeEngine}-${url}`} src={frameUrl} className="h-full w-full border-0 bg-white" title="Xem trước tài liệu" />}</div></div>;
+  return (
+    <div className={isImmersive ? 'flex h-full w-full flex-col p-0' : 'flex h-full w-full flex-col p-4 sm:p-5'}>
+      {!isImmersive && (
+        <div className="mb-3 flex shrink-0 flex-wrap justify-end gap-2">
+          {isGDrive ? (
+            <button type="button" className="rounded-lg bg-primary-600 px-3 py-1.5 text-xs font-medium text-white shadow-lg shadow-primary-600/30">Google Drive Preview</button>
+          ) : (
+            <>
+              {locallySupported && <button type="button" onClick={() => setViewerEngine('local')} className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${activeEngine === 'local' ? 'bg-primary-600 text-white shadow-lg shadow-primary-600/30' : 'bg-slate-800 text-slate-400 hover:text-white'}`}>{localName}</button>}
+              <button type="button" onClick={() => setViewerEngine('microsoft')} className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${activeEngine === 'microsoft' ? 'bg-primary-600 text-white shadow-lg shadow-primary-600/30' : 'bg-slate-800 text-slate-400 hover:text-white'}`}>Microsoft Viewer</button>
+              <button type="button" onClick={() => setViewerEngine('google')} className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${activeEngine === 'google' ? 'bg-primary-600 text-white shadow-lg shadow-primary-600/30' : 'bg-slate-800 text-slate-400 hover:text-white'}`}>Google Viewer</button>
+            </>
+          )}
+        </div>
+      )}
+      <div className={`relative min-h-0 w-full flex-1 overflow-auto bg-[#0a0a0a] ${isImmersive ? 'rounded-none border-0' : 'rounded-xl border border-white/5 shadow-inner'}`}>
+        {activeEngine === 'gdrive' ? (
+          <GoogleDriveFrame
+            url={url}
+            isLocked={isLocked}
+            isImmersive={isImmersive}
+            onToggleFullscreen={onToggleFullscreen}
+          />
+        ) : activeEngine === 'local' && locallySupported ? (
+          <LocalDocumentViewer url={url} extension={extension} />
+        ) : (
+          <iframe key={`${activeEngine}-${url}`} src={frameUrl} className="h-full w-full border-0 bg-white" title="Xem trước tài liệu" />
+        )}
+      </div>
+    </div>
+  );
 }

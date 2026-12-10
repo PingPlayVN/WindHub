@@ -154,7 +154,7 @@ test('V2 Pure Black x Vibrant Orange Design System & Playful Motion tokens are p
   const swPath = path.resolve(ROOT, 'dist', 'sw.js');
   if (existsSync(swPath)) {
     const swText = readFileSync(swPath, 'utf8');
-    assert.equal(swText.includes('windhub-shell-v8'), true);
+    assert.equal(swText.includes('windhub-shell-v9'), true);
     assert.equal(swText.includes('wasm'), true, 'Service Worker must cache .wasm assets');
     const distAssets = readdirSync(path.resolve(ROOT, 'dist', 'assets'));
     assert.equal(
@@ -256,14 +256,14 @@ test('Google Drive video preview clears parent transform & resyncs iframe layout
     'PreviewModal.jsx must expand edge-to-edge on mobile landscape video playback',
   );
   assert.equal(
-    previewContentJsx.includes('allowFullScreen'),
+    previewContentJsx.includes('GDRIVE_MIN_LANDSCAPE_W'),
     true,
-    'GoogleDriveFrame must set explicit allowFullScreen attribute',
+    'GoogleDriveFrame must apply virtual desktop scaling on mobile landscape so Google Drive Material 3 controls stay in single-row desktop layout',
   );
   assert.equal(
-    previewContentJsx.includes('orientationchange'),
+    previewContentJsx.includes('ResizeObserver'),
     true,
-    'GoogleDriveFrame must trigger post-rotation reflow sync for Google Drive Material 3 controls',
+    'GoogleDriveFrame must observe stage dimensions to scale Drive iframe cleanly across orientation changes',
   );
 });
 

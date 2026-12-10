@@ -147,10 +147,9 @@
   height: 100% !important;
 }
 
-/* Native Fullscreen & Mobile Landscape Normalization for Google Drive Video Iframes */
+/* Native Fullscreen & Mobile Landscape Normalization for Preview Dialog Stage */
 .wh-preview-dialog:fullscreen,
-.wh-gdrive-stage:fullscreen,
-.wh-gdrive-iframe:fullscreen {
+.wh-gdrive-stage:fullscreen {
   width: 100vw !important;
   height: 100vh !important;
   max-width: none !important;
@@ -164,8 +163,7 @@
 }
 
 .wh-preview-dialog:-webkit-full-screen,
-.wh-gdrive-stage:-webkit-full-screen,
-.wh-gdrive-iframe:-webkit-full-screen {
+.wh-gdrive-stage:-webkit-full-screen {
   width: 100vw !important;
   height: 100vh !important;
   max-width: none !important;
