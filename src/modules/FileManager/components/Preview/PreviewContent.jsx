@@ -4,7 +4,6 @@ import { PDFViewer } from '@embedpdf/react-pdf-viewer';
 import mammoth from 'mammoth';
 import * as XLSX from 'xlsx';
 import JSZip from 'jszip';
-import Loader from '@/components/ui/Loader';
 import { generateAndSaveVideoThumbnail } from '@/services/thumbnail';
 import { AsciiSkeleton, AsciiReveal } from '@/components/ui/AsciiReveal';
 
@@ -126,23 +125,79 @@ function LocalDocumentViewer({ url, extension }) {
 }
 
 function GoogleDriveFrame({ url, isLocked, title = 'Google Drive Preview' }) {
+  const [nudgeTick, setNudgeTick] = useState(false);
+
+  useEffect(() => {
+    const timers = [];
+    const triggerReflowSync = () => {
+      while (timers.length) clearTimeout(timers.pop());
+      // Nudge iframe box by 0.5px after mobile status/gesture bars finish hiding on rotation/fullscreen
+      // so Google Drive's cross-origin Material 3 player recalculates its landscape control bar cleanly
+      // without reloading or interrupting video playback.
+      for (const delayMs of [70, 220, 440]) {
+        timers.push(
+          window.setTimeout(() => {
+            setNudgeTick(true);
+            requestAnimationFrame(() => {
+              requestAnimationFrame(() => setNudgeTick(false));
+            });
+          }, delayMs),
+        );
+      }
+    };
+
+    window.addEventListener('orientationchange', triggerReflowSync);
+    document.addEventListener('fullscreenchange', triggerReflowSync);
+    document.addEventListener('webkitfullscreenchange', triggerReflowSync);
+    window.visualViewport?.addEventListener('resize', triggerReflowSync);
+    screen.orientation?.addEventListener?.('change', triggerReflowSync);
+
+    return () => {
+      while (timers.length) clearTimeout(timers.pop());
+      window.removeEventListener('orientationchange', triggerReflowSync);
+      document.removeEventListener('fullscreenchange', triggerReflowSync);
+      document.removeEventListener('webkitfullscreenchange', triggerReflowSync);
+      window.visualViewport?.removeEventListener('resize', triggerReflowSync);
+      screen.orientation?.removeEventListener?.('change', triggerReflowSync);
+    };
+  }, []);
+
   return (
     <>
-      <iframe src={url} className="absolute inset-0 h-full w-full border-0 bg-[#f9fafb] dark:bg-black" allow="autoplay; fullscreen" title={title} />
+      <iframe
+        src={url}
+        allowFullScreen
+        allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
+        title={title}
+        style={nudgeTick ? { width: 'calc(100% - 1px)' } : undefined}
+        className="wh-gdrive-iframe absolute inset-0 h-full w-full border-0 bg-[#f9fafb] dark:bg-black"
+      />
       {isLocked && <div aria-hidden="true" className="absolute right-0 top-0 z-10 h-14 w-14 bg-transparent" />}
     </>
   );
 }
 
-export default function PreviewContent({ previewFile, viewerEngine, setViewerEngine }) {
+export default function PreviewContent({ previewFile, viewerEngine, setViewerEngine, isImmersive = false }) {
   const [mediaError, setMediaError] = useState(false);
   const { type, url, name, isLocked } = previewFile;
   const isGDrive = url.includes('drive.google.com') || url.includes('docs.google.com');
 
   if (type !== 'document' && type !== 'image' && type !== 'video' && type !== 'audio') return <UnavailablePreview url={url} isLocked={isLocked} />;
-  if (isGDrive && (type === 'image' || type === 'video')) return <div className="flex h-full w-full flex-col p-4 sm:p-5"><div className="relative min-h-0 w-full flex-1 overflow-hidden rounded-xl border border-white/10 bg-[#111] shadow-inner"><GoogleDriveFrame url={url} isLocked={isLocked} /></div></div>;
+  if (isGDrive && (type === 'image' || type === 'video')) {
+    return (
+      <div className={isImmersive ? 'flex h-full w-full flex-col p-0' : 'flex h-full w-full flex-col p-2 sm:p-4'}>
+        <div
+          className={`wh-gdrive-stage relative min-h-0 w-full flex-1 overflow-hidden bg-black ${
+            isImmersive ? 'rounded-none border-0' : 'rounded-xl border border-white/10 shadow-inner'
+          }`}
+        >
+          <GoogleDriveFrame url={url} isLocked={isLocked} />
+        </div>
+      </div>
+    );
+  }
   if (type === 'image') return mediaError ? <UnavailablePreview url={url} isLocked={isLocked} message="Không thể tải hình ảnh." /> : <img key={url} src={url} alt={name} onError={() => setMediaError(true)} className="max-h-[75vh] max-w-full rounded-xl object-contain shadow-[0_0_30px_rgba(0,0,0,0.5)]" />;
-  if (type === 'video') return mediaError ? <UnavailablePreview url={url} isLocked={isLocked} message="Không thể tải video." /> : <video src={url} controls autoPlay crossOrigin="anonymous" onError={() => setMediaError(true)} onLoadedData={(event) => { if (!previewFile.thumbnailUrl) { const video = event.target; setTimeout(() => { try { const canvas = document.createElement('canvas'); canvas.width = 320; canvas.height = (video.videoHeight / video.videoWidth) * 320; canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height); canvas.toBlob((blob) => { if (blob) generateAndSaveVideoThumbnail(previewFile.id, blob); }, 'image/jpeg', 0.7); } catch { console.log('Lỗi tạo thumbnail nội bộ'); } }, 1000); } }} className="max-h-[75vh] w-full rounded-xl bg-black outline-none" />;
+  if (type === 'video') return mediaError ? <UnavailablePreview url={url} isLocked={isLocked} message="Không thể tải video." /> : <video src={url} controls autoPlay playsInline crossOrigin="anonymous" onError={() => setMediaError(true)} onLoadedData={(event) => { if (!previewFile.thumbnailUrl) { const video = event.target; setTimeout(() => { try { const canvas = document.createElement('canvas'); canvas.width = 320; canvas.height = (video.videoHeight / video.videoWidth) * 320; canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height); canvas.toBlob((blob) => { if (blob) generateAndSaveVideoThumbnail(previewFile.id, blob); }, 'image/jpeg', 0.7); } catch { console.log('Lỗi tạo thumbnail nội bộ'); } }, 1000); } }} className={isImmersive ? 'h-full max-h-none w-full bg-black object-contain outline-none' : 'max-h-[75vh] w-full rounded-xl bg-black outline-none'} />;
   if (type === 'audio') return <div className="flex w-full max-w-md flex-col items-center justify-center rounded-2xl border border-white/5 bg-[#111] p-12 shadow-2xl"><div className="mb-8 flex h-24 w-24 items-center justify-center rounded-full bg-primary-500/20 text-primary-500"><Music size={48} /></div><audio src={url} controls autoPlay className="w-full" /></div>;
 
   const extension = url.split('?')[0].split('.').pop()?.toLowerCase() || '';

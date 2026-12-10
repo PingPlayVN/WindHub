@@ -235,6 +235,38 @@ test('FileManager (/files) preserves native mobile touch scrolling without overs
   );
 });
 
+test('Google Drive video preview clears parent transform & resyncs iframe layout on mobile fullscreen/landscape rotation', () => {
+  const previewModalJsx = readFileSync(
+    path.resolve(ROOT, 'src', 'modules', 'FileManager', 'components', 'FileModals', 'PreviewModal.jsx'),
+    'utf8',
+  );
+  const previewContentJsx = readFileSync(
+    path.resolve(ROOT, 'src', 'modules', 'FileManager', 'components', 'Preview', 'PreviewContent.jsx'),
+    'utf8',
+  );
+
+  assert.equal(
+    previewModalJsx.includes("transitionEnd: { transform: 'none' }"),
+    true,
+    'PreviewModal.jsx must clear CSS transform after entrance so cross-origin iframe Fullscreen Top-Layer is not trapped',
+  );
+  assert.equal(
+    previewModalJsx.includes('checkMobileLandscapeViewport'),
+    true,
+    'PreviewModal.jsx must expand edge-to-edge on mobile landscape video playback',
+  );
+  assert.equal(
+    previewContentJsx.includes('allowFullScreen'),
+    true,
+    'GoogleDriveFrame must set explicit allowFullScreen attribute',
+  );
+  assert.equal(
+    previewContentJsx.includes('orientationchange'),
+    true,
+    'GoogleDriveFrame must trigger post-rotation reflow sync for Google Drive Material 3 controls',
+  );
+});
+
 test('Protected Entertainment Zone SHA-256 guard passes with 0 modifications', () => {
   const out = execFileSync(process.execPath, [path.resolve(ROOT, 'scripts', 'verify-protected.mjs')], {
     cwd: ROOT,

@@ -147,6 +147,37 @@
   height: 100% !important;
 }
 
+/* Native Fullscreen & Mobile Landscape Normalization for Google Drive Video Iframes */
+.wh-preview-dialog:fullscreen,
+.wh-gdrive-stage:fullscreen,
+.wh-gdrive-iframe:fullscreen {
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  transform: none !important;
+  background: #000000 !important;
+}
+
+.wh-preview-dialog:-webkit-full-screen,
+.wh-gdrive-stage:-webkit-full-screen,
+.wh-gdrive-iframe:-webkit-full-screen {
+  width: 100vw !important;
+  height: 100vh !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  transform: none !important;
+  background: #000000 !important;
+}
+
 .file-name-marquee {
   display: inline-block;
   min-width: 100%;
