@@ -16,6 +16,7 @@
 - **Brand Palette:** Obsidian Black `#111214`, Graphite `#1B1D20`, Elevated Surface `#22252A`, Brand Orange `#F07832`, Soft Orange `#FF994F`, Primary Text `#E8E8E5`, Secondary Text `#999DA4`, plus calibrated Light Mode.
 - **Data & Auth Continuity:** Preserve Firebase project `windhub1407`, user UIDs, Firestore collections (`files`, `players`, `locket_streak_accounts`, `donate_orders`), and `localStorage` keys (`windhub-appearance-v2`, `windhub_recent_tools_v1`, vocabulary boards).
 - **Git & Backup Safety:** Work strictly on `feat/rust-leptos-commercial-migration`; maintain verified external checkpoints in `D:\Project\repo\node\WindHub_Backups\`; never run `git reset --hard`, `git clean -fd`, or `git push --force`; do not push to remote without explicit user authorization.
+- **Standalone Locket Streak Backend Repo (CRITICAL):** The production Locket Auto Streak backend (`https://locketwindhub-backend.onrender.com`) is deployed on Render from the **separate GitHub repository `https://github.com/PingPlayVN/LocketWindhub_Backend.git`** (`main` branch, whose root maps 1:1 to `locket-streak-worker/`). Pushing only to `PingPlayVN/WindHub.git` does **NOT** update Render! Whenever `locket-streak-worker/**` changes, sync & push to `https://github.com/PingPlayVN/LocketWindhub_Backend.git` (with user authorization) and verify `GET https://locketwindhub-backend.onrender.com/health` (`version` field).
 
 ## Review Focus
 

@@ -30,6 +30,7 @@ Every module in WindHub has been audited and classified into Categories A–F:
   - Deployable directly on Render Free Tier via Docker/Rust runtime (`crates/windhub-server/Dockerfile` & `render.yaml`).
 - **`cloudflare-worker/`:** Protected Entertainment Durable Object backend (Category A — untouched).
 - **`locket-streak-worker/` & `locket-celebrity-worker/`:** Kept intact on Render Free Tier (relying on native `sharp` + `@resvg/resvg-js` + Firebase Service Account pipelines) and consumed seamlessly by the Leptos frontend.
+  - **IMPORTANT DEPLOYMENT REPO NOTE:** Production `locket-streak-worker` (`https://locketwindhub-backend.onrender.com`) deploys from the **standalone GitHub repository `https://github.com/PingPlayVN/LocketWindhub_Backend.git`** (`main` branch, root = contents of `locket-streak-worker/`), **NOT** from `PingPlayVN/WindHub.git`. Always sync `locket-streak-worker/` changes to `PingPlayVN/LocketWindhub_Backend.git` so Render redeploys.
 
 ### Category D — Shared Core Compute (`crates/windhub-core`)
 - Platform-agnostic pure Rust crate compiled to both native targets (`cargo test` / benchmarks / `windhub-server`) and `wasm32-unknown-unknown` (`windhub-web`).
