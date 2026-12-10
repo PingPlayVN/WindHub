@@ -74,7 +74,7 @@ export default function FileManagerToolbar({
               type="button"
               onClick={toggleSelectionMode}
               title={isSelectionMode ? 'Thoát chế độ chọn nhiều' : 'Chọn nhiều tệp'}
-              className={`os-focus-ring inline-flex h-8.5 items-center gap-1.5 rounded-[var(--radius-sm)] px-2.5 text-xs font-bold cursor-pointer transition-all ${
+              className={`os-focus-ring inline-flex h-8.5 items-center gap-1.5 rounded-[var(--radius-sm)] px-2.5 text-xs font-bold cursor-pointer active:scale-94 transition-all ${
                 isSelectionMode
                   ? 'bg-[var(--os-accent)] text-[var(--os-accent-fg)] shadow-xs'
                   : 'text-[var(--os-text-secondary)] hover:bg-[var(--os-surface-1)] hover:text-[var(--os-text-primary)]'
@@ -91,7 +91,7 @@ export default function FileManagerToolbar({
               aria-label="Hiển thị dạng lưới"
               aria-pressed={viewMode === 'grid'}
               onClick={() => setViewMode('grid')}
-              className={`os-focus-ring flex size-8.5 items-center justify-center rounded-[var(--radius-sm)] cursor-pointer transition-colors ${
+              className={`os-focus-ring flex size-8.5 items-center justify-center rounded-[var(--radius-sm)] cursor-pointer active:scale-92 transition-[color,background-color,transform] ${
                 viewMode === 'grid'
                   ? 'bg-[var(--os-surface-1)] text-[var(--os-accent)] shadow-2xs'
                   : 'text-[var(--os-text-muted)] hover:text-[var(--os-text-primary)]'
@@ -105,7 +105,7 @@ export default function FileManagerToolbar({
               aria-label="Hiển thị dạng danh sách"
               aria-pressed={viewMode === 'list'}
               onClick={() => setViewMode('list')}
-              className={`os-focus-ring flex size-8.5 items-center justify-center rounded-[var(--radius-sm)] cursor-pointer transition-colors ${
+              className={`os-focus-ring flex size-8.5 items-center justify-center rounded-[var(--radius-sm)] cursor-pointer active:scale-92 transition-[color,background-color,transform] ${
                 viewMode === 'list'
                   ? 'bg-[var(--os-surface-1)] text-[var(--os-accent)] shadow-2xs'
                   : 'text-[var(--os-text-muted)] hover:text-[var(--os-text-primary)]'

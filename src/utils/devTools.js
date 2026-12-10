@@ -1,20 +1,32 @@
 // src/utils/devTools.js
 import { useAuthStore } from '@/store/useAuthStore';
+import { isAdminEmail } from '@/services/auth';
 import { creditPlayerWallet, setPlayerBalanceInFirestore } from '@/services/firebaseWallet';
+
+function hasAdminPrivilege() {
+  const store = useAuthStore.getState();
+  return Boolean(store.isAdmin || isAdminEmail(store.user?.email || store.player?.email));
+}
 
 export function setupDevTools() {
   if (typeof window === 'undefined') return;
 
   window.get_user_id = () => {
+    if (!hasAdminPrivilege()) return null;
     const store = useAuthStore.getState();
-    const userId = store.user?.uid || store.player?.userId || store.player?.uid || localStorage.getItem('windhub_last_user_id') || 'guest_player';
-    console.log('%c[WindHub DevTools] User ID: %c' + userId, 'color: #D5B46B; font-weight: bold;', 'color: #38bdf8; font-weight: bold;');
-    return userId;
+    return (
+      store.user?.uid ||
+      store.player?.userId ||
+      store.player?.uid ||
+      localStorage.getItem('windhub_last_user_id') ||
+      'guest_player'
+    );
   };
   window.getUserId = window.get_user_id;
 
   window.get_money = async (arg1, arg2) => {
-    let userId = '';
+    if (!hasAdminPrivilege()) return null;
+    let userId;
     let amount = 50000;
 
     if (typeof arg1 === 'number') {
@@ -27,88 +39,94 @@ export function setupDevTools() {
       userId = window.get_user_id();
     }
 
-    console.log(`%c[WindHub DevTools] Đang cộng +${amount.toLocaleString()} xu cho ${userId} trên Firebase Firestore...`, 'color: #38bdf8;');
+    const activeUid =
+      useAuthStore.getState().user?.uid || useAuthStore.getState().player?.userId || '';
 
-    // 1. Thử ghi trực tiếp vào Firebase Firestore
     if (userId && userId !== 'guest_player') {
       try {
         const res = await creditPlayerWallet(userId, amount, {
           type: 'DEV_CREDIT',
-          description: `Admin DevTools cộng +${amount.toLocaleString()} xu`
+          description: `Admin Console cộng +${amount.toLocaleString()} xu`,
         });
         if (res && typeof res.balance === 'number') {
-          useAuthStore.getState().updateBetBalance(res.balance);
-          try {
-            localStorage.setItem('windhub_dev_balance', String(res.balance));
-          } catch {}
-          console.log(`%c[WindHub DevTools] Thành công! Số dư ví Firestore của ${userId}: ${res.balance.toLocaleString()} xu. (Đã lưu Firebase & F5 không mất)`, 'color: #4ade80; font-weight: bold;');
+          if (userId === activeUid) {
+            useAuthStore.getState().updateBetBalance(res.balance);
+            try {
+              localStorage.setItem('windhub_dev_balance', String(res.balance));
+            } catch {
+              // Ignore storage quota error
+            }
+          }
           return res.balance;
         }
-      } catch (fbErr) {
-        console.warn('[WindHub DevTools] Firebase credit error:', fbErr);
+      } catch {
+        // Fallback below
       }
     }
 
-    // 2. Fallback nếu không có Firestore user
     const current = useAuthStore.getState().betBalance || 0;
     const newBal = current + amount;
     useAuthStore.getState().updateBetBalance(newBal);
     try {
       localStorage.setItem('windhub_dev_balance', String(newBal));
-    } catch {}
-    console.log(`%c[WindHub DevTools] Đã cập nhật số dư client: ${newBal.toLocaleString()} xu. (Đã lưu bộ nhớ F5 không mất)`, 'color: #fbbf24; font-weight: bold;');
+    } catch {
+      // Ignore storage quota error
+    }
     return newBal;
   };
   window.getMoney = window.get_money;
 
-  window.set_money = async (amount = 100000) => {
-    const userId = window.get_user_id();
-    console.log(`%c[WindHub DevTools] Đang đặt số dư ví ${userId} = ${amount.toLocaleString()} xu trên Firebase Firestore...`, 'color: #38bdf8;');
+  window.set_money = async (arg1 = 100000, arg2) => {
+    if (!hasAdminPrivilege()) return null;
+    let userId;
+    let amount;
+
+    if (typeof arg1 === 'string') {
+      userId = arg1;
+      amount = typeof arg2 === 'number' ? arg2 : 100000;
+    } else {
+      amount = Number(arg1) || 0;
+      userId = window.get_user_id();
+    }
+
+    const activeUid =
+      useAuthStore.getState().user?.uid || useAuthStore.getState().player?.userId || '';
 
     if (userId && userId !== 'guest_player') {
       try {
         await setPlayerBalanceInFirestore(userId, amount);
-        useAuthStore.getState().updateBetBalance(amount);
-        try {
-          localStorage.setItem('windhub_dev_balance', String(amount));
-        } catch {}
-        console.log(`%c[WindHub DevTools] Thành công! Số dư ví Firestore của ${userId} = ${amount.toLocaleString()} xu. (F5 không mất)`, 'color: #4ade80; font-weight: bold;');
+        if (userId === activeUid) {
+          useAuthStore.getState().updateBetBalance(amount);
+          try {
+            localStorage.setItem('windhub_dev_balance', String(amount));
+          } catch {
+            // Ignore storage quota error
+          }
+        }
         return amount;
-      } catch (err) {
-        console.warn('[WindHub DevTools] Firebase set error:', err);
+      } catch {
+        // Fallback below
       }
     }
 
     useAuthStore.getState().updateBetBalance(amount);
     try {
       localStorage.setItem('windhub_dev_balance', String(amount));
-    } catch {}
+    } catch {
+      // Ignore storage quota error
+    }
     return amount;
   };
   window.setMoney = window.set_money;
 
   window.dev_help = () => {
-    console.log(
-      '%c🎮 WINDHUB CONSOLE DEV COMMANDS:\n' +
-      '%c• get_user_id()%c : Lấy mã User ID hiện tại\n' +
-      '%c• get_money(50000)%c : Cộng thêm xu vào ví (vd: get_money(50000))\n' +
-      '%c• get_money(userId, 50000)%c : Cộng xu cho một User ID cụ thể\n' +
-      '%c• set_money(100000)%c : Đặt số dư ví về con số mong muốn (vd: set_money(100000))\n',
-      'color: #D5B46B; font-weight: bold; font-size: 14px;',
-      'color: #38bdf8; font-weight: bold;', 'color: #FAF5EB;',
-      'color: #38bdf8; font-weight: bold;', 'color: #FAF5EB;',
-      'color: #38bdf8; font-weight: bold;', 'color: #FAF5EB;',
-      'color: #38bdf8; font-weight: bold;', 'color: #FAF5EB;'
-    );
+    if (!hasAdminPrivilege()) return null;
+    return [
+      'get_user_id() : Lấy mã User ID hiện tại',
+      'get_money(50000) : Cộng thêm xu vào ví hiện tại',
+      'get_money(userId, 50000) : Cộng xu cho một User ID cụ thể',
+      'set_money(100000) : Đặt số dư ví về con số mong muốn',
+      'set_money(userId, 100000) : Đặt số dư ví cho một User ID cụ thể',
+    ];
   };
-
-  console.log(
-    '%c[WindHub] DevTools ready. Gõ %cdev_help()%c hoặc %cget_money(50000)%c để cấp xu.',
-    'color: #94a3b8;',
-    'color: #D5B46B; font-weight: bold;',
-    'color: #94a3b8;',
-    'color: #D5B46B; font-weight: bold;',
-    'color: #94a3b8;'
-  );
 }
-

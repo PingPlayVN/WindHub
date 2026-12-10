@@ -8,3 +8,8 @@ gitpush.bat
 client_secret*.json
 codex
 npm
+target
+target/
+.env
+.env.*
+!.env.example

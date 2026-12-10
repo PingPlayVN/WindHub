@@ -36,7 +36,7 @@ function offlineAppPlugin() {
       ])];
 
       const workerSource = [
-        'const CACHE_NAME = "windhub-shell-v7";',
+        'const CACHE_NAME = "windhub-shell-v8";',
         'const WINDTANK_CACHE = "windhub-windtank-v1";',
         `const PRECACHE_URLS = ${JSON.stringify(precacheUrls)};`,
         'self.addEventListener("install", (event) => {',
@@ -88,7 +88,7 @@ function offlineAppPlugin() {
         '    }).catch(async () => (await caches.match("/index.html")) || (await caches.match("/"))));',
         '    return;',
         '  }',
-        '  const isAppAsset = url.pathname.includes("/assets/") || /\\.(?:js|css|svg|png|jpe?g|webmanifest|ico|woff2?)$/i.test(url.pathname);',
+        '  const isAppAsset = url.pathname.includes("/assets/") || /\\.(?:js|css|wasm|svg|png|jpe?g|webmanifest|ico|woff2?)$/i.test(url.pathname);',
         '  if (!isAppAsset) return;',
         '  event.respondWith((async () => {',
         '    const cache = await caches.open(CACHE_NAME);',

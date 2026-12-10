@@ -1,0 +1,16 @@
+[package]
+name = "windhub-server"
+version = "0.1.0"
+edition = "2021"
+description = "WindHub P2P WebRTC Signaling Server in Rust (Axum + Tokio + WebSocket)"
+
+[dependencies]
+axum = { version = "0.8", features = ["ws"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "net", "signal"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+futures-util = "0.3"
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+tokio-tungstenite = "0.26"

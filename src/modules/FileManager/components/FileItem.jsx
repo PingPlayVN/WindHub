@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { Check, LockKeyhole, MoreVertical, Play } from 'lucide-react';
 import { useTouchGestures } from '../hooks/useTouchGestures';
 import { getFileCategoryInfo } from '../utils/fileCardVisuals';
+import { WindFileGlyph, WindFolderGlyph } from './FileGlyphs';
 import { EASE_OS_OUT } from '@/design-system/motion';
 
 const gridItemVariants = {
@@ -45,7 +46,6 @@ function FileItem({
   toggleItemSelection,
 }) {
   const info = getFileCategoryInfo(file);
-  const IconComponent = info.icon;
   const isFolder = file.type === 'folder';
 
   const touchHandlers = useTouchGestures({
@@ -57,20 +57,9 @@ function FileItem({
   const renderGridVisual = () => {
     if (isFolder) {
       return (
-        <div className="relative flex size-full flex-col items-center justify-center overflow-hidden bg-gradient-to-b from-amber-50/90 via-orange-50/50 to-amber-100/40 dark:from-[#1b1f2a] dark:via-[#171a23] dark:to-[#13161e]">
-          <div className="pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 size-24 rounded-full bg-amber-400/20 blur-2xl" />
-          <div className="relative transition-transform duration-300 ease-out group-hover:scale-[1.06] group-hover:-translate-y-0.5">
-            <div className="relative h-[54px] w-[72px] sm:h-[60px] sm:w-[80px]">
-              <div className="absolute top-1.5 left-3 right-3 h-2.5 rounded-t-[4px] border border-slate-200/70 bg-white/85 dark:border-white/10 dark:bg-white/15" />
-              <div
-                className="absolute top-[9px] left-1 w-[40%] h-[11px] rounded-t-lg bg-gradient-to-r from-amber-400 to-orange-500"
-                style={{ clipPath: 'polygon(0% 100%, 4px 0%, calc(100% - 6px) 0%, 100% 100%)' }}
-              />
-              <div className="absolute inset-x-0 bottom-0 top-[17px] overflow-hidden rounded-[11px] border border-amber-300/60 bg-gradient-to-br from-amber-400 via-amber-500 to-orange-600 shadow-md shadow-orange-500/25 dark:border-amber-400/30">
-                <div className="pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/25 to-transparent" />
-              </div>
-            </div>
-          </div>
+        <div className="relative flex size-full flex-col items-center justify-center overflow-hidden bg-gradient-to-b from-orange-50/90 via-amber-50/45 to-orange-100/35 dark:from-[#0f0f11] dark:via-[#141312] dark:to-[#0a0a0c]">
+          <div className="pointer-events-none absolute -top-5 left-1/2 -translate-x-1/2 size-24 rounded-full bg-[#ff6a00]/18 blur-2xl transition-opacity duration-300 group-hover:opacity-100 opacity-75" />
+          <WindFolderGlyph size="lg" />
         </div>
       );
     }
@@ -99,8 +88,8 @@ function FileItem({
     }
 
     return (
-      <div className={`relative flex size-full flex-col items-center justify-center overflow-hidden bg-gradient-to-br ${info.gradient}`}>
-        <IconComponent size={36} className={`${info.accentColor} transition-transform duration-200 group-hover:scale-110`} />
+      <div className={`relative flex size-full flex-col items-center justify-center overflow-hidden bg-gradient-to-br ${info.gradient} dark:from-[#121215] dark:via-[#151619] dark:to-[#0c0c0e]`}>
+        <WindFileGlyph category={info.category} size="lg" />
       </div>
     );
   };
@@ -245,7 +234,7 @@ function FileItem({
         handleContextMenu(e, file);
       }}
       {...touchHandlers}
-      className={`group relative flex items-center gap-3 rounded-[var(--radius-md)] border p-2.5 sm:px-3.5 select-none cursor-pointer transition-colors duration-[var(--dur-micro)] ${
+      className={`group relative flex items-center gap-3 rounded-[var(--radius-md)] border p-2.5 sm:px-3.5 select-none cursor-pointer transition-[border-color,background-color,transform] duration-[var(--dur-micro)] active:scale-[0.985] ${
         isSelected && isSelectionMode
           ? 'border-[var(--os-accent)] bg-[var(--os-accent-soft)]'
           : 'border-[var(--os-border-subtle)] bg-[var(--os-surface-2)] hover:border-[var(--os-accent-border)] hover:bg-[var(--os-surface-1)]'
@@ -270,21 +259,23 @@ function FileItem({
       )}
 
       <div
-        className={`flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-sm)] border border-[var(--os-border-subtle)] ${
+        className={`flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-sm)] border border-[var(--os-border-subtle)] ${
           isFolder
-            ? 'bg-amber-500/15 text-amber-500'
-            : `bg-gradient-to-br ${info.gradient}`
+            ? 'bg-orange-500/12 dark:bg-[#141312]'
+            : 'bg-[var(--os-surface-1)] dark:bg-[#141518]'
         }`}
       >
         {file.thumbnailUrl || (file.type === 'image' && file.url && !file.url.includes('drive.google.com')) ? (
           <img
             src={file.thumbnailUrl || file.url}
             alt={file.name}
-            className="size-full object-cover"
+            className="size-full object-cover transition-transform duration-200 group-hover:scale-105"
             loading="lazy"
           />
+        ) : isFolder ? (
+          <WindFolderGlyph size="sm" />
         ) : (
-          <IconComponent size={19} className={isFolder ? 'text-amber-500' : info.accentColor} />
+          <WindFileGlyph category={info.category} size="sm" />
         )}
       </div>
 

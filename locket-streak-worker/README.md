@@ -1,6 +1,11 @@
 # Locket Streak Worker (`locket-streak-worker`)
 
-Backend Cloudflare Worker độc lập cho tiện ích **Giữ Chuỗi Locket** trong tab **Tiện ích mở rộng (`/extensions`)** của WindHub.
+> **QUAN TRỌNG (DEPLOYMENT REPO RIÊNG TRÊN RENDER):**
+> Dịch vụ Render thực tế (`https://locketwindhub-backend.onrender.com`) được deploy từ **repo GitHub độc lập**:
+> **`https://github.com/PingPlayVN/LocketWindhub_Backend.git`** (nhánh `main`, thư mục gốc của repo đó tương ứng 1:1 với bên trong `locket-streak-worker/`).
+> Mọi chỉnh sửa ảnh giữ chuỗi / Google Drive banner / API trong thư mục `locket-streak-worker/` cần được đồng bộ sang `https://github.com/PingPlayVN/LocketWindhub_Backend.git` để Render tự động build lại (kiểm tra trường `version` tại `https://locketwindhub-backend.onrender.com/health`).
+
+Backend Render / Cloudflare Worker độc lập cho tiện ích **Giữ Chuỗi Locket** trong tab **Tiện ích mở rộng (`/extensions`)** của WindHub.
 
 ## Chức năng hiện tại (Phase 1 — Đăng nhập & Lưu mã hóa trên Firebase)
 - `GET /health` — Kiểm tra trạng thái Worker và cấu hình secret.
