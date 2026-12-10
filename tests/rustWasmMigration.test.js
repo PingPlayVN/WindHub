@@ -194,6 +194,47 @@ test('Rust Leptos view! attributes contain zero unbraced > or >= inside =move ||
   );
 });
 
+test('FileManager (/files) preserves native mobile touch scrolling without overscroll-contain or coarse-pointer HTML5 drag traps', () => {
+  const fileGridJsx = readFileSync(
+    path.resolve(ROOT, 'src', 'modules', 'FileManager', 'components', 'FileGrid.jsx'),
+    'utf8',
+  );
+  const fileItemJsx = readFileSync(
+    path.resolve(ROOT, 'src', 'modules', 'FileManager', 'components', 'FileItem.jsx'),
+    'utf8',
+  );
+  const fileManagerJsx = readFileSync(
+    path.resolve(ROOT, 'src', 'modules', 'FileManager', 'index.jsx'),
+    'utf8',
+  );
+
+  assert.equal(
+    fileGridJsx.includes('overscroll-contain'),
+    false,
+    'FileGrid.jsx must NOT trap mobile touch scroll with overscroll-contain inside document-scrolled workspace',
+  );
+  assert.equal(
+    fileGridJsx.includes('touch-pan-y'),
+    true,
+    'FileGrid.jsx must enable touch-pan-y for vertical mobile scrolling',
+  );
+  assert.equal(
+    fileItemJsx.includes('canUseDesktopHtml5Drag'),
+    true,
+    'FileItem.jsx must restrict HTML5 draggable to fine-pointer desktop devices so mobile swipes scroll cleanly',
+  );
+  assert.equal(
+    fileItemJsx.includes('touch-pan-y'),
+    true,
+    'FileItem.jsx must allow native vertical touch panning on cards',
+  );
+  assert.equal(
+    fileManagerJsx.includes('touch-pan-y'),
+    true,
+    'FileManager/index.jsx must allow native vertical touch panning',
+  );
+});
+
 test('Protected Entertainment Zone SHA-256 guard passes with 0 modifications', () => {
   const out = execFileSync(process.execPath, [path.resolve(ROOT, 'scripts', 'verify-protected.mjs')], {
     cwd: ROOT,

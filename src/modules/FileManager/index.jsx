@@ -219,7 +219,7 @@ export default function FileManager() {
       initial="initial"
       animate="animate"
       exit="exit"
-      className="file-manager-shell mx-auto flex h-full min-h-0 w-full max-w-7xl flex-col gap-3.5 relative"
+      className="file-manager-shell mx-auto flex w-full max-w-7xl flex-col gap-3.5 relative touch-pan-y"
     >
       <AnimatedContent trigger="mount" distance={22} duration={0.52} stagger={0.05} className="flex shrink-0 flex-col gap-3.5">
         <FileManagerHeader
@@ -249,7 +249,7 @@ export default function FileManager() {
         <Breadcrumb path={path} handleNavigateTo={handleNavigateTo} />
       </AnimatedContent>
 
-      <AnimatedContent trigger="mount" distance={26} duration={0.58} delay={0.06} className="flex min-h-0 flex-1 flex-col">
+      <AnimatedContent trigger="mount" distance={26} duration={0.58} delay={0.06} className="flex w-full flex-col">
         <FileGrid
         loadError={loadError}
         currentFiles={currentFiles}

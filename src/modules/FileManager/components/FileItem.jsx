@@ -27,9 +27,15 @@ const listItemVariants = {
   exit: { opacity: 0, transition: { duration: 0.1 } },
 };
 
+function canUseDesktopHtml5Drag() {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+}
+
 function FileItem({
   file,
   viewMode,
+  isAdmin = false,
   isSelected,
   isSelectionMode,
   isRenaming,
@@ -47,6 +53,7 @@ function FileItem({
 }) {
   const info = getFileCategoryInfo(file);
   const isFolder = file.type === 'folder';
+  const enableDesktopDrag = Boolean(isAdmin && !isSelectionMode && canUseDesktopHtml5Drag());
 
   const touchHandlers = useTouchGestures({
     onLongPress: () => handleLongPress?.(file),
@@ -71,6 +78,7 @@ function FileItem({
           <img
             src={src}
             alt={file.name}
+            draggable={false}
             className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
             loading="lazy"
             decoding="async"
@@ -98,10 +106,10 @@ function FileItem({
     return (
       <motion.div
         variants={gridItemVariants}
-        draggable={!isSelectionMode}
-        onDragStart={(e) => handleDragStart(e, file)}
-        onDragOver={handleDragOver}
-        onDrop={(e) => handleDrop(e, file)}
+        draggable={enableDesktopDrag}
+        onDragStart={enableDesktopDrag ? (e) => handleDragStart(e, file) : undefined}
+        onDragOver={enableDesktopDrag ? handleDragOver : undefined}
+        onDrop={enableDesktopDrag ? (e) => handleDrop(e, file) : undefined}
         onClick={(e) => {
           e.stopPropagation();
           handleItemClick(e, file);
@@ -115,7 +123,7 @@ function FileItem({
           handleContextMenu(e, file);
         }}
         {...touchHandlers}
-        className={`group relative flex flex-col gap-2.5 rounded-[var(--radius-lg)] border p-2.5 select-none cursor-pointer transition-[border-color,background-color,box-shadow,transform] duration-[var(--dur-micro)] active:scale-[0.98] ${
+        className={`group relative flex flex-col gap-2.5 rounded-[var(--radius-lg)] border p-2.5 select-none touch-pan-y cursor-pointer transition-[border-color,background-color,box-shadow,transform] duration-[var(--dur-micro)] active:scale-[0.98] ${
           isSelected && isSelectionMode
             ? 'border-[var(--os-accent)] bg-[var(--os-accent-soft)] ring-2 ring-[var(--os-accent-border)]'
             : 'border-[var(--os-border-subtle)] bg-[var(--os-surface-2)] hover:border-[var(--os-accent-border)] hover:bg-[var(--os-surface-1)] hover:shadow-[var(--os-shadow-sm)]'
@@ -217,10 +225,10 @@ function FileItem({
   return (
     <motion.div
       variants={listItemVariants}
-      draggable={!isSelectionMode}
-      onDragStart={(e) => handleDragStart(e, file)}
-      onDragOver={handleDragOver}
-      onDrop={(e) => handleDrop(e, file)}
+      draggable={enableDesktopDrag}
+      onDragStart={enableDesktopDrag ? (e) => handleDragStart(e, file) : undefined}
+      onDragOver={enableDesktopDrag ? handleDragOver : undefined}
+      onDrop={enableDesktopDrag ? (e) => handleDrop(e, file) : undefined}
       onClick={(e) => {
         e.stopPropagation();
         handleItemClick(e, file);
@@ -234,7 +242,7 @@ function FileItem({
         handleContextMenu(e, file);
       }}
       {...touchHandlers}
-      className={`group relative flex items-center gap-3 rounded-[var(--radius-md)] border p-2.5 sm:px-3.5 select-none cursor-pointer transition-[border-color,background-color,transform] duration-[var(--dur-micro)] active:scale-[0.985] ${
+      className={`group relative flex items-center gap-3 rounded-[var(--radius-md)] border p-2.5 sm:px-3.5 select-none touch-pan-y cursor-pointer transition-[border-color,background-color,transform] duration-[var(--dur-micro)] active:scale-[0.985] ${
         isSelected && isSelectionMode
           ? 'border-[var(--os-accent)] bg-[var(--os-accent-soft)]'
           : 'border-[var(--os-border-subtle)] bg-[var(--os-surface-2)] hover:border-[var(--os-accent-border)] hover:bg-[var(--os-surface-1)]'

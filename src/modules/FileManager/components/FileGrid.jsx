@@ -68,7 +68,7 @@ export default function FileGrid({
 
   return (
     <div
-      className="os-card min-h-[320px] flex-1 rounded-[var(--radius-xl)] p-3 sm:p-4 md:p-5 overflow-y-auto overscroll-contain custom-scrollbar"
+      className="os-card min-h-[320px] w-full rounded-[var(--radius-xl)] p-3 sm:p-4 md:p-5 touch-pan-y"
       onClick={() => (onClearSelection ? onClearSelection() : setSelectedItems(new Set()))}
       onContextMenu={handleBackgroundContextMenu}
     >
@@ -165,6 +165,7 @@ export default function FileGrid({
                   index={index}
                   file={file}
                   viewMode={viewMode}
+                  isAdmin={isAdmin}
                   isSelected={selectedItems.has(file.id)}
                   isSelectionMode={isSelectionMode}
                   isRenaming={renamingItem === file.id}

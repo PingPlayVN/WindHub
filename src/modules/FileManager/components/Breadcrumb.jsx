@@ -6,7 +6,7 @@ export default function Breadcrumb({ path, handleNavigateTo }) {
   return (
     <nav
       aria-label="Đường dẫn thư mục"
-      className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap no-scrollbar py-0.5 touch-pan-x"
+      className="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap no-scrollbar py-0.5 touch-manipulation"
     >
       {path.length > 1 && (
         <button

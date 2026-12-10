@@ -590,7 +590,6 @@ html[data-theme='light'] .wh-logo-emblem img {
   flex: 1;
   min-width: 0;
   max-width: 100%;
-  overflow-x: clip;
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
@@ -1378,12 +1377,13 @@ html[data-theme='light'] .wh-switch.is-checked .wh-switch-thumb {
   flex-direction: column;
   width: 100%;
   min-height: calc(100dvh - 120px);
+  touch-action: pan-y pinch-zoom;
 }
 
 #windhub-files-sdk-slot > *,
 #windhub-p2p-sdk-slot > * {
-  flex: 1;
-  min-height: 0;
+  width: 100%;
+  min-width: 0;
 }
 
 @media (max-width: 960px) {
