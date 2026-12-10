@@ -261,13 +261,13 @@ export default function Entertainment() {
           syncWindTankOfflineCache(),
           syncWindBattlegroundOfflineCache(),
         ]);
-        if (!cancelled) setWindtankCached(Boolean(wtRes.cached || wbRes.cached));
+        if (!cancelled) setWindtankCached(Boolean(wtRes.cached && wbRes.cached));
       } else {
         const [wtCached, wbCached] = await Promise.all([
           hasWindTankOfflineCache(),
           hasWindBattlegroundOfflineCache(),
         ]);
-        if (!cancelled) setWindtankCached(Boolean(wtCached || wbCached));
+        if (!cancelled) setWindtankCached(Boolean(wtCached && wbCached));
       }
     };
 
@@ -281,7 +281,7 @@ export default function Entertainment() {
       setIsOnline(false);
       Promise.all([hasWindTankOfflineCache(), hasWindBattlegroundOfflineCache()]).then(
         ([wtCached, wbCached]) => {
-          if (!cancelled) setWindtankCached(Boolean(wtCached || wbCached));
+          if (!cancelled) setWindtankCached(Boolean(wtCached && wbCached));
         },
       );
     };

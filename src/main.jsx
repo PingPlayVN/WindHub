@@ -7,10 +7,20 @@ import initWindHubWasm, { mount_windhub_leptos_app } from './wasm-pkg/windhub_we
 setupDevTools();
 initWindHubHostBridge();
 
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
-  });
+if ('serviceWorker' in navigator) {
+  const registerSw = () => {
+    navigator.serviceWorker
+      .register('/sw.js', { updateViaCache: 'none' })
+      .then((reg) => {
+        reg.update().catch(() => {});
+      })
+      .catch(() => {});
+  };
+  if (document.readyState === 'complete') {
+    registerSw();
+  } else {
+    window.addEventListener('load', registerSw, { once: true });
+  }
 }
 
 async function bootstrapWindHub() {

@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import {
   WINDBATTLEGROUND_ENTRY_PATH,
   hasWindBattlegroundOfflineCache,
+  subscribeWindBattlegroundSync,
   syncWindBattlegroundOfflineCache,
 } from './windbattlegroundOfflineSync';
 
@@ -362,6 +363,7 @@ export default function WindBattlegroundGame() {
   const [bridgeMounted, setBridgeMounted] = useState(false);
   const [fallbackBannerOpen, setFallbackBannerOpen] = useState(false);
   const [reloadNonce, setReloadNonce] = useState(0);
+  const [syncStatus, setSyncStatus] = useState({ syncing: false, done: 0, total: 0, justCompleted: false });
 
   const iframeSrc = useMemo(() => {
     const params = new URLSearchParams(location.search);
@@ -446,9 +448,52 @@ export default function WindBattlegroundGame() {
   }, [navigate]);
 
   useEffect(() => {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker
+        .register('/sw.js', { updateViaCache: 'none' })
+        .then((reg) => reg?.update?.().catch(() => {}))
+        .catch(() => {});
+    }
+  }, []);
+
+  useEffect(() => {
+    let hideTimer = null;
+    let sawSyncing = false;
+    const unsub = subscribeWindBattlegroundSync((st) => {
+      if (st.syncing) {
+        sawSyncing = true;
+        if (hideTimer) window.clearTimeout(hideTimer);
+        setSyncStatus({
+          syncing: true,
+          done: st.done,
+          total: st.total,
+          justCompleted: false,
+        });
+      } else if (sawSyncing && st.ready) {
+        sawSyncing = false;
+        setSyncStatus({
+          syncing: false,
+          done: st.total,
+          total: st.total,
+          justCompleted: true,
+        });
+        hideTimer = window.setTimeout(() => {
+          setSyncStatus((prev) => ({ ...prev, justCompleted: false }));
+        }, 2600);
+      } else {
+        setSyncStatus((prev) => (prev.syncing ? { ...prev, syncing: false } : prev));
+      }
+    });
+    return () => {
+      unsub();
+      if (hideTimer) window.clearTimeout(hideTimer);
+    };
+  }, []);
+
+  useEffect(() => {
     const handleOnline = () => {
       setIsOnline(true);
-      syncWindBattlegroundOfflineCache({ includeFullAssets: true }).then((res) => {
+      syncWindBattlegroundOfflineCache().then((res) => {
         if (res.cached) setHasOfflineCopy(true);
       });
     };
@@ -466,7 +511,7 @@ export default function WindBattlegroundGame() {
     let cancelled = false;
     (async () => {
       if (navigator.onLine) {
-        const res = await syncWindBattlegroundOfflineCache({ includeFullAssets: true });
+        const res = await syncWindBattlegroundOfflineCache();
         if (cancelled) return;
         setHasOfflineCopy(Boolean(res.cached || navigator.onLine));
         setCheckingCache(false);
@@ -938,6 +983,38 @@ export default function WindBattlegroundGame() {
             }}
             className="block h-full w-full border-0 bg-[#0e1014]"
           />
+
+          {(syncStatus.syncing || syncStatus.justCompleted) && (
+            <div
+              role="status"
+              aria-live="polite"
+              style={{
+                bottom: 'max(10px, env(safe-area-inset-bottom, 0px))',
+                left: 'max(12px, env(safe-area-inset-left, 0px))',
+              }}
+              className="pointer-events-none fixed z-[65] inline-flex items-center gap-2 rounded-[5px] border-2 border-[#0C0D0F] bg-[#1D2028]/95 px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-wider text-[#F3F5F9] shadow-[3px_3px_0_rgba(8,9,11,0.85)]"
+            >
+              {syncStatus.syncing ? (
+                <>
+                  <span className="size-2.5 animate-pulse rounded-full bg-[#FF6600]" />
+                  <span>
+                    Lưu gói Offline:{' '}
+                    <strong className="text-[#FFD13B]">
+                      {syncStatus.total > 0
+                        ? `${Math.round((syncStatus.done / syncStatus.total) * 100)}%`
+                        : '0%'}
+                    </strong>{' '}
+                    ({syncStatus.done}/{syncStatus.total})
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="size-2.5 rounded-full bg-[#4ADE80]" />
+                  <span className="text-[#86EFAC]">✓ Đã lưu đủ 100% tài nguyên Offline</span>
+                </>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>

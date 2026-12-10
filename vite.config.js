@@ -20,10 +20,102 @@ const gameProxyConfig = {
   },
 };
 
+function buildGameFetchHandlerLines() {
+  return [
+    'async function matchGameAsset(cache, request, url) {',
+    '  return (',
+    '    (await cache.match(request, { ignoreVary: true })) ||',
+    '    (await cache.match(url.pathname + url.search, { ignoreVary: true })) ||',
+    '    (await cache.match(url.pathname, { ignoreSearch: true, ignoreVary: true })) ||',
+    '    (await cache.match(request, { ignoreSearch: true, ignoreVary: true })) ||',
+    '    (await caches.match(request, { ignoreSearch: true, ignoreVary: true }))',
+    '  );',
+    '}',
+    'async function safeCachePut(cache, key, response) {',
+    '  if (!response || !response.ok || response.status !== 200) return;',
+    '  try {',
+    '    await cache.put(key, response.clone());',
+    '  } catch {}',
+    '}',
+  ];
+}
+
+function buildGameFetchInterceptLines() {
+  return [
+    '  const isWindTankReq = url.pathname === "/windtank" || url.pathname.startsWith("/windtank/");',
+    '  const isWindBattlegroundReq = url.pathname === "/windbattleground" || url.pathname.startsWith("/windbattleground/");',
+    '  if (isWindTankReq || isWindBattlegroundReq) {',
+    '    const prefix = isWindTankReq ? "/windtank" : "/windbattleground";',
+    '    const cacheKey = isWindTankReq ? WINDTANK_CACHE : WINDBATTLEGROUND_CACHE;',
+    '    const indexKey = prefix + "/index.html";',
+    '    const isGameEntry = request.mode === "navigate" || url.pathname === prefix || url.pathname === prefix + "/" || url.pathname.endsWith("/index.html");',
+    '    if (isGameEntry) {',
+    '      event.respondWith((async () => {',
+    '        const cache = await caches.open(cacheKey);',
+    '        try {',
+    '          const response = await fetch(request);',
+    '          await safeCachePut(cache, indexKey, response);',
+    '          return response;',
+    '        } catch {',
+    '          const fallback = (await cache.match(indexKey, { ignoreVary: true })) || (await matchGameAsset(cache, request, url));',
+    '          if (fallback) return fallback;',
+    '          throw new Error("Offline game entry unavailable");',
+    '        }',
+    '      })());',
+    '      return;',
+    '    }',
+    '    const isImmutableAsset = /\\/assets\\/.+-[A-Za-z0-9_-]{6,}\\.(?:js|mjs|css)$/i.test(url.pathname) || url.searchParams.has("v");',
+    '    event.respondWith((async () => {',
+    '      const cache = await caches.open(cacheKey);',
+    '      if (isImmutableAsset) {',
+    '        const cached = await matchGameAsset(cache, request, url);',
+    '        if (cached) return cached;',
+    '      }',
+    '      try {',
+    '        const response = await fetch(request);',
+    '        await safeCachePut(cache, url.pathname + url.search, response);',
+    '        return response;',
+    '      } catch (err) {',
+    '        const cached = await matchGameAsset(cache, request, url);',
+    '        if (cached) return cached;',
+    '        throw err;',
+    '      }',
+    '    })());',
+    '    return;',
+    '  }',
+  ];
+}
+
 function offlineAppPlugin() {
   return {
     name: 'windhub-offline-app',
-    apply: 'build',
+    configureServer(server) {
+      // Dev-safe Service Worker on localhost:5173: ONLY intercepts /windtank/* and /windbattleground/*
+      // for 100% offline game testing without touching Vite HMR, /src/*, or Rust WASM hot reload!
+      server.middlewares.use((req, res, next) => {
+        const reqPath = (req.url || '').split('?')[0];
+        if (reqPath !== '/sw.js') {
+          next();
+          return;
+        }
+        const devSwSource = [
+          'const WINDTANK_CACHE = "windhub-windtank-v1";',
+          'const WINDBATTLEGROUND_CACHE = "windhub-windbattleground-v1";',
+          ...buildGameFetchHandlerLines(),
+          'self.addEventListener("install", () => { self.skipWaiting(); });',
+          'self.addEventListener("activate", (event) => { event.waitUntil(self.clients.claim()); });',
+          'self.addEventListener("fetch", (event) => {',
+          '  const request = event.request;',
+          '  const url = new URL(request.url);',
+          '  if (request.method !== "GET" || url.origin !== self.location.origin) return;',
+          ...buildGameFetchInterceptLines(),
+          '});',
+        ].join('\n');
+        res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-store');
+        res.end(devSwSource);
+      });
+    },
     generateBundle(_options, bundle) {
       const appAssets = Object.keys(bundle)
         .filter((fileName) => fileName !== 'sw.js' && !fileName.endsWith('.map'))
@@ -44,10 +136,11 @@ function offlineAppPlugin() {
       ])];
 
       const workerSource = [
-        'const CACHE_NAME = "windhub-shell-v12";',
+        'const CACHE_NAME = "windhub-shell-v13";',
         'const WINDTANK_CACHE = "windhub-windtank-v1";',
         'const WINDBATTLEGROUND_CACHE = "windhub-windbattleground-v1";',
         `const PRECACHE_URLS = ${JSON.stringify(precacheUrls)};`,
+        ...buildGameFetchHandlerLines(),
         'self.addEventListener("install", (event) => {',
         '  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS)).then(() => self.skipWaiting()));',
         '});',
@@ -58,46 +151,10 @@ function offlineAppPlugin() {
         '  const request = event.request;',
         '  const url = new URL(request.url);',
         '  if (request.method !== "GET" || url.origin !== self.location.origin) return;',
-        '  const isWindTankReq = url.pathname === "/windtank" || url.pathname.startsWith("/windtank/");',
-        '  const isWindBattlegroundReq = url.pathname === "/windbattleground" || url.pathname.startsWith("/windbattleground/");',
-        '  if (isWindTankReq || isWindBattlegroundReq) {',
-        '    const prefix = isWindTankReq ? "/windtank" : "/windbattleground";',
-        '    const cacheKey = isWindTankReq ? WINDTANK_CACHE : WINDBATTLEGROUND_CACHE;',
-        '    const indexKey = prefix + "/index.html";',
-        '    const isGameEntry = request.mode === "navigate" || url.pathname === prefix || url.pathname === prefix + "/" || url.pathname.endsWith("/index.html");',
-        '    if (isGameEntry) {',
-        '      event.respondWith((async () => {',
-        '        const cache = await caches.open(cacheKey);',
-        '        try {',
-        '          const response = await fetch(request);',
-        '          if (response.ok) await cache.put(indexKey, response.clone());',
-        '          return response;',
-        '        } catch {',
-        '          return (await cache.match(request, { ignoreSearch: true })) || (await cache.match(indexKey)) || (await caches.match(indexKey, { ignoreSearch: true }));',
-        '        }',
-        '      })());',
-        '      return;',
-        '    }',
-        '    const isImmutableAsset = /\\/assets\\/.+-[A-Za-z0-9_-]{6,}\\.(?:js|mjs|css)$/i.test(url.pathname) || url.searchParams.has("v");',
-        '    event.respondWith((async () => {',
-        '      const cache = await caches.open(cacheKey);',
-        '      if (isImmutableAsset) {',
-        '        const cached = await cache.match(request) || await cache.match(request, { ignoreSearch: true });',
-        '        if (cached) return cached;',
-        '      }',
-        '      try {',
-        '        const response = await fetch(request);',
-        '        if (response.ok) await cache.put(request, response.clone());',
-        '        return response;',
-        '      } catch {',
-        '        return (await cache.match(request)) || (await cache.match(request, { ignoreSearch: true })) || (await caches.match(request, { ignoreSearch: true }));',
-        '      }',
-        '    })());',
-        '    return;',
-        '  }',
+        ...buildGameFetchInterceptLines(),
         '  if (request.mode === "navigate") {',
         '    event.respondWith(fetch(request).then((response) => {',
-        '      if (response.ok) caches.open(CACHE_NAME).then((cache) => cache.put("/index.html", response.clone()));',
+        '      if (response.ok && response.status === 200) caches.open(CACHE_NAME).then((cache) => cache.put("/index.html", response.clone()).catch(() => {}));',
         '      return response;',
         '    }).catch(async () => (await caches.match("/index.html")) || (await caches.match("/"))));',
         '    return;',
@@ -109,7 +166,7 @@ function offlineAppPlugin() {
         '    const cached = await cache.match(request);',
         '    if (cached) return cached;',
         '    const response = await fetch(request);',
-        '    if (response.ok) await cache.put(request, response.clone());',
+        '    if (response.ok && response.status === 200) await cache.put(request, response.clone()).catch(() => {});',
         '    return response;',
         '  })());',
         '});',

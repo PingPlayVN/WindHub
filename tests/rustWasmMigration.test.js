@@ -162,8 +162,10 @@ test('V2 Pure Black x Vibrant Orange Design System & Playful Motion tokens are p
   const swPath = path.resolve(ROOT, 'dist', 'sw.js');
   if (existsSync(swPath)) {
     const swText = readFileSync(swPath, 'utf8');
-    assert.equal(swText.includes('windhub-shell-v12'), true);
+    assert.equal(swText.includes('windhub-shell-v13'), true);
     assert.equal(swText.includes('windhub-windbattleground-v1'), true);
+    assert.equal(swText.includes('ignoreVary: true'), true);
+    assert.equal(swText.includes('response.status !== 200'), true);
     assert.equal(swText.includes('/games/windbattleground-cover.jpg'), true);
     assert.equal(swText.includes('wasm'), true, 'Service Worker must cache .wasm assets');
     const distAssets = readdirSync(path.resolve(ROOT, 'dist', 'assets'));
@@ -314,10 +316,19 @@ test('WindBattleground (Đấu Trường Khắc Nghiệt) proxy rewrites, offlin
   );
 
   const {
+    WINDBATTLEGROUND_READY_STAMP_PATH,
+    extractAssetUrlsFromJsBundle,
     extractWindBattlegroundAssetUrls,
     extractManifestAssetUrls,
     isGenuineWindBattlegroundHtml,
   } = await import('../src/modules/Entertainment/WindBattleground/windbattlegroundOfflineSync.js');
+
+  assert.equal(WINDBATTLEGROUND_READY_STAMP_PATH, '/windbattleground/__offline_bundle_ready_v2__');
+  const jsAssets = extractAssetUrlsFromJsBundle(
+    'const a = {"url":"assets/sheets/sp_46.png?v=71455ae2f4","b":"assets/sounds/snd_2.mp3?v=5ad7bd1380"};',
+  );
+  assert.equal(jsAssets.includes('/windbattleground/assets/sheets/sp_46.png?v=71455ae2f4'), true);
+  assert.equal(jsAssets.includes('/windbattleground/assets/sounds/snd_2.mp3?v=5ad7bd1380'), true);
 
   const sampleHtml = `<!DOCTYPE html><html><head><link rel="stylesheet" href="./assets/fonts/fonts.css"/><script type="module" src="./assets/index-DFRD-yol.js"></script></head><body><div id="game-wrapper"></div></body></html>`;
   assert.equal(isGenuineWindBattlegroundHtml(sampleHtml), true);
