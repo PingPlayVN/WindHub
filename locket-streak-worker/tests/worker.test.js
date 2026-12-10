@@ -599,7 +599,9 @@ test('Google Drive folder parser, natural sort & sequential daily photo queue wi
   });
   assert.ok(bannerSvg.includes('Drive User'));
   assert.ok(bannerSvg.includes('đã dùng tính năng giữ chuỗi tự động'));
-  assert.ok(bannerSvg.includes('https://windhub.vercel.app'));
+  assert.ok(bannerSvg.includes('windhub.vercel.app'));
+  assert.ok(bannerSvg.includes('Locket Streak'));
+  assert.ok(bannerSvg.includes('AUTO CHECK-IN'));
 
   const bannerSvgWithStreak = buildDriveWatermarkBannerSvg({
     displayName: 'Drive User',
@@ -607,7 +609,7 @@ test('Google Drive folder parser, natural sort & sequential daily photo queue wi
     streakCount: 14,
     showStreakOnImage: true,
   });
-  assert.ok(bannerSvgWithStreak.includes('Chuỗi 14 ngày'));
+  assert.ok(bannerSvgWithStreak.includes('CHUỖI 14 NGÀY'));
 
   const bannerPng = await renderDriveWatermarkBannerPng({
     displayName: 'Drive User',

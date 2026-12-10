@@ -266,9 +266,11 @@ export async function renderWindHubStreakTicketWebp(opts = {}) {
 }
 
 /**
- * Tạo SVG banner nhỏ ở góc dưới bên phải (960x960) dành riêng cho ảnh lấy từ Google Drive:
- * Dòng 1: "[Tên hiển thị Locket] đã dùng tính năng giữ chuỗi tự động"
- * Dòng 2: Link trang web (ví dụ: https://windhub.vercel.app)
+ * Tạo SVG banner nhỏ ở góc dưới bên phải (960x960) dành riêng cho ảnh lấy từ Google Drive,
+ * thiết kế đồng bộ ngôn ngữ "Mini WindHub Streak Ticket" (Header nâu espresso sọc chéo + huy hiệu lửa vàng,
+ * thân vé kem ấm #FFFBF8, pill đào #FCECE2 ôm vừa khít Tên hiển thị, đường răng cưa vé & chân trang windhub.vercel.app):
+ * - Dòng 1: "[Tên hiển thị Locket] đã dùng tính năng giữ chuỗi tự động"
+ * - Dòng 2: "TỰ ĐỘNG GIỮ CHUỖI · windhub.vercel.app" (kèm pill CHUỖI X NGÀY ở header khi bật showStreakOnImage)
  */
 export function buildDriveWatermarkBannerSvg({
   displayName = '',
@@ -279,79 +281,128 @@ export function buildDriveWatermarkBannerSvg({
   canvasSize = 960,
 } = {}) {
   const rawName = resolveLocketDisplayName(displayName, username, 'Người dùng Locket');
-  const safeName = rawName.length > 22 ? `${rawName.slice(0, 21)}…` : rawName;
+  const safeName = rawName.length > 18 ? `${rawName.slice(0, 17)}…` : rawName;
 
   let cleanSiteUrl = String(siteUrl || 'https://windhub.vercel.app').trim();
   if (!/^https?:\/\//i.test(cleanSiteUrl)) {
     cleanSiteUrl = `https://${cleanSiteUrl}`;
   }
-  let displayOrigin = 'https://windhub.vercel.app';
+  let displayHost = 'windhub.vercel.app';
   try {
     const parsed = new URL(cleanSiteUrl);
     if (parsed.host && !parsed.host.includes('127.0.0.1') && !parsed.host.includes('localhost')) {
-      displayOrigin = `${parsed.protocol}//${parsed.host}`;
+      displayHost = parsed.host;
     }
   } catch {
-    displayOrigin = 'https://windhub.vercel.app';
+    displayHost = 'windhub.vercel.app';
   }
 
   const numericStreak = Math.max(0, Math.floor(Number(streakCount) || 0));
-  const line2Text =
-    showStreakOnImage && numericStreak > 0
-      ? `${displayOrigin} · Chuỗi ${numericStreak} ngày`
-      : displayOrigin;
+  const hasStreakBadge = Boolean(showStreakOnImage && numericStreak > 0);
+  const badgeLabel = hasStreakBadge ? `CHUỖI ${numericStreak} NGÀY` : 'AUTO CHECK-IN';
+  const badgeW = Math.max(114, Math.round(badgeLabel.length * 7.8 + 24));
 
-  const suffixText = ' đã dùng tính năng giữ chuỗi tự động';
-  const fullLine1Len = safeName.length + suffixText.length;
-  const estTextW = Math.max(Math.round(fullLine1Len * 9.5), Math.round(line2Text.length * 9.8));
-  const bannerW = Math.max(380, Math.min(canvasSize - 80, estTextW + 84));
-  const bannerH = 72;
-  const margin = 40; // Chừa khoảng an toàn khỏi góc bo tròn của widget Locket trên iOS/Android
+  const suffixText = 'đã dùng tính năng giữ chuỗi tự động';
+  // Ước lượng sát chiều rộng pill Tên hiển thị theo font Be Vietnam Pro Bold 15px (không để dư khoảng trắng)
+  const namePillW = Math.max(74, Math.min(210, Math.round(safeName.length * 9.2 + 22)));
+  const suffixEstW = Math.round(suffixText.length * 7.85);
+  const row1ContentW = 16 + namePillW + 9 + suffixEstW + 18;
+  const footerMinW = Math.round((19 + displayHost.length) * 8.2) + 110;
+
+  const bannerW = Math.max(430, Math.min(canvasSize - 68, Math.max(row1ContentW, footerMinW)));
+  const bannerH = 110;
+  const headerH = 34;
+  const perfYOffset = 76;
+  const margin = 34; // Chừa khoảng an toàn khỏi góc bo tròn của widget Locket trên iOS/Android
   const bannerX = canvasSize - margin - bannerW;
   const bannerY = canvasSize - margin - bannerH;
-  const textX = bannerX + 60;
+
+  const pillX = bannerX + 16;
+  const pillY = bannerY + headerH + 9;
+  const afterPillX = pillX + namePillW + 9;
+  const rightBadgeX = bannerX + bannerW - 12 - badgeW;
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${canvasSize}" height="${canvasSize}" viewBox="0 0 ${canvasSize} ${canvasSize}">
   <defs>
-    <linearGradient id="whDriveGold" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#FFD25F"/>
-      <stop offset="100%" stop-color="#EAA900"/>
+    <linearGradient id="whTicketHeaderBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2D1912"/>
+      <stop offset="100%" stop-color="#21110C"/>
     </linearGradient>
-    <filter id="whBannerShadow" x="-10%" y="-15%" width="120%" height="135%">
-      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#000000" flood-opacity="0.42"/>
+    <pattern id="whTicketStripes" width="20" height="20" patternTransform="rotate(35)" patternUnits="userSpaceOnUse">
+      <rect width="10" height="20" fill="#FFFFFF" fill-opacity="0.04"/>
+    </pattern>
+    <linearGradient id="whTicketBodyBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFDFB" stop-opacity="0.97"/>
+      <stop offset="100%" stop-color="#FAF0E8" stop-opacity="0.97"/>
+    </linearGradient>
+    <linearGradient id="whDriveGold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFD24C"/>
+      <stop offset="100%" stop-color="#F0A51A"/>
+    </linearGradient>
+    <filter id="whBannerShadow" x="-12%" y="-16%" width="124%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#1E100A" flood-opacity="0.38"/>
     </filter>
+    <clipPath id="whMiniTicketClip">
+      <rect x="${bannerX}" y="${bannerY}" width="${bannerW}" height="${bannerH}" rx="20"/>
+    </clipPath>
   </defs>
 
   <g filter="url(#whBannerShadow)">
+    <g clip-path="url(#whMiniTicketClip)">
+      <!-- Thân vé màu kem ấm đồng bộ Thẻ giữ chuỗi WindHub -->
+      <rect x="${bannerX}" y="${bannerY}" width="${bannerW}" height="${bannerH}" fill="url(#whTicketBodyBg)"/>
+
+      <!-- Header nâu Espresso sọc chéo đặc trưng của Thẻ WindHub -->
+      <rect x="${bannerX}" y="${bannerY}" width="${bannerW}" height="${headerH}" fill="url(#whTicketHeaderBg)"/>
+      <rect x="${bannerX}" y="${bannerY}" width="${bannerW}" height="${headerH}" fill="url(#whTicketStripes)"/>
+      <line x1="${bannerX}" y1="${bannerY + headerH}" x2="${bannerX + bannerW}" y2="${bannerY + headerH}" stroke="#F07B45" stroke-width="1.6"/>
+
+      <!-- Huy hiệu Lửa Vàng + Tiêu đề Locket Streak -->
+      <rect x="${bannerX + 14}" y="${bannerY + 6}" width="22" height="22" rx="6.5" fill="url(#whDriveGold)"/>
+      <path
+        d="M${bannerX + 25} ${bannerY + 10}c1 3.2 4.3 4.9 4.3 8.8 0 2.7-2 4.8-4.3 4.8-2.4 0-4.3-2-4.3-4.6 0-1.8.8-3.4 2.1-4.7 0 1.3.8 2 1.6 2 .7 0 1-.5.9-1.6-.1-.9-.4-2.7-.3-4.7z"
+        fill="#2A1710"
+      />
+      <text x="${bannerX + 43}" y="${bannerY + 22}" font-family="Be Vietnam Pro" font-weight="700" font-size="13.5" fill="#FFFFFF" letter-spacing="0.3">Locket Streak</text>
+      <text x="${bannerX + 142}" y="${bannerY + 22}" font-family="Be Vietnam Pro" font-weight="400" font-size="11.5" fill="#D5BFB3">· WindHub</text>
+
+      <!-- Pill Số chuỗi hiện tại (khi bật toggle) hoặc AUTO CHECK-IN (khi tắt toggle) -->
+      ${
+        hasStreakBadge
+          ? `<rect x="${rightBadgeX}" y="${bannerY + 6.5}" width="${badgeW}" height="21" rx="10.5" fill="#F28554"/>
+      <text x="${rightBadgeX + badgeW / 2}" y="${bannerY + 21}" text-anchor="middle" font-family="Be Vietnam Pro" font-weight="700" font-size="10.5" fill="#FFFFFF" letter-spacing="0.5">${escapeXml(badgeLabel)}</text>`
+          : `<rect x="${rightBadgeX}" y="${bannerY + 6.5}" width="${badgeW}" height="21" rx="10.5" fill="#FFF7F2" fill-opacity="0.14" stroke="#E59872" stroke-width="1.2"/>
+      <text x="${rightBadgeX + badgeW / 2}" y="${bannerY + 21}" text-anchor="middle" font-family="Be Vietnam Pro" font-weight="700" font-size="10" fill="#FFB894" letter-spacing="0.5">AUTO CHECK-IN</text>`
+      }
+
+      <!-- Dòng 1: Pill [Tên hiển thị Locket] + đã dùng tính năng giữ chuỗi tự động -->
+      <rect x="${pillX}" y="${pillY}" width="${namePillW}" height="25" rx="7.5" fill="#FCECE2" stroke="#F4D3BE" stroke-width="1"/>
+      <text x="${pillX + namePillW / 2}" y="${pillY + 17.5}" text-anchor="middle" font-family="Be Vietnam Pro" font-weight="700" font-size="14.5" fill="#DE6B37">${escapeXml(safeName)}</text>
+      <text x="${afterPillX}" y="${pillY + 17.5}" font-family="Be Vietnam Pro" font-weight="400" font-size="14.5" fill="#3B2F2A">${escapeXml(suffixText)}</text>
+
+      <!-- Đường răng cưa xé vé đặc trưng -->
+      <line x1="${bannerX + 12}" y1="${bannerY + perfYOffset}" x2="${bannerX + bannerW - 12}" y2="${bannerY + perfYOffset}" stroke="#E4CFC3" stroke-width="1.5" stroke-dasharray="6 5"/>
+
+      <!-- Dòng 2: Chân vé Link trang web -->
+      <text x="${bannerX + 16}" y="${bannerY + 98}" font-family="Be Vietnam Pro">
+        <tspan font-weight="700" font-size="11" fill="#DA6A38" letter-spacing="0.7">TỰ ĐỘNG GIỮ CHUỖI  ·  </tspan><tspan font-weight="700" font-size="14" fill="#1F1815">${escapeXml(displayHost)}</tspan>
+      </text>
+
+      <rect x="${bannerX + bannerW - 92}" y="${bannerY + 83}" width="76" height="20" rx="6" fill="#FCECE2"/>
+      <text x="${bannerX + bannerW - 54}" y="${bannerY + 97}" text-anchor="middle" font-family="Be Vietnam Pro" font-weight="700" font-size="10" fill="#DE6B37" letter-spacing="0.6">WINDHUB</text>
+    </g>
+
+    <!-- Viền ngoài ấm áp giúp nổi bật trên cả ảnh nền trắng lẫn ảnh tối -->
     <rect
       x="${bannerX}"
       y="${bannerY}"
       width="${bannerW}"
       height="${bannerH}"
-      rx="18"
-      fill="#120F0D"
-      fill-opacity="0.80"
-      stroke="#FFD25F"
-      stroke-opacity="0.48"
-      stroke-width="1.5"
+      rx="20"
+      fill="none"
+      stroke="#E6B99D"
+      stroke-width="1.6"
     />
-
-    <!-- Biểu tượng lửa vàng nhỏ bên trái banner -->
-    <rect x="${bannerX + 13}" y="${bannerY + 17}" width="38" height="38" rx="11" fill="url(#whDriveGold)"/>
-    <path
-      d="M${bannerX + 32} ${bannerY + 24}c1.6 5.3 7.1 8.1 7.1 14.6 0 4.5-3.3 8-7.1 8-4 0-7.1-3.3-7.1-7.6 0-3 1.3-5.6 3.4-7.8 0 2.2 1.3 3.2 2.6 3.2 1.1 0 1.7-.8 1.5-2.6-.2-1.6-.7-4.5-.4-7.8z"
-      fill="#1F1400"
-    />
-
-    <!-- Dòng 1: [Tên hiển thị Locket] đã dùng tính năng giữ chuỗi tự động -->
-    <text x="${textX}" y="${bannerY + 31}" font-family="Be Vietnam Pro" font-size="18">
-      <tspan font-weight="700" fill="#FFD25F">${escapeXml(safeName)}</tspan><tspan font-weight="400" fill="#FAF5EB">${escapeXml(suffixText)}</tspan>
-    </text>
-
-    <!-- Dòng 2: Link trang web (+ Số chuỗi hiện tại nếu bật toggle) -->
-    <text x="${textX}" y="${bannerY + 55}" font-family="Be Vietnam Pro" font-weight="700" font-size="16" fill="#FFFFFF" fill-opacity="0.92" letter-spacing="0.2">
-      ${escapeXml(line2Text)}
-    </text>
   </g>
 </svg>`;
 }

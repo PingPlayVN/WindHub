@@ -2090,7 +2090,7 @@ fn VocabularyWorkspace() -> impl IntoView {
                                                 <Icon name="pencil" size=11 />
                                             </button>
 
-                                            <Show when=move || { board_count > 1 }>
+                                            <Show when={move || board_count > 1}>
                                                 <button
                                                     type="button"
                                                     style="background:none;border:none;color:var(--wh-danger);cursor:pointer;padding:2px;"

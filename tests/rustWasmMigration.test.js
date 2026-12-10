@@ -165,6 +165,35 @@ test('V2 Pure Black x Vibrant Orange Design System & Playful Motion tokens are p
   }
 });
 
+test('Rust Leptos view! attributes contain zero unbraced > or >= inside =move || closures', () => {
+  const rustSrcDir = path.resolve(ROOT, 'crates', 'windhub-web', 'src');
+  const violations = [];
+  function walk(dir) {
+    for (const ent of readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, ent.name);
+      if (ent.isDirectory()) {
+        walk(full);
+      } else if (ent.name.endsWith('.rs')) {
+        const lines = readFileSync(full, 'utf8').split(/\r?\n/);
+        lines.forEach((line, idx) => {
+          if (
+            /(disabled|when|style|class|data-[a-z-]+|aria-[a-z-]+|prop:[a-z-]+)\s*=\s*move\s*\|\|/.test(line) &&
+            (line.includes('>=') || line.includes(' > '))
+          ) {
+            violations.push(`${path.relative(ROOT, full)}:${idx + 1}: ${line.trim()}`);
+          }
+        });
+      }
+    }
+  }
+  walk(rustSrcDir);
+  assert.deepEqual(
+    violations,
+    [],
+    `Found unbraced > or >= in Leptos view! =move || attribute(s): ${violations.join('; ')}`,
+  );
+});
+
 test('Protected Entertainment Zone SHA-256 guard passes with 0 modifications', () => {
   const out = execFileSync(process.execPath, [path.resolve(ROOT, 'scripts', 'verify-protected.mjs')], {
     cwd: ROOT,

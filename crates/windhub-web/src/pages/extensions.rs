@@ -7,9 +7,9 @@
 use crate::{
     bridge::{
         copy_to_clipboard, current_origin, download_text_blob, fetch_firebase_id_token,
-        http_form_image_post, http_json_request, http_json_request_with_headers, ls_remove, ls_set,
-        open_new_tab, paste_clipboard_text, read_env_config, sign_in_google, ss_get, ss_remove,
-        ss_set, try_fetch_firebase_id_token,
+        http_form_image_post, http_json_request, http_json_request_with_headers, ls_get,
+        ls_remove, ls_set, open_new_tab, paste_clipboard_text, read_env_config, sign_in_google,
+        ss_get, ss_remove, ss_set, try_fetch_firebase_id_token,
     },
     icons::Icon,
     shell::{InlineSiblingItem, InlineWorkspaceHeader},
@@ -506,7 +506,15 @@ fn fmt_hh_mm(hour: i32, minute: i32) -> String {
 fn LocketStreakWorkspace() -> impl IntoView {
     let ctx = expect_context::<AppContext>();
     let env_cfg = read_env_config();
-    let worker_url = RwSignal::new(env_cfg.locket_streak_worker_url);
+    let default_worker_url = env_cfg.locket_streak_worker_url.clone();
+    let initial_worker_url = ls_get("windhub-locket-worker-url")
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or(env_cfg.locket_streak_worker_url);
+    let worker_url = RwSignal::new(initial_worker_url);
+    let worker_version = RwSignal::new(String::new());
+    let worker_health_checked = RwSignal::new(false);
+    let show_worker_cfg = RwSignal::new(false);
     let site_origin = env_cfg.site_origin;
     let site_extensions_url = format!("{}/extensions", site_origin);
 
@@ -680,7 +688,30 @@ fn LocketStreakWorkspace() -> impl IntoView {
 
     let load_status_stored = StoredValue::new(load_status);
 
+    let probe_worker_health = move || {
+        let base = worker_url.get_untracked();
+        spawn_local(async move {
+            if let Ok((st, txt)) = http_json_request(
+                &format!("{}/health", base.trim_end_matches('/')),
+                "GET",
+                None,
+                None,
+            )
+            .await
+            {
+                if st < 300 {
+                    let v: Value = serde_json::from_str(&txt).unwrap_or_default();
+                    let ver = v["version"].as_str().unwrap_or("").trim().to_string();
+                    worker_version.set(ver);
+                    worker_health_checked.set(true);
+                }
+            }
+        });
+    };
+    let probe_worker_stored = StoredValue::new(probe_worker_health);
+
     Effect::new(move |_| {
+        probe_worker_stored.with_value(|f| f());
         if ctx.auth.get().signed_in {
             load_status_stored.with_value(|f| f());
         }
@@ -981,11 +1012,106 @@ fn LocketStreakWorkspace() -> impl IntoView {
                         </form>
                     }.into_any()
                 } else {
-                    let origin_for_banner = display_origin.clone();
-                    let host_for_ticket = display_host.clone();
+                    let host_for_ticket = if display_host.contains("localhost") || display_host.contains("127.0.0.1") {
+                        "windhub.vercel.app".to_string()
+                    } else {
+                        display_host.clone()
+                    };
+                    let default_worker_for_reset = default_worker_url.clone();
                     view! {
                         <div style="display:flex;flex-direction:column;gap:16px;">
-                            {/* Profile Bar (Display Name only, NO streak count, NO @username) */}
+                            {/* Render Worker Version Sync Warning (Only shown if remote server hasn't deployed v3 yet) */}
+                            <Show when={move || worker_health_checked.get() && worker_version.get().is_empty()}>
+                                <div
+                                    class="wh-card wh-panel-enter"
+                                    style="padding:13px 16px;border-color:var(--wh-orange);background:rgba(255,106,0,0.08);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;"
+                                >
+                                    <div style="font-size:12px;line-height:1.5;max-width:680px;">
+                                        <strong style="color:var(--wh-orange);">"Máy chủ Render đang cập nhật bản build mới: "</strong>
+                                        <span>
+                                            "Endpoint "
+                                        </span>
+                                        <code class="wh-mono" style="font-size:11px;color:var(--wh-text-primary);">{move || worker_url.get()}</code>
+                                        <span>
+                                            " vẫn đang chạy bản build cũ (nên ảnh đăng thật tạm thời còn khung giờ cũ). Hãy đợi Render deploy xong commit mới (hoặc bấm Manual Deploy trên Render Dashboard) rồi nhấn Kiểm tra lại."
+                                        </span>
+                                    </div>
+                                    <div style="display:flex;gap:7px;">
+                                        <button
+                                            type="button"
+                                            class="wh-btn wh-btn-primary wh-btn-sm"
+                                            on:click=move |_| {
+                                                probe_worker_stored.with_value(|f| f());
+                                                load_status_stored.with_value(|f| f());
+                                            }
+                                        >
+                                            <Icon name="refresh" size=12 />
+                                            <span>"Kiểm tra lại Render"</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="wh-btn wh-btn-sm"
+                                            on:click=move |_| show_worker_cfg.update(|v| *v = !*v)
+                                        >
+                                            <Icon name="sliders" size=12 />
+                                            <span>"Endpoint"</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </Show>
+
+                            <Show when=move || show_worker_cfg.get()>
+                                {
+                                    let reset_url = default_worker_for_reset.clone();
+                                    view! {
+                                        <div class="wh-card wh-panel-enter" style="padding:13px 16px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+                                            <span class="wh-mono" style="font-size:11.5px;font-weight:700;color:var(--wh-text-secondary);">"Locket Worker URL:"</span>
+                                            <input
+                                                type="url"
+                                                class="wh-input wh-mono"
+                                                style="flex:1;min-width:min(100%, 230px);font-size:12px;"
+                                                placeholder="https://locketwindhub-backend.onrender.com"
+                                                prop:value=move || worker_url.get()
+                                                on:input=move |ev| worker_url.set(event_target_value(&ev))
+                                            />
+                                            <button
+                                                type="button"
+                                                class="wh-btn wh-btn-primary wh-btn-sm"
+                                                on:click=move |_| {
+                                                    let u = worker_url.get_untracked().trim().trim_end_matches('/').to_string();
+                                                    if !u.is_empty() {
+                                                        worker_url.set(u.clone());
+                                                        ls_set("windhub-locket-worker-url", &u);
+                                                        worker_health_checked.set(false);
+                                                        probe_worker_stored.with_value(|f| f());
+                                                        load_status_stored.with_value(|f| f());
+                                                        show_worker_cfg.set(false);
+                                                        ctx.toast("success", "Đã lưu & đồng bộ Locket Worker URL!");
+                                                    }
+                                                }
+                                            >
+                                                "Lưu & Kết nối"
+                                            </button>
+                                            <button
+                                                type="button"
+                                                class="wh-btn wh-btn-sm"
+                                                on:click=move |_| {
+                                                    ls_remove("windhub-locket-worker-url");
+                                                    worker_url.set(reset_url.clone());
+                                                    worker_health_checked.set(false);
+                                                    probe_worker_stored.with_value(|f| f());
+                                                    load_status_stored.with_value(|f| f());
+                                                    show_worker_cfg.set(false);
+                                                }
+                                            >
+                                                "Mặc định Render"
+                                            </button>
+                                        </div>
+                                    }
+                                }
+                            </Show>
+
+                            {/* Profile Bar (Display Name only, NO @username) */}
                             <div
                                 class="wh-card"
                                 style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;"
@@ -1009,6 +1135,9 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                                 {move || account.get().resolved_display_name()}
                                             </span>
                                             <span class="wh-badge wh-badge-success">"Firestore Sync"</span>
+                                            <Show when={move || !worker_version.get().is_empty()}>
+                                                <span class="wh-badge wh-badge-orange">"Worker v3"</span>
+                                            </Show>
                                         </div>
                                         <div class="wh-mono" style="font-size:11.5px;color:var(--wh-text-secondary);">
                                             {move || {
@@ -1032,7 +1161,10 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                     <button
                                         type="button"
                                         class="wh-btn wh-btn-sm"
-                                        on:click=move |_| load_status_stored.with_value(|f| f())
+                                        on:click=move |_| {
+                                            probe_worker_stored.with_value(|f| f());
+                                            load_status_stored.with_value(|f| f());
+                                        }
                                     >
                                         <Icon name="refresh" size=13 />
                                         <span>"Làm mới"</span>
@@ -1086,11 +1218,7 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                             let idx = drive_next_index.get();
                                             let active_file = files.get(idx).cloned();
                                             let total = drive_total.get().max(files.len());
-                                            let drive_line2 = if show_streak {
-                                                format!("{} · Chuỗi {} ngày", origin_for_banner, streak_days)
-                                            } else {
-                                                origin_for_banner.clone()
-                                            };
+                                            let host_for_drive_stub = host_for_ticket.clone();
                                             view! {
                                                 <div
                                                     style="position:relative;aspect-ratio:1/1;width:100%;border-radius:20px;overflow:hidden;background:#000000;border:1.5px solid var(--wh-border-strong);"
@@ -1122,64 +1250,119 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                                         }.into_any()
                                                     }}
 
-                                                    {/* Burned-in Bottom-Right Watermark Banner Preview (Drive ONLY) */}
+                                                    {/* Burned-in Bottom-Right Watermark Banner Preview — Mini WindHub Streak Ticket Style */}
                                                     <div
-                                                        style="position:absolute;right:12px;bottom:12px;max-width:90%;padding:7px 11px;border-radius:12px;background:rgba(0,0,0,0.88);border:1.5px solid var(--wh-orange);color:#ffffff;"
+                                                        style="position:absolute;right:10px;bottom:10px;max-width:92%;border-radius:13px;overflow:hidden;background:linear-gradient(180deg, rgba(255,253,251,0.97) 0%, rgba(250,240,232,0.97) 100%);border:1.5px solid #e6b99d;box-shadow:0 8px 20px rgba(30,16,10,0.42);color:#2a201d;"
                                                     >
-                                                        <div style="font-size:10px;line-height:1.38;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                                                            <strong style="color:var(--wh-orange);">{acc_name}</strong>
-                                                            " đã dùng tính năng giữ chuỗi tự động"
+                                                        {/* Mini Espresso Striped Ticket Header */}
+                                                        <div
+                                                            style="padding:5px 10px;background:repeating-linear-gradient(125deg, #2d1912 0px, #2d1912 8px, #24130d 8px, #24130d 16px);border-bottom:1.5px solid #f07b45;display:flex;align-items:center;justify-content:space-between;gap:10px;"
+                                                        >
+                                                            <div style="display:inline-flex;align-items:center;gap:6px;min-width:0;">
+                                                                <span
+                                                                    style="width:16px;height:16px;border-radius:5px;background:linear-gradient(180deg, #ffd24c 0%, #f0a51a 100%);color:#2a1710;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;"
+                                                                >
+                                                                    <Icon name="flame" size=10 />
+                                                                </span>
+                                                                <span style="font-size:10px;font-weight:800;color:#ffffff;white-space:nowrap;">
+                                                                    "Locket Streak"
+                                                                </span>
+                                                                <span style="font-size:9px;color:#d5bfb3;white-space:nowrap;">
+                                                                    "· WindHub"
+                                                                </span>
+                                                            </div>
+                                                            {if show_streak {
+                                                                view! {
+                                                                    <span style="padding:1.5px 7px;border-radius:999px;background:#f28554;color:#ffffff;font-size:8.5px;font-weight:800;letter-spacing:0.03em;white-space:nowrap;flex-shrink:0;">
+                                                                        {format!("CHUỖI {} NGÀY", streak_days)}
+                                                                    </span>
+                                                                }
+                                                                .into_any()
+                                                            } else {
+                                                                view! {
+                                                                    <span style="padding:1px 7px;border-radius:999px;background:rgba(255,247,242,0.14);border:1px solid #e59872;color:#ffb894;font-size:8px;font-weight:800;letter-spacing:0.03em;white-space:nowrap;flex-shrink:0;">
+                                                                        "AUTO CHECK-IN"
+                                                                    </span>
+                                                                }
+                                                                .into_any()
+                                                            }}
                                                         </div>
-                                                        <div class="wh-mono" style="font-size:9.5px;font-weight:800;color:var(--wh-orange-light);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                                                            {drive_line2}
+
+                                                        {/* Warm Ivory Ticket Body + Dashed Perforation Stub */}
+                                                        <div style="padding:6px 10px 7px;display:flex;flex-direction:column;gap:5px;">
+                                                            <div style="font-size:10px;line-height:1.35;color:#3b2f2a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                                                                <strong
+                                                                    style="display:inline-block;padding:1px 6px;margin-right:4px;border-radius:5px;background:#fcece2;border:1px solid #f4d3be;color:#de6b37;font-weight:800;"
+                                                                >
+                                                                    {acc_name}
+                                                                </strong>
+                                                                <span>"đã dùng tính năng giữ chuỗi tự động"</span>
+                                                            </div>
+                                                            <div
+                                                                style="border-top:1.3px dashed #e4cfc3;padding-top:4px;display:flex;align-items:center;justify-content:space-between;gap:8px;"
+                                                            >
+                                                                <div style="font-size:9.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                                                                    <span style="font-weight:800;color:#da6a38;font-size:8.5px;letter-spacing:0.04em;">
+                                                                        "TỰ ĐỘNG GIỮ CHUỖI · "
+                                                                    </span>
+                                                                    <strong style="color:#1f1815;font-weight:800;">
+                                                                        {host_for_drive_stub}
+                                                                    </strong>
+                                                                </div>
+                                                                <span
+                                                                    style="padding:1px 5px;border-radius:4px;background:#fcece2;color:#de6b37;font-size:8px;font-weight:800;letter-spacing:0.04em;flex-shrink:0;"
+                                                                >
+                                                                    "WINDHUB"
+                                                                </span>
+                                                            </div>
                                                         </div>
                                                     </div>
                                                 </div>
                                             }.into_any()
                                         } else {
-                                            /* WindHub Streak Ticket Preview — Display Name + Current Streak Day Count (replaces scheduled time) */
+                                            /* WindHub Streak Ticket Preview — Warm Ivory & Espresso Striped Header matching real 1080x1080 WebP */
                                             view! {
-                                                <div style="padding:14px;border-radius:18px;background:#080808;border:1.5px solid var(--wh-orange-border);">
-                                                    <div style="border-radius:14px;background:#ffffff;overflow:hidden;color:#111111;">
-                                                        <div style="padding:12px 15px;background:#000000;color:#ffffff;display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #ff6a00;">
+                                                <div style="padding:14px;border-radius:18px;background:linear-gradient(135deg, #fbece1 0%, #f2d1be 100%);border:1.5px solid #e9c2ac;">
+                                                    <div style="border-radius:15px;background:#ffffff;overflow:hidden;color:#231b18;box-shadow:0 10px 24px rgba(140,83,54,0.16);">
+                                                        <div style="padding:12px 15px;background:repeating-linear-gradient(125deg, #2d1912 0px, #2d1912 10px, #23120d 10px, #23120d 20px);color:#ffffff;display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #f07b45;">
                                                             <div style="display:flex;align-items:center;gap:9px;">
-                                                                <span style="width:30px;height:30px;border-radius:9px;background:#ff6a00;color:#000;display:inline-flex;align-items:center;justify-content:center;">
+                                                                <span style="width:30px;height:30px;border-radius:9px;background:linear-gradient(180deg, #ffd24c 0%, #f0a51a 100%);color:#2a1710;display:inline-flex;align-items:center;justify-content:center;">
                                                                     <Icon name="flame" size=16 />
                                                                 </span>
                                                                 <div>
                                                                     <div style="font-weight:800;font-size:14px;">"Locket Streak"</div>
-                                                                    <div style="font-size:10px;color:#a3a3a3;">"Tự động duy trì chuỗi Locket cùng WindHub"</div>
+                                                                    <div style="font-size:10px;color:#d5bfb3;">"Tự động duy trì chuỗi Locket cùng WindHub"</div>
                                                                 </div>
                                                             </div>
-                                                            <span style="padding:3px 9px;border-radius:999px;background:#ff6a00;color:#000000;font-size:10px;font-weight:800;">
+                                                            <span style="padding:3px 10px;border-radius:999px;background:#fff7f2;border:1.2px solid #e59872;color:#d96b38;font-size:9.5px;font-weight:800;">
                                                                 "AUTO CHECK-IN"
                                                             </span>
                                                         </div>
 
                                                         <div style="padding:14px 15px;display:flex;flex-direction:column;gap:11px;">
-                                                            <div style="font-size:12.5px;line-height:1.55;color:#262626;">
+                                                            <div style="font-size:12.5px;line-height:1.58;color:#4b403b;">
                                                                 "Tài khoản "
-                                                                <strong style="padding:2px 7px;border-radius:6px;background:rgba(255,106,0,0.14);color:#ff6a00;">
+                                                                <strong style="display:inline-block;padding:1.5px 7px;border-radius:6px;background:#fcece2;color:#de6b37;">
                                                                     {acc_name.clone()}
                                                                 </strong>
                                                                 " đã được duy trì chuỗi Locket cùng "
-                                                                <strong style="padding:2px 7px;border-radius:6px;background:rgba(255,106,0,0.14);color:#ff6a00;">
+                                                                <strong style="display:inline-block;padding:1.5px 7px;border-radius:6px;background:#fcece2;color:#de6b37;">
                                                                     "WindHub"
                                                                 </strong>
                                                             </div>
 
-                                                            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:11px;background:#f5f5f5;border:1px solid #e5e5e5;font-size:10.5px;">
+                                                            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:#fcf7f4;border:1px solid #f1e4dc;font-size:10.5px;">
                                                                 <div style="min-width:0;">
-                                                                    <div style="color:#737373;font-weight:800;">"TÊN HIỂN THỊ"</div>
-                                                                    <div style="font-weight:800;color:#080808;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                                                                    <div style="color:#8c7e76;font-weight:800;letter-spacing:0.04em;">"TÊN HIỂN THỊ"</div>
+                                                                    <div style="font-weight:800;color:#2a201d;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
                                                                         {acc_name}
                                                                     </div>
                                                                 </div>
                                                                 {if show_streak {
                                                                     view! {
-                                                                        <div style="text-align:right;flex-shrink:0;border-left:1px solid #e5e5e5;padding-left:12px;">
-                                                                            <div style="color:#737373;font-weight:800;">"SỐ CHUỖI HIỆN TẠI"</div>
-                                                                            <div style="display:inline-flex;align-items:center;gap:4px;font-weight:800;font-size:12.5px;color:#ff6a00;">
+                                                                        <div style="text-align:right;flex-shrink:0;border-left:1px solid #efe0d6;padding-left:12px;">
+                                                                            <div style="color:#8c7e76;font-weight:800;letter-spacing:0.04em;">"SỐ CHUỖI HIỆN TẠI"</div>
+                                                                            <div style="display:inline-flex;align-items:center;gap:4px;font-weight:800;font-size:12.5px;color:#de6b37;">
                                                                                 <Icon name="flame" size=12 />
                                                                                 <span>{format!("{} ngày", streak_days)}</span>
                                                                             </div>
@@ -1188,7 +1371,7 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                                                     .into_any()
                                                                 } else {
                                                                     view! {
-                                                                        <span style="padding:3px 8px;border-radius:999px;background:rgba(255,106,0,0.12);color:#ff6a00;font-weight:800;font-size:9.5px;flex-shrink:0;">
+                                                                        <span style="padding:3px 9px;border-radius:999px;background:#fcece2;color:#de6b37;font-weight:800;font-size:9.5px;flex-shrink:0;">
                                                                             "WINDHUB VERIFIED"
                                                                         </span>
                                                                     }
@@ -1196,17 +1379,17 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                                                 }}
                                                             </div>
 
-                                                            <div style="border-top:1.5px dashed #d4d4d4;padding-top:10px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                                                            <div style="border-top:1.5px dashed #e4cfc3;padding-top:10px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
                                                                 <div>
-                                                                    <div style="font-size:9px;font-weight:800;color:#ff6a00;">"TỰ ĐỘNG GIỮ CHUỖI MIỄN PHÍ"</div>
-                                                                    <div style="font-size:13px;font-weight:800;color:#000000;">{host_for_ticket.clone()}</div>
-                                                                    <div style="font-size:10px;color:#525252;">"Quét mã QR hoặc mở link để cài đặt."</div>
+                                                                    <div style="font-size:9px;font-weight:800;color:#da6a38;letter-spacing:0.04em;">"TỰ ĐỘNG GIỮ CHUỖI MIỄN PHÍ"</div>
+                                                                    <div style="font-size:13px;font-weight:800;color:#1f1815;">{host_for_ticket.clone()}</div>
+                                                                    <div style="font-size:10px;color:#5d514b;">"Quét mã QR hoặc mở link để cài đặt."</div>
                                                                 </div>
                                                                 <div style="text-align:center;flex-shrink:0;">
-                                                                    <div style="width:42px;height:42px;border-radius:10px;border:1.5px solid #e5e5e5;background:#ffffff;color:#080808;display:flex;align-items:center;justify-content:center;">
+                                                                    <div style="width:42px;height:42px;border-radius:10px;border:1.5px solid #f0e3db;background:#ffffff;color:#141110;display:flex;align-items:center;justify-content:center;">
                                                                         <Icon name="qr" size=24 />
                                                                     </div>
-                                                                    <span style="display:block;font-size:8px;color:#737373;margin-top:2px;">"Quét mở web"</span>
+                                                                    <span style="display:block;font-size:8px;color:#7e7068;margin-top:2px;">"Quét mở web"</span>
                                                                 </div>
                                                             </div>
                                                         </div>
@@ -1437,7 +1620,7 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                                                         <button
                                                                             type="button"
                                                                             class="wh-btn wh-btn-sm"
-                                                                            disabled=move || drive_page.get() + 1 >= total_pages
+                                                                            disabled={move || drive_page.get() + 1 >= total_pages}
                                                                             on:click=move |_| drive_page.update(|p| *p = (*p + 1).min(total_pages - 1))
                                                                         >
                                                                             "Sau"
