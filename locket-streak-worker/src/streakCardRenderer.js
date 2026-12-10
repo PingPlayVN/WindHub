@@ -61,7 +61,8 @@ export function resolveLocketDisplayName(
 export function buildStreakTicketSvg({
   username = '',
   displayName = '',
-  scheduleTime = '20:00',
+  streakCount = 1,
+  showStreakOnImage = true,
   siteUrl = 'https://windhub.vercel.app/extensions',
   date = new Date(),
   timeZone = 'Asia/Ho_Chi_Minh',
@@ -69,9 +70,10 @@ export function buildStreakTicketSvg({
   const rawName = resolveLocketDisplayName(displayName, username, 'Người dùng Locket');
   const safeName = rawName.length > 20 ? `${rawName.slice(0, 19)}…` : rawName;
   const weekdayLabel = getVietnameseWeekdayLabel(date, timeZone);
-  const safeTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(scheduleTime || ''))
-    ? scheduleTime
-    : '20:00';
+  const safeStreak = Math.max(1, Math.floor(Number(streakCount) || 1));
+  const shouldShowStreak = showStreakOnImage !== false;
+  const streakValueText = `${safeStreak} ngày`;
+  const streakFlameX = Math.max(604, 910 - Math.round(streakValueText.length * 14.2) - 24);
 
   let cleanSiteUrl = String(siteUrl || 'https://windhub.vercel.app/extensions').trim();
   if (!/^https?:\/\//i.test(cleanSiteUrl)) {
@@ -195,13 +197,20 @@ export function buildStreakTicketSvg({
       <rect x="358" y="435" width="136" height="42" rx="11" fill="#FCECE2"/>
       <text x="426" y="464" text-anchor="middle" font-family="Be Vietnam Pro" font-weight="700" font-size="23" fill="#DE6B37">WindHub</text>
 
-      <!-- 2-Column Info Box (Tên hiển thị & Khung giờ hẹn) -->
+      <!-- Display Name & Current Streak Info Box (Replaces scheduled time; controlled by showStreakOnImage toggle) -->
       <rect x="136" y="546" width="810" height="106" rx="22" fill="#FCF7F4" stroke="#F1E4DC" stroke-width="1.5"/>
       <text x="172" y="584" font-family="Be Vietnam Pro" font-weight="700" font-size="15" fill="#8C7E76" letter-spacing="1">TÊN HIỂN THỊ</text>
       <text x="172" y="622" font-family="Be Vietnam Pro" font-weight="700" font-size="23" fill="#2A201D">${escapeXml(safeName)}</text>
 
-      <text x="910" y="584" text-anchor="end" font-family="Be Vietnam Pro" font-weight="700" font-size="15" fill="#8C7E76" letter-spacing="1">KHUNG GIỜ HẸN</text>
-      <text x="910" y="622" text-anchor="end" font-family="Be Vietnam Pro" font-weight="700" font-size="23" fill="#2A201D">${escapeXml(safeTime)} (GMT+7)</text>
+      ${
+        shouldShowStreak
+          ? `<line x1="556" y1="566" x2="556" y2="632" stroke="#EFE0D6" stroke-width="1.5"/>
+      <text x="910" y="584" text-anchor="end" font-family="Be Vietnam Pro" font-weight="700" font-size="15" fill="#8C7E76" letter-spacing="1">SỐ CHUỖI HIỆN TẠI</text>
+      <path d="M${streakFlameX} 601c1.6 5.4 7.3 8.2 7.3 14.9 0 4.6-3.4 8.1-7.3 8.1-4.1 0-7.3-3.4-7.3-7.8 0-3 1.4-5.7 3.5-7.9 0 2.2 1.4 3.3 2.7 3.3 1.1 0 1.8-.9 1.5-2.7-.2-1.6-.7-4.6-.4-7.9z" fill="#F07832"/>
+      <text x="910" y="622" text-anchor="end" font-family="Be Vietnam Pro" font-weight="700" font-size="24" fill="#DE6B37">${escapeXml(streakValueText)}</text>`
+          : `<rect x="708" y="580" width="204" height="38" rx="19" fill="#FCECE2"/>
+      <text x="810" y="605" text-anchor="middle" font-family="Be Vietnam Pro" font-weight="700" font-size="15" fill="#DE6B37" letter-spacing="0.8">WINDHUB VERIFIED</text>`
+      }
 
       <!-- Dashed Perforation -->
       <line x1="120" y1="704" x2="960" y2="704" stroke="#E4CFC3" stroke-width="3" stroke-dasharray="8 8"/>
@@ -265,6 +274,8 @@ export function buildDriveWatermarkBannerSvg({
   displayName = '',
   username = '',
   siteUrl = 'https://windhub.vercel.app',
+  streakCount = 0,
+  showStreakOnImage = false,
   canvasSize = 960,
 } = {}) {
   const rawName = resolveLocketDisplayName(displayName, username, 'Người dùng Locket');
@@ -284,9 +295,15 @@ export function buildDriveWatermarkBannerSvg({
     displayOrigin = 'https://windhub.vercel.app';
   }
 
+  const numericStreak = Math.max(0, Math.floor(Number(streakCount) || 0));
+  const line2Text =
+    showStreakOnImage && numericStreak > 0
+      ? `${displayOrigin} · Chuỗi ${numericStreak} ngày`
+      : displayOrigin;
+
   const suffixText = ' đã dùng tính năng giữ chuỗi tự động';
   const fullLine1Len = safeName.length + suffixText.length;
-  const estTextW = Math.max(Math.round(fullLine1Len * 9.5), Math.round(displayOrigin.length * 9.8));
+  const estTextW = Math.max(Math.round(fullLine1Len * 9.5), Math.round(line2Text.length * 9.8));
   const bannerW = Math.max(380, Math.min(canvasSize - 80, estTextW + 84));
   const bannerH = 72;
   const margin = 40; // Chừa khoảng an toàn khỏi góc bo tròn của widget Locket trên iOS/Android
@@ -331,9 +348,9 @@ export function buildDriveWatermarkBannerSvg({
       <tspan font-weight="700" fill="#FFD25F">${escapeXml(safeName)}</tspan><tspan font-weight="400" fill="#FAF5EB">${escapeXml(suffixText)}</tspan>
     </text>
 
-    <!-- Dòng 2: Link trang web -->
+    <!-- Dòng 2: Link trang web (+ Số chuỗi hiện tại nếu bật toggle) -->
     <text x="${textX}" y="${bannerY + 55}" font-family="Be Vietnam Pro" font-weight="700" font-size="16" fill="#FFFFFF" fill-opacity="0.92" letter-spacing="0.2">
-      ${escapeXml(displayOrigin)}
+      ${escapeXml(line2Text)}
     </text>
   </g>
 </svg>`;

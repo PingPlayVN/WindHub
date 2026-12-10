@@ -233,25 +233,41 @@ test('Node HTTP server adapter (for Render Free Tier) serves /health over real H
   }
 });
 
-test('WindHub Streak Ticket SVG & 1080x1080 WebP renderer produces valid branded card with Locket display name', async () => {
-  const svg = buildStreakTicketSvg({
+test('WindHub Streak Ticket SVG & 1080x1080 WebP renderer replaces scheduled time with current streak count & supports showStreakOnImage toggle', async () => {
+  const svgWithStreak = buildStreakTicketSvg({
     username: 'pingplay',
     displayName: 'Ping Play',
-    scheduleTime: '20:30',
+    streakCount: 28,
+    showStreakOnImage: true,
     siteUrl: 'https://windhub.vercel.app/extensions',
   });
-  assert.ok(svg.includes('Ping Play'));
-  assert.equal(svg.includes('@pingplay'), false, 'Ticket must render Locket displayName instead of @username');
-  assert.ok(svg.includes('TÊN HIỂN THỊ'));
-  assert.ok(svg.includes('AUTO CHECK-IN'));
-  assert.ok(svg.includes('WindHub'));
-  assert.ok(svg.includes('20:30'));
-  assert.ok(svg.includes('windhub.vercel.app'));
+  assert.ok(svgWithStreak.includes('Ping Play'));
+  assert.equal(svgWithStreak.includes('@pingplay'), false, 'Ticket must render Locket displayName instead of @username');
+  assert.ok(svgWithStreak.includes('TÊN HIỂN THỊ'));
+  assert.ok(svgWithStreak.includes('SỐ CHUỖI HIỆN TẠI'));
+  assert.ok(svgWithStreak.includes('28 ngày'));
+  assert.ok(svgWithStreak.includes('AUTO CHECK-IN'));
+  assert.ok(svgWithStreak.includes('WindHub'));
+  assert.equal(svgWithStreak.includes('KHUNG GIỜ HẸN'), false, 'Ticket must never display scheduled time box');
+  assert.equal(svgWithStreak.includes('20:30'), false, 'Ticket must never display scheduled time value');
+  assert.ok(svgWithStreak.includes('windhub.vercel.app'));
+
+  const svgHiddenStreak = buildStreakTicketSvg({
+    username: 'pingplay',
+    displayName: 'Ping Play',
+    streakCount: 28,
+    showStreakOnImage: false,
+    siteUrl: 'https://windhub.vercel.app/extensions',
+  });
+  assert.equal(svgHiddenStreak.includes('SỐ CHUỖI HIỆN TẠI'), false, 'Toggle off must hide streak label');
+  assert.equal(svgHiddenStreak.includes('28 ngày'), false, 'Toggle off must hide streak day count');
+  assert.ok(svgHiddenStreak.includes('WINDHUB VERIFIED'));
 
   const webp = await renderWindHubStreakTicketWebp({
     username: 'pingplay',
     displayName: 'Ping Play',
-    scheduleTime: '20:30',
+    streakCount: 28,
+    showStreakOnImage: true,
     siteUrl: 'https://windhub.vercel.app/extensions',
   });
   assert.equal(Buffer.from(webp.slice(0, 4)).toString('ascii'), 'RIFF');
@@ -354,12 +370,18 @@ test('Black-image streak poster: valid RIFF WEBP, MD5 parity, config update & po
 
   const handler = createWorkerHandler(mockFetch);
 
-  // 1. Update streak config (enable autoDelete + change time)
+  // 1. Update streak config (enable autoDelete + change time + toggle showStreakOnImage)
   const cfgRes = await handler(
     new Request('https://worker.test/api/locket/streak/config', {
       method: 'POST',
       headers: { Authorization: `Bearer ${windhubJwt}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ streakEnabled: true, scheduleTime: '22:15', isPrivate: true, autoDelete: true }),
+      body: JSON.stringify({
+        streakEnabled: true,
+        scheduleTime: '22:15',
+        isPrivate: true,
+        autoDelete: true,
+        showStreakOnImage: false,
+      }),
     }),
     env,
   );
@@ -367,6 +389,7 @@ test('Black-image streak poster: valid RIFF WEBP, MD5 parity, config update & po
   const cfgJson = await cfgRes.json();
   assert.equal(cfgJson.account.scheduleTime, '22:15');
   assert.equal(cfgJson.account.autoDelete, true);
+  assert.equal(cfgJson.account.showStreakOnImage, false);
 
   // 2. Post black image immediately
   const postRes = await handler(
@@ -577,6 +600,14 @@ test('Google Drive folder parser, natural sort & sequential daily photo queue wi
   assert.ok(bannerSvg.includes('Drive User'));
   assert.ok(bannerSvg.includes('đã dùng tính năng giữ chuỗi tự động'));
   assert.ok(bannerSvg.includes('https://windhub.vercel.app'));
+
+  const bannerSvgWithStreak = buildDriveWatermarkBannerSvg({
+    displayName: 'Drive User',
+    siteUrl: 'https://windhub.vercel.app/extensions',
+    streakCount: 14,
+    showStreakOnImage: true,
+  });
+  assert.ok(bannerSvgWithStreak.includes('Chuỗi 14 ngày'));
 
   const bannerPng = await renderDriveWatermarkBannerPng({
     displayName: 'Drive User',

@@ -441,6 +441,7 @@ export async function executeBlackStreakPostForDoc(
   const { yyyymmdd } = getTimePartsInTimezone(now, tz);
   const isPrivate = doc.isPrivate !== false;
   const autoDelete = Boolean(doc.autoDelete);
+  const showStreakOnImage = doc.showStreakOnImage !== false;
 
   // Tự động đồng bộ lại Tên hiển thị (first_name + last_name) nếu tài khoản cũ đang lưu trống hoặc trùng username
   let resolvedDisplayName = String(doc.displayName || '').trim();
@@ -534,6 +535,8 @@ export async function executeBlackStreakPostForDoc(
           displayName: effectiveDisplayName,
           username: resolvedUsername,
           siteUrl: doc.siteUrl || env.PUBLIC_SITE_URL || 'https://windhub.vercel.app',
+          streakCount: displayStreakCount,
+          showStreakOnImage,
         });
         postedSource = 'drive';
         postedDriveFile = {
@@ -563,7 +566,7 @@ export async function executeBlackStreakPostForDoc(
         username: resolvedUsername,
         displayName: effectiveDisplayName,
         streakCount: displayStreakCount,
-        scheduleTime: doc.scheduleTime || '20:00',
+        showStreakOnImage,
         siteUrl: doc.siteUrl || env.PUBLIC_SITE_URL || 'https://windhub.vercel.app/extensions',
         date: now,
         timeZone: tz,
@@ -618,6 +621,7 @@ export async function executeBlackStreakPostForDoc(
     lastDriveWarning: driveWarning,
     lastStreakDateVN: yyyymmdd,
     lastStreakCount: displayStreakCount,
+    showStreakOnImage,
     lastPostAt: now.toISOString(),
     lastPostStatus: 'success',
     lastPostError: '',
