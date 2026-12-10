@@ -2,7 +2,7 @@
 //! Restores real Cloud Firestore `windhub_files` KPIs, Recent Cloud Files stream (`/files?file=...`),
 //! Time-of-day Vietnamese greeting, Quick Launch & Pinning, Local Recent Tools, and Official Channels!
 
-use crate::{bridge::set_theme_settings, icons::Icon, shell::format_vn_number, state::AppContext};
+use crate::{icons::Icon, shell::format_vn_number, state::AppContext};
 use leptos::prelude::*;
 
 struct BentoFeatureCard {
@@ -153,32 +153,15 @@ pub fn DashboardPage() -> impl IntoView {
     let last_pinned = RwSignal::new(Option::<String>::None);
     let (greet_prefix, clock_badge) = greeting_by_local_hour();
 
-    let toggle_motion_quick = move |_| {
-        let cur = ctx.theme.get_untracked();
-        let next_motion = if cur.motion_level == "reduced" {
-            "full"
-        } else {
-            "reduced"
-        };
-        let snap = set_theme_settings(&cur.theme_mode, cur.liquid_glass, next_motion);
-        ctx.theme.set(snap);
-        let label = if next_motion == "full" {
-            "Đã bật chuyển động đàn hồi đầy đủ!"
-        } else {
-            "Đã chuyển sang chế độ giảm chuyển động."
-        };
-        ctx.toast("info", label);
-    };
-
     view! {
         <div style="display:flex;flex-direction:column;gap:20px;">
-            {/* 1. Top Bento Row: Hero Spotlight (Span 8) + Live WASM & Wallet Control Pod (Span 4) */}
+            {/* 1. Top Bento Row: Full-Width Hero Spotlight */}
             <section class="wh-bento-grid">
                 <div
-                    class="wh-card wh-stagger wh-bento-span-8"
+                    class="wh-card wh-stagger wh-bento-span-12"
                     style="--i:0;padding:24px 26px;display:flex;flex-direction:column;justify-content:space-between;gap:18px;border-color:var(--wh-orange-border);"
                 >
-                    <div style="display:flex;flex-direction:column;gap:10px;max-width:680px;">
+                    <div style="display:flex;flex-direction:column;gap:10px;max-width:780px;">
                         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
                             <span class="wh-badge wh-badge-solid-orange">
                                 <Icon name="zap" size=11 />
@@ -249,92 +232,6 @@ pub fn DashboardPage() -> impl IntoView {
                             <span class="wh-kbd">"Ctrl K"</span>
                         </button>
                     </div>
-                </div>
-
-                {/* Right Span-4 Pod: Real Runtime, Wallet Xu & Tactile Motion Switch */}
-                <div
-                    class="wh-card wh-stagger wh-bento-span-4"
-                    style="--i:1;padding:22px;display:flex;flex-direction:column;justify-content:space-between;gap:13px;"
-                >
-                    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
-                        <div style="display:flex;align-items:center;gap:10px;">
-                            <span class="wh-icon-emblem" style="width:38px;height:38px;">
-                                <Icon name="cpu" size=18 />
-                            </span>
-                            <div>
-                                <div style="font-weight:800;font-size:13.5px;color:var(--wh-text-primary);">
-                                    "Trạng thái Hệ thống"
-                                </div>
-                                <div class="wh-mono" style="font-size:10.5px;color:var(--wh-text-secondary);">
-                                    "Rust · Leptos WASM v0.7"
-                                </div>
-                            </div>
-                        </div>
-                        <span class="wh-badge wh-badge-success">"ONLINE"</span>
-                    </div>
-
-                    <div style="display:flex;flex-direction:column;gap:8px;">
-                        {move || {
-                            let auth = ctx.auth.get();
-                            if auth.signed_in {
-                                view! {
-                                    <div class="wh-surface-inset" style="padding:10px 12px;display:flex;align-items:center;justify-content:space-between;border-color:var(--wh-orange-border);">
-                                        <span style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--wh-text-secondary);font-weight:700;">
-                                            <span style="color:var(--wh-orange);display:inline-flex;"><Icon name="coins" size=14 /></span>
-                                            <span>"Ví xu giải trí"</span>
-                                        </span>
-                                        <span class="wh-mono" style="font-size:13px;font-weight:800;color:var(--wh-orange);">
-                                            {format!("{} xu", format_vn_number(auth.wallet_balance))}
-                                        </span>
-                                    </div>
-                                }.into_any()
-                            } else {
-                                view! {
-                                    <div class="wh-surface-inset" style="padding:10px 12px;display:flex;align-items:center;justify-content:space-between;">
-                                        <span style="font-size:12.5px;color:var(--wh-text-secondary);font-weight:600;">"Công cụ đã ghim"</span>
-                                        <span class="wh-mono" style="font-size:13px;font-weight:800;color:var(--wh-orange);">
-                                            {move || format!("{} mục", ctx.favorites.get().len())}
-                                        </span>
-                                    </div>
-                                }.into_any()
-                            }
-                        }}
-
-                        <div class="wh-surface-inset" style="padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
-                            <div>
-                                <div style="font-size:12.5px;font-weight:700;color:var(--wh-text-primary);">
-                                    "Chuyển động đàn hồi"
-                                </div>
-                                <div style="font-size:11px;color:var(--wh-text-secondary);">
-                                    "Phản hồi vật lý nút & thẻ"
-                                </div>
-                            </div>
-                            <button
-                                type="button"
-                                role="switch"
-                                class=move || if ctx.theme.get().motion_level != "reduced" { "wh-switch is-checked" } else { "wh-switch" }
-                                aria-label="Bật hoặc tắt chuyển động đàn hồi"
-                                aria-checked=move || if ctx.theme.get().motion_level != "reduced" { "true" } else { "false" }
-                                data-checked=move || if ctx.theme.get().motion_level != "reduced" { "true" } else { "false" }
-                                on:click=toggle_motion_quick
-                            >
-                                <span class="wh-switch-thumb" />
-                            </button>
-                        </div>
-                    </div>
-
-                    <button
-                        type="button"
-                        class="wh-btn wh-btn-sm"
-                        style="width:100%;justify-content:space-between;"
-                        on:click=move |_| ctx.navigate("/settings")
-                    >
-                        <span style="display:inline-flex;align-items:center;gap:7px;">
-                            <Icon name="sliders" size=13 />
-                            <span>"Tùy chỉnh thiết bị P2P & PWA"</span>
-                        </span>
-                        <Icon name="chevron-right" size=14 />
-                    </button>
                 </div>
             </section>
 

@@ -48,7 +48,13 @@ test('Compiled Leptos WebAssembly binary validates & exports mount_windhub_lepto
     );
   }
 
-  for (const forbiddenAttrPrefix of ['attr:data-', 'attr:aria-', 'wh-studio-window', 'KHUNG GIỜ HẸN']) {
+  for (const forbiddenAttrPrefix of [
+    'attr:data-',
+    'attr:aria-',
+    'wh-studio-window',
+    'KHUNG GIỜ HẸN',
+    'Trạng thái Hệ thống',
+  ]) {
     assert.equal(
       wasmUtf8.includes(forbiddenAttrPrefix),
       false,
@@ -154,7 +160,7 @@ test('V2 Pure Black x Vibrant Orange Design System & Playful Motion tokens are p
   const swPath = path.resolve(ROOT, 'dist', 'sw.js');
   if (existsSync(swPath)) {
     const swText = readFileSync(swPath, 'utf8');
-    assert.equal(swText.includes('windhub-shell-v10'), true);
+    assert.equal(swText.includes('windhub-shell-v11'), true);
     assert.equal(swText.includes('wasm'), true, 'Service Worker must cache .wasm assets');
     const distAssets = readdirSync(path.resolve(ROOT, 'dist', 'assets'));
     assert.equal(
