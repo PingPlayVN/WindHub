@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // scripts/verify-protected.mjs
 // Automated cryptographic guard for WindHub's Protected Entertainment Zone.
-// Verifies SHA-256 hashes of all 34 protected files against the immutable baseline manifest
+// Verifies SHA-256 hashes of all 37 protected files against the immutable baseline manifest
 // and ensures `git diff --name-only` against `main` never includes any protected path.
 
 import { createHash } from 'node:crypto';

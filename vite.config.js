@@ -4,12 +4,19 @@ import tailwindcss from '@tailwindcss/vite'
 
 const WINDTANK_REMOTE_ORIGIN =
   globalThis.process?.env?.VITE_WINDTANK_ORIGIN || 'https://windtank-trouble.vercel.app';
+const WINDBATTLEGROUND_REMOTE_ORIGIN =
+  globalThis.process?.env?.VITE_WINDBATTLEGROUND_ORIGIN || 'https://dautruongkhacnghiet.vercel.app';
 
-const windtankProxyConfig = {
+const gameProxyConfig = {
   '/windtank': {
     target: WINDTANK_REMOTE_ORIGIN,
     changeOrigin: true,
     rewrite: (path) => path.replace(/^\/windtank/, '') || '/',
+  },
+  '/windbattleground': {
+    target: WINDBATTLEGROUND_REMOTE_ORIGIN,
+    changeOrigin: true,
+    rewrite: (path) => path.replace(/^\/windbattleground/, '') || '/',
   },
 };
 
@@ -30,45 +37,52 @@ function offlineAppPlugin() {
         '/windhub-512.png',
         '/windhub-logo.svg',
         '/games/windtank-cover.jpg',
+        '/games/windbattleground-cover.jpg',
         '/games/tai-xiu-cover.jpg',
         '/games/bau-cua-cover.jpg',
         ...appAssets,
       ])];
 
       const workerSource = [
-        'const CACHE_NAME = "windhub-shell-v11";',
+        'const CACHE_NAME = "windhub-shell-v12";',
         'const WINDTANK_CACHE = "windhub-windtank-v1";',
+        'const WINDBATTLEGROUND_CACHE = "windhub-windbattleground-v1";',
         `const PRECACHE_URLS = ${JSON.stringify(precacheUrls)};`,
         'self.addEventListener("install", (event) => {',
         '  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS)).then(() => self.skipWaiting()));',
         '});',
         'self.addEventListener("activate", (event) => {',
-        '  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => (key.startsWith("windhub-shell-") && key !== CACHE_NAME) || (key.startsWith("windhub-windtank-") && key !== WINDTANK_CACHE)).map((key) => caches.delete(key)))).then(() => self.clients.claim()));',
+        '  event.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((key) => (key.startsWith("windhub-shell-") && key !== CACHE_NAME) || (key.startsWith("windhub-windtank-") && key !== WINDTANK_CACHE) || (key.startsWith("windhub-windbattleground-") && key !== WINDBATTLEGROUND_CACHE)).map((key) => caches.delete(key)))).then(() => self.clients.claim()));',
         '});',
         'self.addEventListener("fetch", (event) => {',
         '  const request = event.request;',
         '  const url = new URL(request.url);',
         '  if (request.method !== "GET" || url.origin !== self.location.origin) return;',
-        '  if (url.pathname === "/windtank" || url.pathname.startsWith("/windtank/")) {',
-        '    const isWindTankEntry = request.mode === "navigate" || url.pathname === "/windtank" || url.pathname === "/windtank/" || url.pathname.endsWith("/index.html");',
-        '    if (isWindTankEntry) {',
+        '  const isWindTankReq = url.pathname === "/windtank" || url.pathname.startsWith("/windtank/");',
+        '  const isWindBattlegroundReq = url.pathname === "/windbattleground" || url.pathname.startsWith("/windbattleground/");',
+        '  if (isWindTankReq || isWindBattlegroundReq) {',
+        '    const prefix = isWindTankReq ? "/windtank" : "/windbattleground";',
+        '    const cacheKey = isWindTankReq ? WINDTANK_CACHE : WINDBATTLEGROUND_CACHE;',
+        '    const indexKey = prefix + "/index.html";',
+        '    const isGameEntry = request.mode === "navigate" || url.pathname === prefix || url.pathname === prefix + "/" || url.pathname.endsWith("/index.html");',
+        '    if (isGameEntry) {',
         '      event.respondWith((async () => {',
-        '        const cache = await caches.open(WINDTANK_CACHE);',
+        '        const cache = await caches.open(cacheKey);',
         '        try {',
         '          const response = await fetch(request);',
-        '          if (response.ok) await cache.put("/windtank/index.html", response.clone());',
+        '          if (response.ok) await cache.put(indexKey, response.clone());',
         '          return response;',
         '        } catch {',
-        '          return (await cache.match(request, { ignoreSearch: true })) || (await cache.match("/windtank/index.html")) || (await caches.match("/windtank/index.html", { ignoreSearch: true }));',
+        '          return (await cache.match(request, { ignoreSearch: true })) || (await cache.match(indexKey)) || (await caches.match(indexKey, { ignoreSearch: true }));',
         '        }',
         '      })());',
         '      return;',
         '    }',
-        '    const isHashedChunk = /\\/windtank\\/assets\\/.+-[A-Za-z0-9_-]{6,}\\.(?:js|mjs|css)$/i.test(url.pathname);',
+        '    const isImmutableAsset = /\\/assets\\/.+-[A-Za-z0-9_-]{6,}\\.(?:js|mjs|css)$/i.test(url.pathname) || url.searchParams.has("v");',
         '    event.respondWith((async () => {',
-        '      const cache = await caches.open(WINDTANK_CACHE);',
-        '      if (isHashedChunk) {',
-        '        const cached = await cache.match(request, { ignoreSearch: true });',
+        '      const cache = await caches.open(cacheKey);',
+        '      if (isImmutableAsset) {',
+        '        const cached = await cache.match(request) || await cache.match(request, { ignoreSearch: true });',
         '        if (cached) return cached;',
         '      }',
         '      try {',
@@ -76,7 +90,7 @@ function offlineAppPlugin() {
         '        if (response.ok) await cache.put(request, response.clone());',
         '        return response;',
         '      } catch {',
-        '        return (await cache.match(request, { ignoreSearch: true })) || (await caches.match(request, { ignoreSearch: true }));',
+        '        return (await cache.match(request)) || (await cache.match(request, { ignoreSearch: true })) || (await caches.match(request, { ignoreSearch: true }));',
         '      }',
         '    })());',
         '    return;',
@@ -115,10 +129,10 @@ export default defineConfig({
     offlineAppPlugin(),
   ],
   server: {
-    proxy: windtankProxyConfig,
+    proxy: gameProxyConfig,
   },
   preview: {
-    proxy: windtankProxyConfig,
+    proxy: gameProxyConfig,
   },
   resolve: {
     alias: {

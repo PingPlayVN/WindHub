@@ -336,10 +336,18 @@ pub fn build_global_command_catalog(is_admin: bool) -> Vec<CommandItem> {
         CommandItem {
             id: "nav-entertainment".into(),
             title: "Khu vực Giải trí".into(),
-            subtitle: "Tài Xỉu Dân Gian & Đấu trường WindTank Trouble".into(),
+            subtitle: "Tài Xỉu Dân Gian, WindTank Trouble & Đấu Trường Khắc Nghiệt".into(),
             category: "Giải trí".into(),
             action_path: "/entertainment".into(),
-            keywords: "game entertainment giai tri tai xiu windtank".into(),
+            keywords: "game entertainment giai tri tai xiu windtank dau truong khac nghiet gun mayhem".into(),
+        },
+        CommandItem {
+            id: "game-windbattleground".into(),
+            title: "Đấu Trường Khắc Nghiệt".into(),
+            subtitle: "Bắn súng đối kháng đảo bay 1–4 người chơi (Gun Mayhem Redux · Chơi được Offline)".into(),
+            category: "Giải trí".into(),
+            action_path: "/entertainment/windbattleground".into(),
+            keywords: "dau truong khac nghiet gun mayhem redux windbattleground game offline pvp".into(),
         },
         CommandItem {
             id: "tool-casio".into(),

@@ -4,12 +4,14 @@ All files listed below belong to **Category A — Absolute Protected Zone**. The
 
 Automated enforcement: `node scripts/verify-protected.mjs` checks every file's SHA-256 hash against `D:\Project\repo\node\WindHub_Backups\entertainment_immutable\protected_manifest.json` and rejects any `git diff` touching these paths.
 
-## 1. Protected Frontend Game Source (`src/modules/Entertainment/**` — 22 files)
+## 1. Protected Frontend Game Source (`src/modules/Entertainment/**` — 24 files)
 
 - `src/modules/Entertainment/index.jsx` — Entertainment Hub landing & game launcher cards
 - `src/modules/Entertainment/components/GameShareModal.jsx` — Game QR/link sharing modal
 - `src/modules/Entertainment/WindTank/index.jsx` — WindTank Trouble full-screen arena host
 - `src/modules/Entertainment/WindTank/windtankOfflineSync.js` — Offline PWA cache synchronizer for WindTank
+- `src/modules/Entertainment/WindBattleground/index.jsx` — Đấu Trường Khắc Nghiệt (Gun Mayhem Redux) full-screen arena host with orientation-synced exit bridge & fullscreen recommendation banner
+- `src/modules/Entertainment/WindBattleground/windbattlegroundOfflineSync.js` — Offline PWA cache synchronizer for WindBattleground (`/windbattleground/*`)
 - `src/modules/Entertainment/TaiXiu/index.jsx` — Tài Xỉu Dân Gian main game stage
 - `src/modules/Entertainment/TaiXiu/hooks/useTaiXiuSocket.js` — Realtime Durable Object WebSocket & Provably Fair wallet settlement hook
 - `src/modules/Entertainment/TaiXiu/utils/provablyFair.js` — SHA-256 Provably Fair dice verification & Bão x3 payout evaluator
@@ -29,11 +31,12 @@ Automated enforcement: `node scripts/verify-protected.mjs` checks every file's S
 - `src/modules/Entertainment/TaiXiu/components/SoiCauModal.jsx`
 - `src/modules/Entertainment/TaiXiu/components/SoundSettingsModal.jsx`
 
-## 2. Protected Game Static Assets (`public/**` — 5 files)
+## 2. Protected Game Static Assets (`public/**` — 6 files)
 
 - `public/games/bau-cua-cover.jpg`
 - `public/games/tai-xiu-cover.jpg`
 - `public/games/windtank-cover.jpg`
+- `public/games/windbattleground-cover.jpg`
 - `public/audio/vietnameselofi.mp3`
 - `public/hamster.png`
 

@@ -22,6 +22,7 @@ const LoginModal = lazy(() => import('@/modules/Auth/LoginModal'));
 const Entertainment = lazy(() => import('@/modules/Entertainment'));
 const TaiXiu = lazy(() => import('@/modules/Entertainment/TaiXiu'));
 const WindTankGame = lazy(() => import('@/modules/Entertainment/WindTank'));
+const WindBattlegroundGame = lazy(() => import('@/modules/Entertainment/WindBattleground'));
 
 function App() {
   const navigate = useNavigate();
@@ -41,6 +42,11 @@ function App() {
     location.pathname.startsWith('/entertainment/windtank') ||
     location.pathname === '/windtank-game';
 
+  const isWindBattlegroundFullScreen =
+    location.pathname.startsWith('/entertainment/windbattleground') ||
+    location.pathname === '/windbattleground-game' ||
+    location.pathname === '/dau-truong-khac-nghiet';
+
   useEffect(() => {
     if (checkedPwaLaunch.current) return;
     checkedPwaLaunch.current = true;
@@ -56,6 +62,9 @@ function App() {
       if (navigator.onLine) {
         import('@/modules/Entertainment/WindTank/windtankOfflineSync')
           .then(({ syncWindTankOfflineCache }) => syncWindTankOfflineCache())
+          .catch(() => {});
+        import('@/modules/Entertainment/WindBattleground/windbattlegroundOfflineSync')
+          .then(({ syncWindBattlegroundOfflineCache }) => syncWindBattlegroundOfflineCache())
           .catch(() => {});
       }
     }, 2200);
@@ -122,6 +131,18 @@ function App() {
     );
   }
 
+  // CHẾ ĐỘ CHƠI GAME TOÀN MÀN HÌNH CHO ĐẤU TRƯỜNG KHẮC NGHIỆT (HỖ TRỢ OFFLINE)
+  if (isWindBattlegroundFullScreen) {
+    return (
+      <MotionConfig reducedMotion="never" transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}>
+        <Toaster position="top-right" richColors theme={theme} />
+        <Suspense fallback={<Loader fullScreen text="Đang mở Đấu Trường Khắc Nghiệt..." />}>
+          <WindBattlegroundGame />
+        </Suspense>
+      </MotionConfig>
+    );
+  }
+
   // CHẾ ĐỘ CHƠI GAME TOÀN MÀN HÌNH CHUYÊN BIỆT CHO TÀI XỈU (GIỮ NGUYÊN 100%)
   if (isTaiXiuFullScreen) {
     return (
@@ -162,6 +183,9 @@ function App() {
             <Route path="/entertainment" element={<Entertainment />} />
             <Route path="/entertainment/windtank" element={<WindTankGame />} />
             <Route path="/windtank-game" element={<Navigate to="/entertainment/windtank" replace />} />
+            <Route path="/entertainment/windbattleground" element={<WindBattlegroundGame />} />
+            <Route path="/windbattleground-game" element={<Navigate to="/entertainment/windbattleground" replace />} />
+            <Route path="/dau-truong-khac-nghiet" element={<Navigate to="/entertainment/windbattleground" replace />} />
             <Route path="/entertainment/tai-xiu" element={<OfflineGate pageTitle="Tài Xỉu Dân Gian"><TaiXiu /></OfflineGate>} />
             <Route path="/lottery" element={<Navigate to="/entertainment/tai-xiu" replace />} />
             <Route path="/tai-xiu" element={<Navigate to="/entertainment/tai-xiu" replace />} />

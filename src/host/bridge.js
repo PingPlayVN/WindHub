@@ -179,11 +179,14 @@ export function initWindHubHostBridge() {
   window.addEventListener('keydown', blockDevTools);
   window.addEventListener('contextmenu', blockRightClick);
 
-  // 6. Warm WindTank offline PWA cache lazily without touching protected game code
+  // 6. Warm WindTank & WindBattleground offline PWA caches lazily without touching protected game code
   window.setTimeout(() => {
     if (navigator.onLine) {
       import('@/modules/Entertainment/WindTank/windtankOfflineSync')
         .then(({ syncWindTankOfflineCache }) => syncWindTankOfflineCache())
+        .catch(() => {});
+      import('@/modules/Entertainment/WindBattleground/windbattlegroundOfflineSync')
+        .then(({ syncWindBattlegroundOfflineCache }) => syncWindBattlegroundOfflineCache())
         .catch(() => {});
     }
   }, 2600);
@@ -608,6 +611,7 @@ export async function mountIsolatedReactRoute(containerId, routeKey) {
   let wrapOfflineTitle = '';
   let isTaiXiuStage = false;
   let isWindTankStage = false;
+  let isWindBattlegroundStage = false;
 
   if (routeKey === 'entertainment') {
     TargetComponent = (await import('@/modules/Entertainment')).default;
@@ -618,6 +622,9 @@ export async function mountIsolatedReactRoute(containerId, routeKey) {
   } else if (routeKey === 'windtank') {
     TargetComponent = (await import('@/modules/Entertainment/WindTank')).default;
     isWindTankStage = true;
+  } else if (routeKey === 'windbattleground') {
+    TargetComponent = (await import('@/modules/Entertainment/WindBattleground')).default;
+    isWindBattlegroundStage = true;
   } else if (routeKey === 'files') {
     TargetComponent = (await import('@/modules/FileManager')).default;
     wrapOfflineTitle = 'Quản lý Tệp';
@@ -651,7 +658,10 @@ export async function mountIsolatedReactRoute(containerId, routeKey) {
   }
 
   let tree;
-  if (isWindTankStage) {
+  if (isWindTankStage || isWindBattlegroundStage) {
+    const loaderText = isWindBattlegroundStage
+      ? 'Đang mở Đấu Trường Khắc Nghiệt...'
+      : 'Đang mở đấu trường WindTank Trouble...';
     tree = React.createElement(
       BrowserRouter,
       null,
@@ -661,7 +671,7 @@ export async function mountIsolatedReactRoute(containerId, routeKey) {
         React.createElement(Toaster, { position: 'top-right', richColors: true, theme }),
         React.createElement(
           React.Suspense,
-          { fallback: React.createElement(Loader, { fullScreen: true, text: 'Đang mở đấu trường WindTank Trouble...' }) },
+          { fallback: React.createElement(Loader, { fullScreen: true, text: loaderText }) },
           innerNode,
         ),
       ),

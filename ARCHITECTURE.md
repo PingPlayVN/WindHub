@@ -5,9 +5,12 @@
 Every module in WindHub has been audited and classified into Categories A–F:
 
 ### Category A — Absolute Protected Entertainment Zone (0 Bytes Modified)
-- `src/modules/Entertainment/**` (22 files: Entertainment Hub, Tài Xỉu Dân Gian, WindTank Trouble)
-- `public/games/**`, `public/audio/vietnameselofi.mp3`, `public/hamster.png` (5 assets)
+- `src/modules/Entertainment/**` (24 files: Entertainment Hub, Tài Xỉu Dân Gian, WindTank Trouble, Đấu Trường Khắc Nghiệt / WindBattleground)
+- `public/games/**`, `public/audio/vietnameselofi.mp3`, `public/hamster.png` (6 assets)
 - `cloudflare-worker/**` (7 files: `LotteryRoom` & `PlayerAccountDO` SQLite Durable Objects)
+- **Standalone Game Repositories (External to `WindHub` monorepo):**
+  - **`WindBattleground` ("Đấu Trường Khắc Nghiệt"):** Separate repository at `../WindBattleground` (`https://github.com/PingPlayVN/dautruongkhacnghiet.git`), deployed to `https://dautruongkhacnghiet.vercel.app/` and proxied same-origin under `/windbattleground/*` (`windhub-windbattleground-v1` offline cache).
+  - **`WindTank` ("WindTank Trouble"):** Separate repository at `../WindTank`, deployed to `https://windtank-trouble.vercel.app/` and proxied same-origin under `/windtank/*` (`windhub-windtank-v1` offline cache).
 
 ### Category B — Migrated Rust/Leptos Frontend Application & Modules (`crates/windhub-web`)
 - **Application Entry & Commercial Shell:** Leptos 0.7 CSR (`wasm32-unknown-unknown` + `wasm-bindgen`) owning routing, Obsidian/Orange theme synchronization, collapsible industrial sidebar, top command header, breadcrumbs, `Ctrl+K` fuzzy command palette, toast notifications, modal/drawer host, and mobile bottom navigation.
@@ -37,10 +40,10 @@ Every module in WindHub has been audited and classified into Categories A–F:
 
 ### Category E & F — Infrastructure, Hosting & Third-Party Compatibility Bridges
 - **Static Deployment Compatibility (Vercel Free & Cloudflare Pages Free):**
-  - `crates/windhub-web` compiles to optimized WASM (`wasm-bindgen`) inside `src/wasm-pkg/` and integrates directly into the static Vite build (`dist/`), preserving `vercel.json` (`/windtank/*` proxy + SPA fallback) and offline `sw.js` caching at $0 cost.
+  - `crates/windhub-web` compiles to optimized WASM (`wasm-bindgen`) inside `src/wasm-pkg/` and integrates directly into the static Vite build (`dist/`), preserving `vercel.json` (`/windtank/*` & `/windbattleground/*` proxies + SPA fallback) and offline `sw.js` caching at $0 cost.
 - **Isolated React Compatibility Bridge (`src/legacy-bridge/`):**
   - Lazily loaded **only** when the user navigates to:
-    1. **Protected Entertainment Routes** (`/entertainment`, `/entertainment/tai-xiu`, `/tai-xiu`, `/lottery`, `/entertainment/windtank`, `/windtank-game`) — mounts the 100% untouched `src/modules/Entertainment/**` components.
+    1. **Protected Entertainment Routes** (`/entertainment`, `/entertainment/tai-xiu`, `/tai-xiu`, `/lottery`, `/entertainment/windtank`, `/windtank-game`, `/entertainment/windbattleground`, `/windbattleground-game`, `/dau-truong-khac-nghiet`) — mounts the 100% untouched `src/modules/Entertainment/**` components.
     2. **Heavy Browser SDK Routes** (`/files` using PDFium/@embedpdf, Mammoth DOCX, SheetJS XLSX, PPTX renderer, Uploadcare, and Firestore realtime snapshots; `/p2p` using browser `RTCPeerConnection` + `RTCDataChannel` streaming) — wrapped inside the Leptos Commercial Shell via a clean custom-element/DOM mount boundary and styled consistently without breaking any file upload/download/preview or WebRTC DataChannel workflow.
   - **Shared Auth & Theme Bridge (`window.__WINDHUB_BRIDGE__`):** Bidirectional event bus keeping Firebase Auth (`useAuthStore` / `firebase/auth`) and Theme Preferences (`windhub-appearance-v2`) 100% synchronized between Leptos signals and the lazy React island.
 

@@ -4,6 +4,11 @@
       "source": "/windtank",
       "destination": "/windtank/",
       "permanent": false
+    },
+    {
+      "source": "/windbattleground",
+      "destination": "/windbattleground/",
+      "permanent": false
     }
   ],
   "rewrites": [
@@ -14,6 +19,14 @@
     {
       "source": "/windtank/:path*",
       "destination": "https://windtank-trouble.vercel.app/:path*"
+    },
+    {
+      "source": "/windbattleground/",
+      "destination": "https://dautruongkhacnghiet.vercel.app/index.html"
+    },
+    {
+      "source": "/windbattleground/:path*",
+      "destination": "https://dautruongkhacnghiet.vercel.app/:path*"
     },
     {
       "source": "/(.*)",

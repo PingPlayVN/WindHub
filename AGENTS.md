@@ -2,14 +2,16 @@
 
 > **CRITICAL FOR ALL AI AGENTS:** Read this file before modifying Locket extensions, backend workers, Rust/Leptos WASM modules, or Entertainment routes.
 
-## 1. External Backend Repositories (DO NOT FORGET!)
+## 1. External Backend & Standalone Game Repositories (DO NOT FORGET!)
 
-WindHub's backend services are deployed across **separate GitHub repositories** on Render / Cloudflare. Modifying files inside this monorepo alone will **NOT** update live Render services unless synced to their dedicated deployment repo:
+WindHub's backend services and standalone HTML5 arcade games are deployed across **separate GitHub repositories** on Render / Vercel / Cloudflare. Modifying files inside this monorepo alone will **NOT** update those standalone deployments unless synced/committed in their own repository:
 
-| Service | Local Directory in `WindHub` | Live Production Endpoint | Dedicated Deployment GitHub Repo |
+| Service / Game | Local Directory | Live Production Endpoint | Dedicated Deployment GitHub Repo |
 | :--- | :--- | :--- | :--- |
-| **Locket Auto Streak Worker** (Ticket WebP, Google Drive Watermark Banner, Daily Cron, Firestore AES-256-GCM) | `locket-streak-worker/` | `https://locketwindhub-backend.onrender.com` (`GET /health` -> `version`) | **`https://github.com/PingPlayVN/LocketWindhub_Backend.git`** (`main` branch; repo root maps 1:1 to `locket-streak-worker/*`) |
-| **Locket Celebrity Hub Worker** | `locket-celebrity-worker/` | `https://locketwindhub-sendrequest-backend.onrender.com` | Standalone Render service |
+| **Locket Auto Streak Worker** (Ticket WebP, Google Drive Watermark Banner, Daily Cron, Firestore AES-256-GCM) | `locket-streak-worker/` (inside `WindHub`) | `https://locketwindhub-backend.onrender.com` (`GET /health` -> `version`) | **`https://github.com/PingPlayVN/LocketWindhub_Backend.git`** (`main` branch; repo root maps 1:1 to `locket-streak-worker/*`) |
+| **Locket Celebrity Hub Worker** | `locket-celebrity-worker/` (inside `WindHub`) | `https://locketwindhub-sendrequest-backend.onrender.com` | Standalone Render service |
+| **Đấu Trường Khắc Nghiệt (`WindBattleground` — Gun Mayhem Redux)** | **`../WindBattleground/`** (`D:\Project\repo\node\WindBattleground` — **separate repo**, integrated into WindHub via `/windbattleground/*` proxy & `src/modules/Entertainment/WindBattleground/`) | **`https://dautruongkhacnghiet.vercel.app`** | **`https://github.com/PingPlayVN/dautruongkhacnghiet.git`** (Standalone Vercel deployment; NEVER nest git history inside `WindHub`) |
+| **WindTank Trouble (`WindTank`)** | **`../WindTank/`** (`D:\Project\repo\node\WindTank` — **separate repo**, integrated into WindHub via `/windtank/*` proxy & `src/modules/Entertainment/WindTank/`) | **`https://windtank-trouble.vercel.app`** | Standalone Vercel deployment proxied at `/windtank/*` |
 | **WindHub Main Web App** (Rust/Leptos WASM + Vite) | `./` (root) | `https://windhub.vercel.app` | `https://github.com/PingPlayVN/WindHub.git` |
 
 ### Mandatory Sync Rule for `locket-streak-worker/`
@@ -24,14 +26,14 @@ Whenever you modify any file in `locket-streak-worker/**` (`streakCardRenderer.j
 ## 2. Absolute Protected Zone — Entertainment Games (`0` Bytes Modified)
 
 - **NEVER** edit, format, move, or delete any file in:
-  - `src/modules/Entertainment/**` (22 files)
-  - `public/games/**`, `public/audio/vietnameselofi.mp3`, `public/hamster.png` (5 files)
+  - `src/modules/Entertainment/**` (24 files: Entertainment Hub, Tài Xỉu, WindTank, WindBattleground)
+  - `public/games/**`, `public/audio/vietnameselofi.mp3`, `public/hamster.png` (6 files)
   - `cloudflare-worker/**` (7 files)
 - After every phase, run:
   ```bash
   node scripts/verify-protected.mjs
   ```
-  All `34/34` SHA-256 hashes must match with `0` violations.
+  All `37/37` SHA-256 hashes must match with `0` violations.
 
 ---
 

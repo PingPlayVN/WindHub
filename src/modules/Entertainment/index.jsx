@@ -19,6 +19,10 @@ import {
   hasWindTankOfflineCache,
   syncWindTankOfflineCache,
 } from './WindTank/windtankOfflineSync';
+import {
+  hasWindBattlegroundOfflineCache,
+  syncWindBattlegroundOfflineCache,
+} from './WindBattleground/windbattlegroundOfflineSync';
 
 const OFFLINE_GAMES = [
   {
@@ -31,6 +35,21 @@ const OFFLINE_GAMES = [
     thumbnail: '/games/windtank-cover.jpg',
     badge: 'Chơi được Offline',
     link: '/entertainment/windtank',
+    roomTitle: 'Trò Chơi Giải Trí',
+    ctaLabel: 'Chơi ngay',
+    isLive: true,
+    requiresInternet: false,
+  },
+  {
+    id: 'wind-battleground',
+    title: 'Đấu Trường Khắc Nghiệt',
+    genre: 'Hành động · Bắn súng đối kháng đảo bay',
+    playersLabel: '1–4 người chơi · AI & PvP',
+    description:
+      'Đại chiến súng đạn bùng nổ trên các hòn đảo lơ lửng (Gun Mayhem Redux) với hàng chục vũ khí hạng nặng, hòm tiếp tế ngẫu nhiên và kỹ năng đẩy văng đối thủ khỏi sàn đấu.',
+    thumbnail: '/games/windbattleground-cover.jpg',
+    badge: 'Chơi được Offline',
+    link: '/entertainment/windbattleground',
     roomTitle: 'Trò Chơi Giải Trí',
     ctaLabel: 'Chơi ngay',
     isLive: true,
@@ -238,11 +257,17 @@ export default function Entertainment() {
 
     const refreshCacheStatus = async () => {
       if (navigator.onLine) {
-        const res = await syncWindTankOfflineCache();
-        if (!cancelled) setWindtankCached(Boolean(res.cached));
+        const [wtRes, wbRes] = await Promise.all([
+          syncWindTankOfflineCache(),
+          syncWindBattlegroundOfflineCache(),
+        ]);
+        if (!cancelled) setWindtankCached(Boolean(wtRes.cached || wbRes.cached));
       } else {
-        const cached = await hasWindTankOfflineCache();
-        if (!cancelled) setWindtankCached(cached);
+        const [wtCached, wbCached] = await Promise.all([
+          hasWindTankOfflineCache(),
+          hasWindBattlegroundOfflineCache(),
+        ]);
+        if (!cancelled) setWindtankCached(Boolean(wtCached || wbCached));
       }
     };
 
@@ -254,9 +279,11 @@ export default function Entertainment() {
     };
     const handleOffline = () => {
       setIsOnline(false);
-      hasWindTankOfflineCache().then((cached) => {
-        if (!cancelled) setWindtankCached(cached);
-      });
+      Promise.all([hasWindTankOfflineCache(), hasWindBattlegroundOfflineCache()]).then(
+        ([wtCached, wbCached]) => {
+          if (!cancelled) setWindtankCached(Boolean(wtCached || wbCached));
+        },
+      );
     };
 
     window.addEventListener('online', handleOnline);

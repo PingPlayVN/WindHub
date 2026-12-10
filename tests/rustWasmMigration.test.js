@@ -40,6 +40,8 @@ test('Compiled Leptos WebAssembly binary validates & exports mount_windhub_lepto
     'WINDHUB ADMIN CONSOLE', // Admin-only management & interactive web console
     'SỐ CHUỖI HIỆN TẠI', // Current streak count replacing scheduled time on Locket ticket
     'showStreakOnImage', // User toggle controlling streak count visibility on posted image
+    '/entertainment/windbattleground', // Full-screen Đấu Trường Khắc Nghiệt route in Leptos WASM
+    'Đấu Trường Khắc Nghiệt', // Command palette & Entertainment entry
   ]) {
     assert.equal(
       wasmUtf8.includes(parityMarker),
@@ -160,7 +162,9 @@ test('V2 Pure Black x Vibrant Orange Design System & Playful Motion tokens are p
   const swPath = path.resolve(ROOT, 'dist', 'sw.js');
   if (existsSync(swPath)) {
     const swText = readFileSync(swPath, 'utf8');
-    assert.equal(swText.includes('windhub-shell-v11'), true);
+    assert.equal(swText.includes('windhub-shell-v12'), true);
+    assert.equal(swText.includes('windhub-windbattleground-v1'), true);
+    assert.equal(swText.includes('/games/windbattleground-cover.jpg'), true);
     assert.equal(swText.includes('wasm'), true, 'Service Worker must cache .wasm assets');
     const distAssets = readdirSync(path.resolve(ROOT, 'dist', 'assets'));
     assert.equal(
@@ -275,6 +279,86 @@ test('Google Drive video preview clears parent transform, scales virtual desktop
     previewContentJsx.includes('wh-video-touch-guard'),
     true,
     'GoogleDriveFrame must shield the main video canvas from accidental pause taps while leaving the bottom Play/Pause bar active',
+  );
+});
+
+test('WindBattleground (Đấu Trường Khắc Nghiệt) proxy rewrites, offline sync, 16:9 cover & fullscreen recommendation banner are wired', async () => {
+  const vercelCfg = JSON.parse(readFileSync(path.resolve(ROOT, 'vercel.json'), 'utf8'));
+  assert.equal(
+    vercelCfg.redirects.some(
+      (r) => r.source === '/windbattleground' && r.destination === '/windbattleground/',
+    ),
+    true,
+    'vercel.json must redirect /windbattleground to /windbattleground/',
+  );
+  const idxRewritePos = vercelCfg.rewrites.findIndex(
+    (r) =>
+      r.source === '/windbattleground/' &&
+      r.destination === 'https://dautruongkhacnghiet.vercel.app/index.html',
+  );
+  const wildcardRewritePos = vercelCfg.rewrites.findIndex(
+    (r) =>
+      r.source === '/windbattleground/:path*' &&
+      r.destination === 'https://dautruongkhacnghiet.vercel.app/:path*',
+  );
+  const spaFallbackPos = vercelCfg.rewrites.findIndex((r) => r.source === '/(.*)');
+  assert.equal(idxRewritePos >= 0 && idxRewritePos < spaFallbackPos, true);
+  assert.equal(wildcardRewritePos >= 0 && wildcardRewritePos < spaFallbackPos, true);
+
+  const coverPath = path.resolve(ROOT, 'public', 'games', 'windbattleground-cover.jpg');
+  assert.equal(existsSync(coverPath), true, 'public/games/windbattleground-cover.jpg must exist');
+  assert.equal(
+    readFileSync(coverPath).length > 15000,
+    true,
+    'windbattleground-cover.jpg must be a non-empty high-res JPEG',
+  );
+
+  const {
+    extractWindBattlegroundAssetUrls,
+    extractManifestAssetUrls,
+    isGenuineWindBattlegroundHtml,
+  } = await import('../src/modules/Entertainment/WindBattleground/windbattlegroundOfflineSync.js');
+
+  const sampleHtml = `<!DOCTYPE html><html><head><link rel="stylesheet" href="./assets/fonts/fonts.css"/><script type="module" src="./assets/index-DFRD-yol.js"></script></head><body><div id="game-wrapper"></div></body></html>`;
+  assert.equal(isGenuineWindBattlegroundHtml(sampleHtml), true);
+  assert.equal(isGenuineWindBattlegroundHtml('<html><body>404</body></html>'), false);
+
+  const extracted = extractWindBattlegroundAssetUrls(sampleHtml);
+  assert.equal(extracted.includes('/windbattleground/index.html'), true);
+  assert.equal(extracted.includes('/windbattleground/assets/fonts/fonts.css'), true);
+  assert.equal(extracted.includes('/windbattleground/assets/index-DFRD-yol.js'), true);
+  assert.equal(extracted.includes('/windbattleground/assets/manifest.json'), true);
+
+  const manifestAssets = extractManifestAssetUrls({
+    sheets: { 46: { url: 'assets/sheets/sp_46.png?v=71455ae2f4' } },
+    sounds: { s1: { url: 'assets/sounds/bgm.mp3' } },
+  });
+  assert.equal(manifestAssets.includes('/windbattleground/assets/sheets/sp_46.png?v=71455ae2f4'), true);
+  assert.equal(manifestAssets.includes('/windbattleground/assets/sounds/bgm.mp3'), true);
+
+  const stageJsx = readFileSync(
+    path.resolve(ROOT, 'src', 'modules', 'Entertainment', 'WindBattleground', 'index.jsx'),
+    'utf8',
+  );
+  assert.equal(
+    stageJsx.includes('windhub-fs-recommend-banner'),
+    true,
+    'WindBattleground stage must render the bespoke Gun Mayhem tactical fullscreen command banner',
+  );
+  assert.equal(
+    stageJsx.includes('ARENA HUD') && stageJsx.includes('wh-gm-exit-btn'),
+    true,
+    'WindBattleground exit button & fullscreen banner must use bespoke Gun Mayhem gunmetal tactical styling',
+  );
+  assert.equal(
+    stageJsx.includes('TOÀN MÀN HÌNH'),
+    true,
+    'WindBattleground fullscreen banner must expose the TOÀN MÀN HÌNH action',
+  );
+  assert.equal(
+    stageJsx.includes('windhub-exit-bridge'),
+    true,
+    'WindBattleground stage must inject the orientation-synced WindHub exit bridge inside #game-wrapper',
   );
 });
 

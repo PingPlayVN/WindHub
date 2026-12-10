@@ -50,6 +50,10 @@ pub fn WindHubApp() -> impl IntoView {
                 ctx.navigate("/entertainment/windtank");
                 return;
             }
+            if p == "/windbattleground-game" || p == "/dau-truong-khac-nghiet" {
+                ctx.navigate("/entertainment/windbattleground");
+                return;
+            }
             ctx.path.set(p);
             ctx.query.set(q);
         });
@@ -115,6 +119,8 @@ pub fn WindHubApp() -> impl IntoView {
             ctx.navigate("/entertainment/tai-xiu");
         } else if p == "/windtank-game" {
             ctx.navigate("/entertainment/windtank");
+        } else if p == "/windbattleground-game" || p == "/dau-truong-khac-nghiet" {
+            ctx.navigate("/entertainment/windbattleground");
         }
     });
 
@@ -137,6 +143,19 @@ pub fn WindHubApp() -> impl IntoView {
                     <IsolatedLegacyIsland
                         container_id="windhub-fullscreen-windtank-slot"
                         route_key="windtank"
+                        fullscreen=true
+                    />
+                }
+                .into_any();
+            }
+            if p.starts_with("/entertainment/windbattleground")
+                || p == "/windbattleground-game"
+                || p == "/dau-truong-khac-nghiet"
+            {
+                return view! {
+                    <IsolatedLegacyIsland
+                        container_id="windhub-fullscreen-windbattleground-slot"
+                        route_key="windbattleground"
                         fullscreen=true
                     />
                 }
