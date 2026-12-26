@@ -199,7 +199,7 @@ export function createWorkerHandler(fetchFn = fetch) {
           {
             ok: true,
             service: 'locket-streak-worker',
-            version: '2026.12.26-v1',
+            version: '2026.12.26-v2',
             configured: {
               encryptionSecret: Boolean(env.ENCRYPTION_SECRET),
               locketApiKey: true,

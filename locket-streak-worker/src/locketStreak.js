@@ -458,7 +458,7 @@ export async function fetchCurrentLocketStreak({ idToken, locketApiBase }, fetch
  * Thực thi 1 lần đăng ảnh thẻ WindHub giữ chuỗi cho tài khoản đã lưu trên Firestore.
  */
 export async function executeBlackStreakPostForDoc(
-  { uid, doc, windhubIdToken, env, now = new Date() },
+  { uid, doc, windhubIdToken, env, now = new Date(), skipIfAlreadyStreakedToday = false },
   fetchFn = fetch,
 ) {
   if (!doc?.encryptedCredentials) {
@@ -550,6 +550,48 @@ export async function executeBlackStreakPostForDoc(
     { idToken, locketApiBase: env.LOCKET_API_BASE },
     fetchFn,
   );
+  const alreadyStreakedToday = Boolean(
+    liveStreak && liveStreak.count > 0 && liveStreak.lastUpdated === yyyymmdd,
+  );
+  if (skipIfAlreadyStreakedToday && alreadyStreakedToday) {
+    const syncedFields = {
+      ...doc,
+      username: resolvedUsername || doc.username || '',
+      displayName: resolvedDisplayName || doc.displayName || '',
+      avatarUrl: resolvedAvatarUrl || doc.avatarUrl || '',
+      lastStreakDateVN: yyyymmdd,
+      lastStreakCount: liveStreak.count,
+      lastPostStatus: 'skipped_already_streaked',
+      lastPostError: '',
+      updatedAt: now.toISOString(),
+    };
+    if (credentialsRotated) {
+      syncedFields.encryptedCredentials = await encryptJsonPayload(
+        {
+          ...creds,
+          localId,
+          refreshToken: latestRefreshToken,
+          savedAt: now.toISOString(),
+        },
+        env.ENCRYPTION_SECRET,
+      );
+    }
+    const saved = await upsertLocketAccountDoc(uid, syncedFields, windhubIdToken, env, fetchFn);
+    return {
+      saved,
+      skippedAlreadyStreaked: true,
+      momentId: '',
+      yyyymmdd,
+      deletedAfterPost: false,
+      deleteError: '',
+      usedFallbackBlackImage: false,
+      renderError: '',
+      postedSource: 'skipped',
+      postedDriveFile: null,
+      driveWarning: '',
+    };
+  }
+
   const prevCount = Number(doc.lastStreakCount || 0);
   const displayStreakCount = liveStreak
     ? liveStreak.lastUpdated === yyyymmdd
@@ -797,18 +839,28 @@ export async function runDueStreakPosts(env, fetchFn = fetch, now = new Date()) 
 
       try {
         const res = await executeBlackStreakPostForDoc(
-          { uid, doc, windhubIdToken: '', env, now },
+          { uid, doc, windhubIdToken: '', env, now, skipIfAlreadyStreakedToday: true },
           fetchFn,
         );
-        summary.posted++;
-        summary.results.push({
-          uid,
-          status: 'posted',
-          source: res.postedSource,
-          driveFile: res.postedDriveFile?.name || '',
-          momentId: res.momentId,
-          yyyymmdd,
-        });
+        if (res.skippedAlreadyStreaked) {
+          summary.skipped++;
+          summary.results.push({
+            uid,
+            status: 'skipped_already_streaked',
+            streakCount: res.saved?.lastStreakCount || 0,
+            yyyymmdd,
+          });
+        } else {
+          summary.posted++;
+          summary.results.push({
+            uid,
+            status: 'posted',
+            source: res.postedSource,
+            driveFile: res.postedDriveFile?.name || '',
+            momentId: res.momentId,
+            yyyymmdd,
+          });
+        }
       } catch (err) {
         summary.failed++;
         await upsertLocketAccountDoc(

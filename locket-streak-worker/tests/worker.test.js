@@ -17,6 +17,7 @@ import {
   getBlackSquareWebpBytes,
   md5Hex,
   postBlackStreakMomentToLocket,
+  runDueStreakPosts,
 } from '../src/locketStreak.js';
 import { createNodeHttpServer } from '../src/server.js';
 import {
@@ -329,6 +330,12 @@ test('Black-image streak poster: valid RIFF WEBP, MD5 parity, config update & po
 
   const mockFetch = async (url, options = {}) => {
     const href = String(url);
+    if (href.includes('oauth2.googleapis.com/token')) {
+      return new Response(
+        JSON.stringify({ access_token: 'mock_sa_access_token', expires_in: 3600 }),
+        { status: 200 },
+      );
+    }
     if (href.includes('securetoken.googleapis.com/v1/token')) {
       return new Response(
         JSON.stringify({ id_token: 'fresh_locket_id_token', refresh_token: 'locket_rt_abc', user_id: 'locket_999' }),
@@ -749,5 +756,153 @@ test('postBlackStreakMomentToLocket & deleteLocketMoment handle diverse Locket I
   );
   assert.equal(delFail.ok, false);
   assert.equal(delFail.error, 'FORBIDDEN_DELETE');
+});
+
+test('Scheduled cron skips accounts that already achieved today streak on Locket, while manual post-now still posts', async () => {
+  const { privateKey } = crypto.generateKeyPairSync('rsa', {
+    modulusLength: 2048,
+    privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+  });
+  const env = {
+    ALLOW_MOCK_AUTH: 'true',
+    ENCRYPTION_SECRET: 'cron-skip-secret-2026',
+    WINDHUB_FIREBASE_PROJECT_ID: 'windhub1407',
+    FIREBASE_SERVICE_ACCOUNT_JSON: JSON.stringify({
+      client_email: 'worker-test@windhub1407.iam.gserviceaccount.com',
+      private_key: privateKey,
+    }),
+  };
+  const windhubJwt = makeMockFirebaseJwt({ sub: 'wh_cron_user' });
+  const encryptedCredentials = await encryptJsonPayload(
+    {
+      email: 'cron@locket.app',
+      localId: 'locket_cron_1',
+      refreshToken: 'locket_rt_cron',
+    },
+    env.ENCRYPTION_SECRET,
+  );
+
+  const firestoreDocs = new Map([
+    [
+      'wh_cron_user',
+      {
+        fields: toFirestoreFields({
+          windhubUid: 'wh_cron_user',
+          locketUid: 'locket_cron_1',
+          username: 'cronuser',
+          displayName: 'Cron User',
+          encryptedCredentials,
+          scheduleTime: '08:00',
+          timezone: 'Asia/Ho_Chi_Minh',
+          streakEnabled: true,
+          isPrivate: true,
+          autoDelete: false,
+          lastStreakDateVN: '20261225',
+          lastStreakCount: 14,
+          driveNextIndex: 2,
+        }),
+      },
+    ],
+  ]);
+
+  let postMomentCallCount = 0;
+  const mockNow = new Date('2026-12-26T15:00:00.000Z'); // 22:00 GMT+7 on 20261226
+
+  const mockFetch = async (url, options = {}) => {
+    const href = String(url);
+    if (href.includes('oauth2.googleapis.com/token')) {
+      return new Response(
+        JSON.stringify({ access_token: 'mock_sa_access_token', expires_in: 3600 }),
+        { status: 200 },
+      );
+    }
+    if (href.includes('securetoken.googleapis.com/v1/token')) {
+      return new Response(
+        JSON.stringify({ id_token: 'fresh_tok', refresh_token: 'locket_rt_cron', user_id: 'locket_cron_1' }),
+        { status: 200 },
+      );
+    }
+    if (href.endsWith('/getLatestMomentV2')) {
+      return new Response(
+        JSON.stringify({
+          result: {
+            streak: {
+              count: 15,
+              last_updated_yyyymmdd: '20261226',
+            },
+          },
+        }),
+        { status: 200 },
+      );
+    }
+    if (href.includes('firebasestorage.googleapis.com/v0/b/locket-img/o/')) {
+      return new Response(null, {
+        status: 200,
+        headers: { 'X-Goog-Upload-URL': 'https://upload.example.test/put-webp' },
+      });
+    }
+    if (href === 'https://upload.example.test/put-webp') {
+      return new Response(JSON.stringify({ downloadTokens: 'dl_tok_cron' }), { status: 200 });
+    }
+    if (href.endsWith('/postMomentV2')) {
+      postMomentCallCount++;
+      return new Response(
+        JSON.stringify({ result: { status: 200, data: { canonical_uid: 'manual_post_001' } } }),
+        { status: 200 },
+      );
+    }
+    if (href.includes('/documents/locket_streak_accounts') && !href.includes('/documents/locket_streak_accounts/')) {
+      return new Response(
+        JSON.stringify({
+          documents: [...firestoreDocs.entries()].map(([id, doc]) => ({
+            name: `projects/windhub1407/databases/(default)/documents/locket_streak_accounts/${id}`,
+            fields: doc.fields,
+          })),
+        }),
+        { status: 200 },
+      );
+    }
+    if (href.includes('documents/locket_streak_accounts/')) {
+      const key = decodeURIComponent(href.split('/').pop());
+      if (options.method === 'GET') {
+        const d = firestoreDocs.get(key);
+        return d ? new Response(JSON.stringify(d), { status: 200 }) : new Response('Not found', { status: 404 });
+      }
+      if (options.method === 'PATCH') {
+        const parsed = JSON.parse(options.body);
+        firestoreDocs.set(key, { fields: parsed.fields });
+        return new Response(JSON.stringify({ fields: parsed.fields }), { status: 200 });
+      }
+    }
+    return new Response('Unhandled URL: ' + href, { status: 500 });
+  };
+
+  // 1. Scheduled cron sees last_updated_yyyymmdd === '20261226' -> skips posting!
+  const cronSummary = await runDueStreakPosts(env, mockFetch, mockNow);
+  assert.equal(cronSummary.checked, 1);
+  assert.equal(cronSummary.posted, 0);
+  assert.equal(cronSummary.skipped, 1);
+  assert.equal(cronSummary.results[0].status, 'skipped_already_streaked');
+  assert.equal(postMomentCallCount, 0, 'Cron must NOT call postMomentV2 when already streaked today');
+
+  const storedAfterCron = fromFirestoreFields(firestoreDocs.get('wh_cron_user').fields);
+  assert.equal(storedAfterCron.lastStreakDateVN, '20261226');
+  assert.equal(storedAfterCron.lastStreakCount, 15);
+  assert.equal(storedAfterCron.driveNextIndex, 2, 'Drive queue index must not advance when skipped');
+
+  // 2. Manual "Đăng giữ chuỗi ngay" (/api/locket/streak/post-now) MUST still post for testing!
+  const handler = createWorkerHandler(mockFetch);
+  const manualRes = await handler(
+    new Request('https://worker.test/api/locket/streak/post-now', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${windhubJwt}` },
+    }),
+    env,
+  );
+  assert.equal(manualRes.status, 200);
+  const manualJson = await manualRes.json();
+  assert.equal(manualJson.ok, true);
+  assert.equal(manualJson.momentId, 'manual_post_001');
+  assert.equal(postMomentCallCount, 1, 'Manual post-now must still post even when already streaked today');
 });
 
