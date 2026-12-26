@@ -11,7 +11,13 @@ import {
   sortDriveImageEntries,
 } from '../src/googleDrive.js';
 import { createWorkerHandler } from '../src/index.js';
-import { buildLocketOverlays, getBlackSquareWebpBytes, md5Hex } from '../src/locketStreak.js';
+import {
+  buildLocketOverlays,
+  deleteLocketMoment,
+  getBlackSquareWebpBytes,
+  md5Hex,
+  postBlackStreakMomentToLocket,
+} from '../src/locketStreak.js';
 import { createNodeHttpServer } from '../src/server.js';
 import {
   buildDriveWatermarkBannerSvg,
@@ -685,5 +691,63 @@ test('Google Drive folder parser, natural sort & sequential daily photo queue wi
   assert.equal(post2.postedSource, 'drive');
   assert.equal(post2.postedDriveFile.name, '02_beach.jpg');
   assert.equal(post2.account.driveNextIndex, 0);
+});
+
+test('postBlackStreakMomentToLocket & deleteLocketMoment handle diverse Locket ID shapes, HTTP 200 error bodies & retries', async () => {
+  // 1. Response with result.moment_uid (no nested data.canonical_uid)
+  const postRes = await postBlackStreakMomentToLocket(
+    {
+      idToken: 'tok_1',
+      imageUrl: 'https://firebasestorage.googleapis.com/img.webp',
+      md5: '0'.repeat(32),
+      yyyymmdd: '20261226',
+      isPrivate: true,
+    },
+    async () =>
+      new Response(JSON.stringify({ result: { status: 200, moment_uid: 'm_direct_777' } }), {
+        status: 200,
+      }),
+  );
+  assert.equal(postRes.momentId, 'm_direct_777');
+  assert.deepEqual(postRes.candidateMomentIds, ['m_direct_777']);
+
+  // 2. deleteMomentV2 returns HTTP 200 with result.status: 404 on first try, then 200 with owner_uid on second try
+  const deleteCalls = [];
+  const delOk = await deleteLocketMoment(
+    {
+      idToken: 'tok_1',
+      momentId: 'm_direct_777',
+      ownerUid: 'locket_uid_999',
+      delayMs: 0,
+    },
+    async (_url, opts) => {
+      const payload = JSON.parse(opts.body);
+      deleteCalls.push(payload.data);
+      if (deleteCalls.length === 1) {
+        return new Response(JSON.stringify({ result: { status: 404, errors: ['MOMENT_NOT_FOUND'] } }), {
+          status: 200,
+        });
+      }
+      return new Response(JSON.stringify({ result: { status: 200 } }), { status: 200 });
+    },
+  );
+  assert.equal(delOk.ok, true);
+  assert.equal(deleteCalls.length, 2);
+  assert.equal(deleteCalls[1].owner_uid, 'locket_uid_999');
+
+  // 3. Permanent HTTP 200 with result.status: 403 returns ok: false with clear error (never silent true!)
+  const delFail = await deleteLocketMoment(
+    {
+      idToken: 'tok_1',
+      momentId: 'm_direct_777',
+      delayMs: 0,
+    },
+    async () =>
+      new Response(JSON.stringify({ result: { status: 403, errors: ['FORBIDDEN_DELETE'] } }), {
+        status: 200,
+      }),
+  );
+  assert.equal(delFail.ok, false);
+  assert.equal(delFail.error, 'FORBIDDEN_DELETE');
 });
 

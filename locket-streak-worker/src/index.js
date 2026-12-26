@@ -84,6 +84,8 @@ function toSafeAccountSummary(doc) {
     lastPostStatus: doc.lastPostStatus || '',
     lastPostError: doc.lastPostError || '',
     lastMomentId: doc.lastMomentId || '',
+    lastDeletedAfterPost: Boolean(doc.lastDeletedAfterPost),
+    lastDeleteError: doc.lastDeleteError || '',
     hasEncryptedCredentials: Boolean(doc.encryptedCredentials),
     hasStoredPassword: Boolean(doc.hasStoredPassword),
     encryptionAlgorithm: doc.encryptionAlgorithm || 'AES-256-GCM',
@@ -197,7 +199,7 @@ export function createWorkerHandler(fetchFn = fetch) {
           {
             ok: true,
             service: 'locket-streak-worker',
-            version: '2026.12.10-v3',
+            version: '2026.12.26-v1',
             configured: {
               encryptionSecret: Boolean(env.ENCRYPTION_SECRET),
               locketApiKey: true,
@@ -465,6 +467,7 @@ export function createWorkerHandler(fetchFn = fetch) {
             momentId: posted.momentId,
             yyyymmdd: posted.yyyymmdd,
             deletedAfterPost: posted.deletedAfterPost,
+            deleteError: posted.deleteError || '',
             usedFallbackBlackImage: posted.usedFallbackBlackImage,
             renderError: posted.renderError,
             postedSource: posted.postedSource,

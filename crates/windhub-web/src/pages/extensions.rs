@@ -882,7 +882,27 @@ fn LocketStreakWorkspace() -> impl IntoView {
                             drive_next_index.set(next_i);
                             drive_page.set(next_i / DRIVE_PAGE_SIZE);
                         }
-                        ctx.toast("success", "Đã đăng ảnh giữ chuỗi lên Locket thành công!");
+                        if auto_delete.get_untracked() {
+                            if v["deletedAfterPost"].as_bool() == Some(true) {
+                                ctx.toast(
+                                    "success",
+                                    "Đã đăng giữ chuỗi & tự xóa ảnh khỏi Locket thành công!",
+                                );
+                            } else {
+                                let del_err = v["deleteError"]
+                                    .as_str()
+                                    .unwrap_or("Không thể xóa bài trên Locket.");
+                                ctx.toast(
+                                    "error",
+                                    &format!(
+                                        "Đã đăng giữ chuỗi, nhưng tự xóa ảnh thất bại: {}",
+                                        del_err
+                                    ),
+                                );
+                            }
+                        } else {
+                            ctx.toast("success", "Đã đăng ảnh giữ chuỗi lên Locket thành công!");
+                        }
                     } else {
                         ctx.toast("error", v["error"].as_str().unwrap_or("Đăng bài thất bại."));
                     }

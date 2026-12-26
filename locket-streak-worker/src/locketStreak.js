@@ -279,6 +279,23 @@ export function buildLocketOverlays({
   return [];
 }
 
+function collectMomentIdCandidates(body) {
+  const containers = [body?.result?.data, body?.result, body?.data, body].filter(
+    (c) => c && typeof c === 'object',
+  );
+  const fields = ['canonical_uid', 'moment_uid', 'id', 'uid'];
+  const seen = new Set();
+  for (const obj of containers) {
+    for (const key of fields) {
+      const val = obj[key];
+      if (typeof val === 'string' && val.trim()) {
+        seen.add(val.trim());
+      }
+    }
+  }
+  return [...seen];
+}
+
 export async function postBlackStreakMomentToLocket(
   { idToken, imageUrl, md5, yyyymmdd, isPrivate = true, overlays = null, locketApiBase },
   fetchFn = fetch,
@@ -319,37 +336,88 @@ export async function postBlackStreakMomentToLocket(
     throw new Error(`Đăng bài giữ chuỗi Locket thất bại: ${msg}`);
   }
 
-  const momentId =
-    body?.result?.data?.canonical_uid ||
-    body?.result?.data?.id ||
-    body?.data?.canonical_uid ||
-    body?.data?.id ||
-    '';
-  return { momentId, raw: body };
+  const candidateMomentIds = collectMomentIdCandidates(body);
+  const momentId = candidateMomentIds[0] || '';
+  return { momentId, candidateMomentIds, raw: body };
 }
 
-export async function deleteLocketMoment({ idToken, momentId, locketApiBase }, fetchFn = fetch) {
-  if (!momentId) return false;
+function sleepMs(ms) {
+  if (!ms || ms <= 0) return Promise.resolve();
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export async function deleteLocketMoment(
+  { idToken, momentId, candidateMomentIds = [], ownerUid = '', locketApiBase, delayMs = 0 },
+  fetchFn = fetch,
+) {
+  const candidates = [
+    ...new Set([
+      ...(typeof momentId === 'string' && momentId.trim() ? [momentId.trim()] : []),
+      ...(Array.isArray(candidateMomentIds) ? candidateMomentIds.filter(Boolean) : []),
+    ]),
+  ];
+  if (candidates.length === 0) {
+    return { ok: false, error: 'Locket không trả về momentId để xóa.' };
+  }
+
   const base = (locketApiBase || 'https://api.locketcamera.com').replace(/\/+$/, '');
-  const res = await fetchFn(`${base}/deleteMomentV2`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${idToken}`,
-      'Content-Type': 'application/json',
-      'User-Agent': 'com.locket.Locket/2.54.0 iPhone/15.8.7 hw/iPhone9_4',
-      'X-Client-Version': 'iOS/FirebaseSDK/12.9.0/FirebaseCore-iOS',
-      'X-Ios-Bundle-Identifier': 'com.locket.Locket',
-      'X-Firebase-GMPID': '1:641029076083:ios:cc8eb46290d69b234fa606',
-      'X-Firebase-AppCheck': LOCKET_APP_CHECK_TOKEN,
-    },
-    body: JSON.stringify({
-      data: {
-        moment_uid: momentId,
-        delete_globally: true,
+  const sendDelete = async (targetId, includeOwner = false) => {
+    const data = {
+      moment_uid: targetId,
+      delete_globally: true,
+      ...(includeOwner && ownerUid ? { owner_uid: ownerUid } : {}),
+    };
+    const res = await fetchFn(`${base}/deleteMomentV2`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${idToken}`,
+        'Content-Type': 'application/json',
+        'User-Agent': 'com.locket.Locket/2.54.0 iPhone/15.8.7 hw/iPhone9_4',
+        'X-Client-Version': 'iOS/FirebaseSDK/12.9.0/FirebaseCore-iOS',
+        'X-Ios-Bundle-Identifier': 'com.locket.Locket',
+        'X-Firebase-GMPID': '1:641029076083:ios:cc8eb46290d69b234fa606',
+        'X-Firebase-AppCheck': LOCKET_APP_CHECK_TOKEN,
       },
-    }),
-  });
-  return res.ok;
+      body: JSON.stringify({ data }),
+    });
+    const body = await res.json().catch(() => ({}));
+    const bodyStatus = Number(body?.result?.status);
+    const ok = res.ok && !body?.error && !(Number.isFinite(bodyStatus) && bodyStatus >= 400);
+    const error = ok
+      ? ''
+      : body?.result?.errors?.[0] ||
+        body?.error?.message ||
+        (Number.isFinite(bodyStatus) && bodyStatus >= 400 ? `STATUS_${bodyStatus}` : `HTTP_${res.status}`);
+    return { ok, error: String(error || '') };
+  };
+
+  if (delayMs > 0) {
+    await sleepMs(delayMs);
+  }
+
+  let lastError = '';
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt > 0 && delayMs > 0) {
+      await sleepMs(delayMs);
+    }
+    for (const targetId of candidates) {
+      const firstTry = await sendDelete(targetId, false);
+      if (firstTry.ok) {
+        return { ok: true, deletedMomentId: targetId, error: '' };
+      }
+      lastError = firstTry.error;
+
+      if (ownerUid) {
+        const withOwnerTry = await sendDelete(targetId, true);
+        if (withOwnerTry.ok) {
+          return { ok: true, deletedMomentId: targetId, error: '' };
+        }
+        lastError = withOwnerTry.error;
+      }
+    }
+  }
+
+  return { ok: false, error: lastError || 'deleteMomentV2 thất bại' };
 }
 
 /**
@@ -597,11 +665,36 @@ export async function executeBlackStreakPostForDoc(
   );
 
   let deletedAfterPost = false;
-  if (autoDelete && posted.momentId) {
-    deletedAfterPost = await deleteLocketMoment(
-      { idToken, momentId: posted.momentId, locketApiBase: env.LOCKET_API_BASE },
-      fetchFn,
-    ).catch(() => false);
+  let deleteError = '';
+  if (autoDelete) {
+    const rawDelay = env?.LOCKET_DELETE_DELAY_MS;
+    const delayMs =
+      rawDelay !== undefined && rawDelay !== ''
+        ? Math.max(0, Number(rawDelay) || 0)
+        : fetchFn === fetch
+          ? 1200
+          : 0;
+    try {
+      const delRes = await deleteLocketMoment(
+        {
+          idToken,
+          momentId: posted.momentId,
+          candidateMomentIds: posted.candidateMomentIds,
+          ownerUid: localId,
+          locketApiBase: env.LOCKET_API_BASE,
+          delayMs,
+        },
+        fetchFn,
+      );
+      deletedAfterPost = Boolean(delRes?.ok);
+      deleteError = delRes?.error || '';
+    } catch (delErr) {
+      deletedAfterPost = false;
+      deleteError = delErr?.message || 'Lỗi khi gọi deleteMomentV2';
+    }
+    if (!deletedAfterPost) {
+      console.warn('[locket-streak] autoDelete failed:', deleteError);
+    }
   }
 
   const updatedFields = {
@@ -626,6 +719,8 @@ export async function executeBlackStreakPostForDoc(
     lastPostStatus: 'success',
     lastPostError: '',
     lastMomentId: posted.momentId || '',
+    lastDeletedAfterPost: deletedAfterPost,
+    lastDeleteError: deleteError,
     updatedAt: now.toISOString(),
   };
 
@@ -647,6 +742,7 @@ export async function executeBlackStreakPostForDoc(
     momentId: posted.momentId,
     yyyymmdd,
     deletedAfterPost,
+    deleteError,
     usedFallbackBlackImage,
     renderError,
     postedSource,
