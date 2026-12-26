@@ -516,7 +516,6 @@ fn LocketStreakWorkspace() -> impl IntoView {
         .unwrap_or(env_cfg.locket_streak_worker_url);
     let worker_url = RwSignal::new(initial_worker_url);
     let worker_version = RwSignal::new(String::new());
-    let worker_telegram_ready = RwSignal::new(false);
     let worker_health_checked = RwSignal::new(false);
     let show_worker_cfg = RwSignal::new(false);
     let site_origin = env_cfg.site_origin;
@@ -542,7 +541,8 @@ fn LocketStreakWorkspace() -> impl IntoView {
     let telegram_enabled = RwSignal::new(false);
     let telegram_chat_id = RwSignal::new(String::new());
     let telegram_bot_token = RwSignal::new(String::new());
-    let show_custom_tg_bot = RwSignal::new(false);
+    let show_tg_token = RwSignal::new(false);
+    let show_tg_guide = RwSignal::new(false);
     let testing_telegram = RwSignal::new(false);
 
     let drive_url = RwSignal::new(String::new());
@@ -713,11 +713,7 @@ fn LocketStreakWorkspace() -> impl IntoView {
                 if st < 300 {
                     let v: Value = serde_json::from_str(&txt).unwrap_or_default();
                     let ver = v["version"].as_str().unwrap_or("").trim().to_string();
-                    let tg_ready = v["configured"]["telegramBotConfigured"]
-                        .as_bool()
-                        .unwrap_or(false);
                     worker_version.set(ver);
-                    worker_telegram_ready.set(tg_ready);
                     worker_health_checked.set(true);
                 }
             }
@@ -805,6 +801,12 @@ fn LocketStreakWorkspace() -> impl IntoView {
         }
         let tg_on = telegram_enabled.get_untracked();
         let tg_chat = telegram_chat_id.get_untracked().trim().to_string();
+        let tg_token_input = telegram_bot_token.get_untracked().trim().to_string();
+        let has_saved_tg_token = account.get_untracked().has_custom_telegram_bot_token;
+        if tg_on && tg_token_input.is_empty() && !has_saved_tg_token {
+            ctx.toast("error", "Vui lòng dán Bot Token riêng từ @BotFather trước khi bật thông báo Telegram.");
+            return;
+        }
         if tg_on && tg_chat.is_empty() {
             ctx.toast("error", "Vui lòng dán Telegram Chat ID / Group ID trước khi bật thông báo.");
             return;
@@ -881,6 +883,7 @@ fn LocketStreakWorkspace() -> impl IntoView {
                 "showStreakOnImage": show_streak_on_image.get_untracked(),
                 "telegramEnabled": telegram_enabled.get_untracked(),
                 "telegramChatId": telegram_chat_id.get_untracked().trim(),
+                "telegramBotToken": telegram_bot_token.get_untracked().trim(),
                 "photoSource": photo_source.get_untracked(),
                 "driveFolderUrl": drive_url.get_untracked().trim(),
                 "driveNextIndex": drive_next_index.get_untracked(),
@@ -1960,7 +1963,7 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                         </div>
                                     </div>
 
-                                    {/* Telegram Notification Card */}
+                                    {/* Telegram Notification Card (Personal Bot Token Required + Visual Setup Guide) */}
                                     <div class="wh-surface-inset" style="padding:14px;display:flex;flex-direction:column;gap:10px;">
                                         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
                                             <div style="min-width:0;">
@@ -1969,7 +1972,7 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                                     <span>"Thông báo trạng thái qua Telegram"</span>
                                                 </div>
                                                 <div style="font-size:11px;color:var(--wh-text-secondary);">
-                                                    "Gửi tin nhắn về Telegram cá nhân hoặc Group mỗi khi đăng / bỏ qua / lỗi"
+                                                    "Dùng Bot Telegram riêng từ @BotFather để nhận tin báo đăng / bỏ qua / lỗi"
                                                 </div>
                                             </div>
                                             <button
@@ -1985,65 +1988,161 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                             </button>
                                         </div>
 
+                                        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+                                            <button
+                                                type="button"
+                                                class="wh-btn wh-btn-sm"
+                                                style="font-size:11.5px;"
+                                                on:click=move |_| show_tg_guide.update(|v| *v = !*v)
+                                            >
+                                                <Icon name="book-open" size=13 />
+                                                <span>
+                                                    {move || if show_tg_guide.get() {
+                                                        "Ẩn bảng hướng dẫn hình ảnh"
+                                                    } else {
+                                                        "Xem hướng dẫn lấy Token & ID (hình ảnh 3 bước)"
+                                                    }}
+                                                </span>
+                                            </button>
+                                            <div style="display:flex;align-items:center;gap:10px;font-size:11px;">
+                                                <a
+                                                    href="https://t.me/BotFather"
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    style="color:var(--wh-orange);font-weight:700;text-decoration:none;"
+                                                >
+                                                    "@BotFather ↗"
+                                                </a>
+                                                <a
+                                                    href="https://t.me/userinfobot"
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    style="color:var(--wh-text-secondary);font-weight:600;text-decoration:none;"
+                                                >
+                                                    "@userinfobot ↗"
+                                                </a>
+                                                <a
+                                                    href="https://t.me/getidsbot"
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    style="color:var(--wh-text-secondary);font-weight:600;text-decoration:none;"
+                                                >
+                                                    "@getidsbot ↗"
+                                                </a>
+                                            </div>
+                                        </div>
+
+                                        <Show when=move || show_tg_guide.get()>
+                                            <div
+                                                class="wh-card"
+                                                style="padding:12px;display:flex;flex-direction:column;gap:12px;background:var(--wh-bg-black);"
+                                            >
+                                                <div style="font-size:12px;font-weight:800;color:var(--wh-orange-light);">
+                                                    "Hướng dẫn thiết lập Bot Telegram riêng (3 bước)"
+                                                </div>
+                                                <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:10px;">
+                                                    <div style="display:flex;flex-direction:column;gap:6px;">
+                                                        <img
+                                                            src="/guides/telegram-step-1.png"
+                                                            alt="Bước 1: Tạo Bot riêng với @BotFather và copy HTTP API Token"
+                                                            loading="lazy"
+                                                            style="width:100%;border-radius:10px;border:1px solid var(--wh-border-default);display:block;"
+                                                        />
+                                                        <span style="font-size:11px;color:var(--wh-text-secondary);line-height:1.45;">
+                                                            "1. Mở @BotFather → gõ /newbot → đặt tên & copy HTTP API Token."
+                                                        </span>
+                                                    </div>
+                                                    <div style="display:flex;flex-direction:column;gap:6px;">
+                                                        <img
+                                                            src="/guides/telegram-step-2.png"
+                                                            alt="Bước 2: Bấm Start bot vừa tạo và lấy Chat ID hoặc Group ID"
+                                                            loading="lazy"
+                                                            style="width:100%;border-radius:10px;border:1px solid var(--wh-border-default);display:block;"
+                                                        />
+                                                        <span style="font-size:11px;color:var(--wh-text-secondary);line-height:1.45;">
+                                                            "2. Bấm START bot vừa tạo (hoặc thêm vào Group), rồi lấy ID qua @userinfobot / @getidsbot."
+                                                        </span>
+                                                    </div>
+                                                    <div style="display:flex;flex-direction:column;gap:6px;">
+                                                        <img
+                                                            src="/guides/telegram-step-3.png"
+                                                            alt="Bước 3: Dán Bot Token và Chat ID vào WindHub rồi Gửi thử và Lưu"
+                                                            loading="lazy"
+                                                            style="width:100%;border-radius:10px;border:1px solid var(--wh-border-default);display:block;"
+                                                        />
+                                                        <span style="font-size:11px;color:var(--wh-text-secondary);line-height:1.45;">
+                                                            "3. Dán Bot Token + Chat ID bên dưới → bấm Gửi thử → Lưu cấu hình."
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </Show>
+
                                         <Show when=move || telegram_enabled.get()>
-                                            <div style="display:flex;flex-direction:column;gap:8px;padding-top:4px;border-top:1px solid var(--wh-border-subtle);">
-                                                <div style="display:flex;flex-wrap:wrap;gap:8px;">
-                                                    <input
-                                                        type="text"
-                                                        class="wh-input wh-mono"
-                                                        style="flex:1;min-width:190px;font-size:12.5px;"
-                                                        placeholder="Telegram Chat ID / Group ID (vd: 123456789 hoặc -100...)"
-                                                        prop:value=move || telegram_chat_id.get()
-                                                        on:input=move |ev| telegram_chat_id.set(event_target_value(&ev))
-                                                    />
-                                                    <button
-                                                        type="button"
-                                                        class="wh-btn wh-btn-sm"
-                                                        disabled=move || testing_telegram.get()
-                                                        on:click=on_test_telegram
-                                                    >
-                                                        {move || if testing_telegram.get() {
-                                                            view! { <><span class="wh-spinner" /><span>"Đang gửi..."</span></> }.into_any()
+                                            <div style="display:flex;flex-direction:column;gap:10px;padding-top:8px;border-top:1px solid var(--wh-border-subtle);">
+                                                <div style="display:flex;flex-direction:column;gap:5px;">
+                                                    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                                                        <label style="font-size:11.5px;font-weight:700;color:var(--wh-text-secondary);">
+                                                            "1. Bot Token riêng (từ @BotFather)"
+                                                        </label>
+                                                        {move || if account.get().has_custom_telegram_bot_token {
+                                                            view! { <span class="wh-badge wh-badge-success" style="font-size:10px;">"✓ Đã lưu AES-256-GCM"</span> }.into_any()
                                                         } else {
-                                                            view! { <><Icon name="bell" size=13 /><span>"Gửi thử"</span></> }.into_any()
+                                                            view! { <span class="wh-badge wh-badge-orange" style="font-size:10px;">"Bắt buộc"</span> }.into_any()
                                                         }}
-                                                    </button>
+                                                    </div>
+                                                    <div style="display:flex;gap:6px;">
+                                                        <input
+                                                            type=move || if show_tg_token.get() { "text" } else { "password" }
+                                                            class="wh-input wh-mono"
+                                                            style="flex:1;min-width:0;font-size:12px;"
+                                                            placeholder=move || if account.get().has_custom_telegram_bot_token {
+                                                                "Đã lưu Bot Token (để trống nếu giữ nguyên, hoặc dán Token mới)"
+                                                            } else {
+                                                                "Dán Bot Token từ @BotFather (vd: 7492018512:AAH9xK...)"
+                                                            }
+                                                            prop:value=move || telegram_bot_token.get()
+                                                            on:input=move |ev| telegram_bot_token.set(event_target_value(&ev))
+                                                        />
+                                                        <button
+                                                            type="button"
+                                                            class="wh-btn wh-btn-sm"
+                                                            title="Hiện/ẩn Bot Token"
+                                                            aria-label="Hiện hoặc ẩn Bot Token"
+                                                            on:click=move |_| show_tg_token.update(|v| *v = !*v)
+                                                        >
+                                                            <Icon name={if show_tg_token.get() { "eye-off" } else { "eye" }} size=13 />
+                                                        </button>
+                                                    </div>
                                                 </div>
 
-                                                <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
-                                                    <span style="font-size:11px;color:var(--wh-text-secondary);">
-                                                        {move || if worker_telegram_ready.get() || account.get().has_custom_telegram_bot_token {
-                                                            "Bot Telegram đã sẵn sàng. Nhắn /start cho bot hoặc thêm bot vào nhóm rồi dán ID."
-                                                        } else {
-                                                            "Cần Bot Token: cấu hình TELEGRAM_BOT_TOKEN trên Render hoặc nhập Bot Token riêng bên phải."
-                                                        }}
-                                                    </span>
-                                                    <button
-                                                        type="button"
-                                                        class="wh-btn wh-btn-ghost wh-btn-sm"
-                                                        style="font-size:11px;"
-                                                        on:click=move |_| show_custom_tg_bot.update(|v| *v = !*v)
-                                                    >
-                                                        {move || if show_custom_tg_bot.get() {
-                                                            "Ẩn Bot Token riêng"
-                                                        } else if account.get().has_custom_telegram_bot_token {
-                                                            "Đổi Bot Token riêng (đã lưu)"
-                                                        } else {
-                                                            "+ Dùng Bot Token riêng (tùy chọn)"
-                                                        }}
-                                                    </button>
+                                                <div style="display:flex;flex-direction:column;gap:5px;">
+                                                    <label style="font-size:11.5px;font-weight:700;color:var(--wh-text-secondary);">
+                                                        "2. Telegram Chat ID cá nhân hoặc Group ID"
+                                                    </label>
+                                                    <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                                                        <input
+                                                            type="text"
+                                                            class="wh-input wh-mono"
+                                                            style="flex:1;min-width:190px;font-size:12.5px;"
+                                                            placeholder="Cá nhân: 6182940315 • Group: -1002348192045"
+                                                            prop:value=move || telegram_chat_id.get()
+                                                            on:input=move |ev| telegram_chat_id.set(event_target_value(&ev))
+                                                        />
+                                                        <button
+                                                            type="button"
+                                                            class="wh-btn wh-btn-sm"
+                                                            disabled=move || testing_telegram.get()
+                                                            on:click=on_test_telegram
+                                                        >
+                                                            {move || if testing_telegram.get() {
+                                                                view! { <><span class="wh-spinner" /><span>"Đang gửi..."</span></> }.into_any()
+                                                            } else {
+                                                                view! { <><Icon name="bell" size=13 /><span>"Gửi thử"</span></> }.into_any()
+                                                            }}
+                                                        </button>
+                                                    </div>
                                                 </div>
-
-                                                <Show when=move || show_custom_tg_bot.get()>
-                                                    <input
-                                                        type="password"
-                                                        class="wh-input wh-mono"
-                                                        style="font-size:12px;"
-                                                        placeholder="Dán Bot Token từ @BotFather (để trống nếu dùng Bot chung của WindHub)"
-                                                        prop:value=move || telegram_bot_token.get()
-                                                        on:input=move |ev| telegram_bot_token.set(event_target_value(&ev))
-                                                    />
-                                                </Show>
                                             </div>
                                         </Show>
                                     </div>

@@ -930,7 +930,6 @@ test('Telegram notifications: Chat ID validation, config encryption, test endpoi
     ALLOW_MOCK_AUTH: 'true',
     ENCRYPTION_SECRET: 'telegram-test-secret-2026',
     WINDHUB_FIREBASE_PROJECT_ID: 'windhub1407',
-    TELEGRAM_BOT_TOKEN: 'shared_bot_token_123',
   };
   const windhubJwt = makeMockFirebaseJwt({ sub: 'wh_tg_user' });
   const encryptedCredentials = await encryptJsonPayload(
@@ -1016,7 +1015,20 @@ test('Telegram notifications: Chat ID validation, config encryption, test endpoi
 
   const handler = createWorkerHandler(mockFetch);
 
-  // 1. Test /api/locket/telegram/test with group ID and custom bot token
+  // 1. Test /api/locket/telegram/test WITHOUT personal bot token must be rejected (no shared bot fallback)
+  const missingBotRes = await handler(
+    new Request('https://worker.test/api/locket/telegram/test', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${windhubJwt}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        telegramChatId: '-1001234567890',
+      }),
+    }),
+    env,
+  );
+  assert.equal(missingBotRes.status, 400);
+
+  // 2. Test /api/locket/telegram/test with group ID and personal bot token
   const testRes = await handler(
     new Request('https://worker.test/api/locket/telegram/test', {
       method: 'POST',

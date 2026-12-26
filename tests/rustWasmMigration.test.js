@@ -168,6 +168,9 @@ test('V2 Pure Black x Vibrant Orange Design System & Playful Motion tokens are p
     assert.equal(swText.includes('ignoreVary: true'), true);
     assert.equal(swText.includes('response.status !== 200'), true);
     assert.equal(swText.includes('/games/windbattleground-cover.jpg'), true);
+    assert.equal(swText.includes('/guides/telegram-step-1.png'), true);
+    assert.equal(swText.includes('/guides/telegram-step-2.png'), true);
+    assert.equal(swText.includes('/guides/telegram-step-3.png'), true);
     assert.equal(swText.includes('wasm'), true, 'Service Worker must cache .wasm assets');
     const distAssets = readdirSync(path.resolve(ROOT, 'dist', 'assets'));
     assert.equal(

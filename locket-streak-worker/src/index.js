@@ -208,14 +208,13 @@ export function createWorkerHandler(fetchFn = fetch) {
           {
             ok: true,
             service: 'locket-streak-worker',
-            version: '2026.12.26-v3',
+            version: '2026.12.26-v4',
             configured: {
               encryptionSecret: Boolean(env.ENCRYPTION_SECRET),
               locketApiKey: true,
               serviceAccount: Boolean(env.FIREBASE_SERVICE_ACCOUNT_JSON),
               cronSecret: Boolean(env.CRON_SECRET),
               schedulerActive: Boolean(env.FIREBASE_SERVICE_ACCOUNT_JSON),
-              telegramBotConfigured: Boolean(env.TELEGRAM_BOT_TOKEN),
               rendererReady: renderer.ready,
               rendererError: renderer.error,
             },
@@ -479,37 +478,61 @@ export function createWorkerHandler(fetchFn = fetch) {
           );
         }
 
-        const nextDoc = {
-          ...withDrive,
-          streakEnabled:
-            typeof body?.streakEnabled === 'boolean'
-              ? body.streakEnabled
-              : Boolean(existing.streakEnabled),
-          scheduleTime:
-            typeof body?.scheduleTime === 'string'
-              ? validateScheduleTime(body.scheduleTime)
-              : existing.scheduleTime || '20:00',
-          isPrivate:
-            typeof body?.isPrivate === 'boolean'
-              ? body.isPrivate
-              : existing.isPrivate !== false,
-          autoDelete:
-            typeof body?.autoDelete === 'boolean'
-              ? body.autoDelete
-              : Boolean(existing.autoDelete),
-          showStreakOnImage:
-            typeof body?.showStreakOnImage === 'boolean'
-              ? body.showStreakOnImage
-              : existing.showStreakOnImage !== false,
-          telegramEnabled:
+          const parsedTelegramEnabled =
             typeof body?.telegramEnabled === 'boolean'
               ? body.telegramEnabled
-              : Boolean(existing.telegramEnabled),
-          telegramChatId: parsedChatId,
-          encryptedTelegramBotToken,
-          siteUrl: sanitizeSiteUrl(body?.siteUrl, existing.siteUrl || ''),
-          updatedAt: new Date().toISOString(),
-        };
+              : Boolean(existing.telegramEnabled);
+
+          if (parsedTelegramEnabled && !parsedChatId) {
+            return jsonResponse(
+              {
+                ok: false,
+                error: 'Vui lòng nhập Telegram Chat ID / Group ID hợp lệ trước khi bật thông báo.',
+              },
+              400,
+              corsHeaders,
+            );
+          }
+
+          if (parsedTelegramEnabled && !encryptedTelegramBotToken) {
+            return jsonResponse(
+              {
+                ok: false,
+                error: 'Vui lòng nhập Bot Token riêng từ @BotFather trước khi bật thông báo Telegram.',
+              },
+              400,
+              corsHeaders,
+            );
+          }
+
+          const nextDoc = {
+            ...withDrive,
+            streakEnabled:
+              typeof body?.streakEnabled === 'boolean'
+                ? body.streakEnabled
+                : Boolean(existing.streakEnabled),
+            scheduleTime:
+              typeof body?.scheduleTime === 'string'
+                ? validateScheduleTime(body.scheduleTime)
+                : existing.scheduleTime || '20:00',
+            isPrivate:
+              typeof body?.isPrivate === 'boolean'
+                ? body.isPrivate
+                : existing.isPrivate !== false,
+            autoDelete:
+              typeof body?.autoDelete === 'boolean'
+                ? body.autoDelete
+                : Boolean(existing.autoDelete),
+            showStreakOnImage:
+              typeof body?.showStreakOnImage === 'boolean'
+                ? body.showStreakOnImage
+                : existing.showStreakOnImage !== false,
+            telegramEnabled: parsedTelegramEnabled,
+            telegramChatId: parsedChatId,
+            encryptedTelegramBotToken,
+            siteUrl: sanitizeSiteUrl(body?.siteUrl, existing.siteUrl || ''),
+            updatedAt: new Date().toISOString(),
+          };
         const saved = await upsertLocketAccountDoc(
           windhubUser.uid,
           nextDoc,
@@ -531,6 +554,13 @@ export function createWorkerHandler(fetchFn = fetch) {
         }
         const body = await request.json().catch(() => ({}));
         const withDrive = mergeDriveConfigPatch(existing, body);
+        let postNowEncryptedBotToken = existing.encryptedTelegramBotToken || '';
+        if (typeof body?.telegramBotToken === 'string' && body.telegramBotToken.trim()) {
+          postNowEncryptedBotToken = await encryptCustomTelegramBotToken(
+            body.telegramBotToken.trim(),
+            env.ENCRYPTION_SECRET,
+          );
+        }
         const docWithSite = {
           ...withDrive,
           ...(typeof body?.isPrivate === 'boolean' ? { isPrivate: body.isPrivate } : {}),
@@ -544,6 +574,7 @@ export function createWorkerHandler(fetchFn = fetch) {
           ...(typeof body?.telegramChatId === 'string'
             ? { telegramChatId: sanitizeTelegramChatId(body.telegramChatId) }
             : {}),
+          encryptedTelegramBotToken: postNowEncryptedBotToken,
           siteUrl: sanitizeSiteUrl(body?.siteUrl, existing.siteUrl || ''),
         };
         const posted = await executeBlackStreakPostForDoc(

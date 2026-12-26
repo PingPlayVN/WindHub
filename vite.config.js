@@ -132,6 +132,9 @@ function offlineAppPlugin() {
         '/games/windbattleground-cover.jpg',
         '/games/tai-xiu-cover.jpg',
         '/games/bau-cua-cover.jpg',
+        '/guides/telegram-step-1.png',
+        '/guides/telegram-step-2.png',
+        '/guides/telegram-step-3.png',
         ...appAssets,
       ])];
 

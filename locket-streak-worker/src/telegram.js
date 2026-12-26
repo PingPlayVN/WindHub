@@ -35,11 +35,11 @@ export async function resolveTelegramBotToken({ doc, overrideBotToken = '', env 
       const dec = await decryptJsonPayload(doc.encryptedTelegramBotToken, env.ENCRYPTION_SECRET);
       if (dec?.botToken) return String(dec.botToken).trim();
     } catch {
-      // Fallback to shared env token if decryption fails
+      return '';
     }
   }
 
-  return String(env?.TELEGRAM_BOT_TOKEN || '').trim();
+  return '';
 }
 
 function formatViDateTime(date = new Date(), timeZone = 'Asia/Ho_Chi_Minh') {
@@ -141,7 +141,7 @@ export async function sendTelegramStatusMessage(
   if (!token) {
     return {
       ok: false,
-      error: 'Chưa cấu hình TELEGRAM_BOT_TOKEN trên Render hoặc Bot Token riêng.',
+      error: 'Chưa có Bot Token riêng. Hãy tạo bot trên @BotFather rồi dán Bot Token vào ô cấu hình.',
     };
   }
 
@@ -170,7 +170,22 @@ export async function sendTelegramStatusMessage(
 }
 
 export async function notifyLocketStreakTelegram(
-  { doc, env, status, streakCount, postedSource, driveFile, isPrivate, autoDelete, deletedAfterPost, deleteError, errorMessage, triggerMode, now },
+  {
+    doc,
+    env,
+    overrideBotToken = '',
+    status,
+    streakCount,
+    postedSource,
+    driveFile,
+    isPrivate,
+    autoDelete,
+    deletedAfterPost,
+    deleteError,
+    errorMessage,
+    triggerMode,
+    now,
+  },
   fetchFn = fetch,
 ) {
   if (!doc?.telegramEnabled) {
@@ -180,9 +195,9 @@ export async function notifyLocketStreakTelegram(
   if (!chatId) {
     return { ok: false, skipped: true };
   }
-  const botToken = await resolveTelegramBotToken({ doc, env });
+  const botToken = await resolveTelegramBotToken({ doc, overrideBotToken, env });
   if (!botToken) {
-    return { ok: false, error: 'Missing Telegram bot token' };
+    return { ok: false, error: 'Missing personal Telegram bot token' };
   }
 
   const text = formatLocketStreakTelegramMessage({
