@@ -1,37 +1,49 @@
-import { motion } from 'framer-motion';
-
 export default function LoadingState({
   label = 'Đang tải dữ liệu...',
+  subtitle = 'Vui lòng chờ trong giây lát.',
   fullScreen = false,
-  size = 'md',
 }) {
-  const dim = size === 'sm' ? 'size-6 border-2' : size === 'lg' ? 'size-12 border-[3.5px]' : 'size-9 border-[3px]';
-
-  const content = (
-    <div role="status" aria-live="polite" className="flex flex-col items-center justify-center gap-3.5">
-      <div className="relative flex items-center justify-center">
-        <span className={`rounded-full border-[var(--os-border-default)] ${dim}`} />
-        <motion.span
-          animate={{ rotate: 360 }}
-          transition={{ repeat: Infinity, duration: 0.85, ease: 'linear' }}
-          className={`absolute inset-0 rounded-full border-transparent border-t-[var(--os-accent)] border-r-[var(--os-accent)] ${dim}`}
-        />
+  const card = (
+    <div role="status" aria-live="polite" className="wh-tab-loader-card">
+      <div className="wh-tab-loader-orbit" aria-hidden="true">
+        <span className="wh-tab-loader-ring-outer" />
+        <span className="wh-tab-loader-ring-inner" />
+        <span className="wh-tab-loader-core">W</span>
       </div>
-      {label && (
-        <p className="text-xs sm:text-sm font-medium text-[var(--os-text-muted)] tracking-tight">
-          {label}
-        </p>
-      )}
+      <div className="flex w-full flex-col items-center gap-2">
+        {label && (
+          <p className="text-sm font-extrabold tracking-tight text-[var(--os-text-primary)]">
+            {label}
+          </p>
+        )}
+        {subtitle && (
+          <p className="text-xs leading-relaxed text-[var(--os-text-muted)]">
+            {subtitle}
+          </p>
+        )}
+        <div className="wh-tab-loader-track mt-1">
+          <div className="wh-tab-loader-bar" />
+        </div>
+        <div className="wh-tab-loader-dots mt-0.5" aria-hidden="true">
+          <span />
+          <span />
+          <span />
+        </div>
+      </div>
     </div>
   );
 
   if (fullScreen) {
     return (
-      <div className="fixed inset-0 z-[var(--z-toast)] flex items-center justify-center bg-[var(--os-bg)]/85 backdrop-blur-md">
-        {content}
+      <div className="fixed inset-0 z-[var(--z-toast)] flex items-center justify-center bg-[var(--os-bg)]/90 p-6 backdrop-blur-md">
+        {card}
       </div>
     );
   }
 
-  return <div className="flex min-h-[200px] w-full flex-1 items-center justify-center p-6">{content}</div>;
+  return (
+    <div className="flex min-h-[260px] w-full flex-1 items-center justify-center p-6">
+      {card}
+    </div>
+  );
 }

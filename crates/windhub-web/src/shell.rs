@@ -11,6 +11,7 @@ use crate::{
     state::{build_global_command_catalog, AppContext},
 };
 use leptos::{prelude::*, task::spawn_local};
+use wasm_bindgen::JsCast;
 use windhub_core::search::rank_commands;
 
 struct NavEntry {
@@ -1672,17 +1673,91 @@ pub fn ToastViewport() -> impl IntoView {
     }
 }
 
-/// Lifecycle-safe wrapper that mounts an isolated React route (`entertainment`, `tai-xiu`, `windtank`, `files`, `p2p`)
-/// inside a dedicated DOM slot without any Protected Entertainment source modifications.
+fn describe_legacy_route_loading(route_key: &str) -> (&'static str, &'static str) {
+    match route_key {
+        "files" => (
+            "Đang nạp Kho Tệp Đám Mây...",
+            "Đang tải trình xem tài liệu PDF/Office & đồng bộ danh sách tệp.",
+        ),
+        "p2p" => (
+            "Đang khởi tạo P2P Share (WebRTC)...",
+            "Đang chuẩn bị kết nối truyền tệp trực tiếp ngang hàng.",
+        ),
+        "entertainment" => (
+            "Đang mở Khu Vực Giải Trí...",
+            "Đang nạp danh sách trò chơi & kiểm tra bộ đệm Offline.",
+        ),
+        "tai-xiu" => (
+            "Đang vào bàn Tài Xỉu Dân Gian...",
+            "Đang kết nối sòng quay số thời gian thực.",
+        ),
+        "windtank" => (
+            "Đang mở đấu trường WindTank Trouble...",
+            "Đang khởi động động cơ xe tăng & mê cung.",
+        ),
+        "windbattleground" => (
+            "Đang nạp Đấu Trường Khắc Nghiệt...",
+            "Đang chuẩn bị sàn đấu đảo bay & kho vũ khí.",
+        ),
+        _ => (
+            "Đang tải mô-đun WindHub...",
+            "Vui lòng chờ trong giây lát.",
+        ),
+    }
+}
+
+/// Lifecycle-safe wrapper that mounts an isolated React route (`entertainment`, `tai-xiu`, `windtank`,
+/// `windbattleground`, `files`, `p2p`) inside a dedicated DOM slot with an immediate orbital loader
+/// + slow-network recovery so slow chunks never leave the tab black.
 #[component]
 pub fn IsolatedLegacyIsland(
     #[prop(into)] container_id: &'static str,
     #[prop(into)] route_key: &'static str,
     #[prop(optional)] fullscreen: bool,
 ) -> impl IntoView {
+    let loading = RwSignal::new(true);
+    let slow_notice = RwSignal::new(false);
+    let load_error = RwSignal::new(Option::<String>::None);
+    let reload_nonce = RwSignal::new(0_u32);
+
+    let (title_text, subtitle_text) = describe_legacy_route_loading(route_key);
+
     Effect::new(move |_| {
+        let _nonce = reload_nonce.get();
+        loading.set(true);
+        slow_notice.set(false);
+        load_error.set(None);
+
+        // Show slow-network helper after 4.5s if chunk is still downloading
+        if let Some(win) = web_sys::window() {
+            let loading_sig = loading;
+            let slow_sig = slow_notice;
+            let cb = wasm_bindgen::closure::Closure::once(move || {
+                if loading_sig.get_untracked() {
+                    slow_sig.set(true);
+                }
+            });
+            let _ = win.set_timeout_with_callback_and_timeout_and_arguments_0(
+                cb.as_ref().unchecked_ref(),
+                4500,
+            );
+            cb.forget();
+        }
+
         spawn_local(async move {
-            let _ = mount_legacy_route(container_id, route_key).await;
+            match mount_legacy_route(container_id, route_key).await {
+                Ok(_) => {
+                    loading.set(false);
+                }
+                Err(err_msg) => {
+                    loading.set(false);
+                    load_error.set(Some(if err_msg.is_empty() {
+                        "Không thể tải mô-đun lúc này. Vui lòng kiểm tra kết nối mạng.".to_string()
+                    } else {
+                        err_msg
+                    }));
+                }
+            }
         });
     });
 
@@ -1690,13 +1765,89 @@ pub fn IsolatedLegacyIsland(
         unmount_isolated_react_route(container_id);
     });
 
-    let style_str = if fullscreen {
+    let shell_class = if fullscreen {
+        "wh-island-shell is-fullscreen"
+    } else {
+        "wh-island-shell"
+    };
+    let slot_style = if fullscreen {
         "position:fixed;inset:0;width:100vw;height:100dvh;z-index:70;"
     } else {
         "width:100%;min-height:calc(100dvh - 120px);"
     };
 
     view! {
-        <div id=container_id style=style_str />
+        <div class=shell_class>
+            <div id=container_id style=slot_style />
+
+            <Show when={move || loading.get() || load_error.get().is_some()}>
+                <div class="wh-tab-loader-stage" role="status" aria-live="polite">
+                    <div class="wh-tab-loader-card">
+                        <div class="wh-tab-loader-orbit" aria-hidden="true">
+                            <span class="wh-tab-loader-ring-outer" />
+                            <span class="wh-tab-loader-ring-inner" />
+                            <span class="wh-tab-loader-core">"W"</span>
+                        </div>
+
+                        {move || {
+                            if let Some(err) = load_error.get() {
+                                view! {
+                                    <div style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+                                        <div style="font-size:14px;font-weight:800;color:#FF6B6B;">
+                                            "Không thể tải tab này"
+                                        </div>
+                                        <div style="font-size:12px;color:var(--wh-text-secondary);line-height:1.5;">
+                                            {err}
+                                        </div>
+                                        <button
+                                            type="button"
+                                            class="wh-btn wh-btn-primary wh-btn-sm"
+                                            on:click=move |_| reload_nonce.update(|n| *n += 1)
+                                        >
+                                            <Icon name="refresh-cw" size=13 />
+                                            <span>"Thử tải lại"</span>
+                                        </button>
+                                    </div>
+                                }
+                                .into_any()
+                            } else {
+                                view! {
+                                    <div style="display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;">
+                                        <div style="font-size:14.5px;font-weight:800;color:var(--wh-text-primary);">
+                                            {title_text}
+                                        </div>
+                                        <div style="font-size:12px;color:var(--wh-text-secondary);line-height:1.45;">
+                                            {subtitle_text}
+                                        </div>
+                                        <div class="wh-tab-loader-track" style="margin-top:4px;">
+                                            <div class="wh-tab-loader-bar" />
+                                        </div>
+                                        <div class="wh-tab-loader-dots" aria-hidden="true" style="margin-top:2px;">
+                                            <span /><span /><span />
+                                        </div>
+                                        <Show when={move || slow_notice.get()}>
+                                            <div style="margin-top:6px;display:flex;flex-direction:column;align-items:center;gap:8px;">
+                                                <span style="font-size:11px;color:var(--wh-orange-light);">
+                                                    "Mô-đun đang được tải lần đầu hoặc mạng hơi chậm..."
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    class="wh-btn wh-btn-sm"
+                                                    on:click=move |_| reload_nonce.update(|n| *n += 1)
+                                                >
+                                                    <Icon name="refresh-cw" size=12 />
+                                                    <span>"Tải lại tab"</span>
+                                                </button>
+                                            </div>
+                                        </Show>
+                                    </div>
+                                }
+                                .into_any()
+                            }
+                        }}
+                    </div>
+                </div>
+            </Show>
+        </div>
     }
 }

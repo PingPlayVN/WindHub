@@ -42,6 +42,7 @@ test('Compiled Leptos WebAssembly binary validates & exports mount_windhub_lepto
     'showStreakOnImage', // User toggle controlling streak count visibility on posted image
     '/entertainment/windbattleground', // Full-screen Đấu Trường Khắc Nghiệt route in Leptos WASM
     'Đấu Trường Khắc Nghiệt', // Command palette & Entertainment entry
+    'wh-tab-loader-stage', // Orbital loader preventing black screen while lazy tab chunks download
   ]) {
     assert.equal(
       wasmUtf8.includes(parityMarker),

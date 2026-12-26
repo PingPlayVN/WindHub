@@ -179,8 +179,10 @@ export function initWindHubHostBridge() {
   window.addEventListener('keydown', blockDevTools);
   window.addEventListener('contextmenu', blockRightClick);
 
-  // 6. Warm WindTank & WindBattleground offline PWA caches lazily without touching protected game code
+  // 6. Warm WindTank & WindBattleground offline PWA caches + common lazy island chunks on idle
   window.setTimeout(() => {
+    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    const saveData = Boolean(conn?.saveData);
     if (navigator.onLine) {
       import('@/modules/Entertainment/WindTank/windtankOfflineSync')
         .then(({ syncWindTankOfflineCache }) => syncWindTankOfflineCache())
@@ -188,6 +190,23 @@ export function initWindHubHostBridge() {
       import('@/modules/Entertainment/WindBattleground/windbattlegroundOfflineSync')
         .then(({ syncWindBattlegroundOfflineCache }) => syncWindBattlegroundOfflineCache())
         .catch(() => {});
+
+      if (!saveData) {
+        const prewarmChunks = () => {
+          void Promise.allSettled([
+            import('react'),
+            import('react-dom/client'),
+            import('react-router-dom'),
+            import('@/modules/Entertainment'),
+            import('@/modules/P2P'),
+          ]);
+        };
+        if (typeof window.requestIdleCallback === 'function') {
+          window.requestIdleCallback(prewarmChunks, { timeout: 4000 });
+        } else {
+          window.setTimeout(prewarmChunks, 1600);
+        }
+      }
     }
   }, 2600);
 }

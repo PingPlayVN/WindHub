@@ -51,7 +51,32 @@
     <title>WindHub</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div
+        id="wh-boot-preloader"
+        role="status"
+        aria-live="polite"
+        style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#000000;color:#ffffff;font-family:'Plus Jakarta Sans','Be Vietnam Pro',system-ui,sans-serif;z-index:9999;"
+      >
+        <div style="position:relative;width:72px;height:72px;display:grid;place-items:center;">
+          <div style="position:absolute;inset:0;border-radius:999px;border:2.5px solid rgba(255,106,0,0.18);border-top-color:#ff6a00;border-right-color:#ffab66;animation:whBootSpin 0.9s linear infinite;"></div>
+          <div style="position:absolute;inset:8px;border-radius:999px;border:2px dashed rgba(255,138,36,0.38);animation:whBootSpinRev 1.6s linear infinite;"></div>
+          <div style="width:36px;height:36px;border-radius:11px;background:linear-gradient(135deg,#ff6a00,#ff8a24);display:grid;place-items:center;font-weight:900;font-size:17px;color:#000000;box-shadow:0 0 22px rgba(255,106,0,0.45);animation:whBootPulse 1.4s ease-in-out infinite;">W</div>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:0 20px;">
+          <div style="font-size:14px;font-weight:800;letter-spacing:0.01em;">Đang khởi động WindHub...</div>
+          <div style="width:180px;height:4px;border-radius:999px;background:#171717;overflow:hidden;border:1px solid #262626;">
+            <div style="width:45%;height:100%;border-radius:999px;background:linear-gradient(90deg,#ff6a00,#ffab66,#ff6a00);animation:whBootSlide 1.15s ease-in-out infinite;"></div>
+          </div>
+        </div>
+        <style>
+          @keyframes whBootSpin { to { transform: rotate(360deg); } }
+          @keyframes whBootSpinRev { to { transform: rotate(-360deg); } }
+          @keyframes whBootPulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+          @keyframes whBootSlide { 0% { transform: translateX(-110%); } 100% { transform: translateX(250%); } }
+        </style>
+      </div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
