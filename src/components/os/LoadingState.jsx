@@ -8,7 +8,9 @@ export default function LoadingState({
       <div className="wh-tab-loader-orbit" aria-hidden="true">
         <span className="wh-tab-loader-ring-outer" />
         <span className="wh-tab-loader-ring-inner" />
-        <span className="wh-tab-loader-core">W</span>
+        <span className="wh-tab-loader-core">
+          <img src="/windhub-192.png" alt="WindHub" />
+        </span>
       </div>
       <div className="flex w-full flex-col items-center gap-2">
         {label && (

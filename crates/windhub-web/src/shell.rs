@@ -1715,6 +1715,7 @@ pub fn IsolatedLegacyIsland(
     #[prop(into)] route_key: &'static str,
     #[prop(optional)] fullscreen: bool,
 ) -> impl IntoView {
+    let ctx = use_context::<AppContext>();
     let loading = RwSignal::new(true);
     let slow_notice = RwSignal::new(false);
     let load_error = RwSignal::new(Option::<String>::None);
@@ -1786,7 +1787,18 @@ pub fn IsolatedLegacyIsland(
                         <div class="wh-tab-loader-orbit" aria-hidden="true">
                             <span class="wh-tab-loader-ring-outer" />
                             <span class="wh-tab-loader-ring-inner" />
-                            <span class="wh-tab-loader-core">"W"</span>
+                            <span class="wh-tab-loader-core">
+                                <img
+                                    src=move || {
+                                        if ctx.as_ref().map(|c| c.theme.get().resolved_theme == "light").unwrap_or(false) {
+                                            "/hamster.png"
+                                        } else {
+                                            "/windhub-192.png"
+                                        }
+                                    }
+                                    alt="WindHub"
+                                />
+                            </span>
                         </div>
 
                         {move || {

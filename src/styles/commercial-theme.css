@@ -1602,17 +1602,23 @@ html[data-theme='dark'] #windhub-p2p-sdk-slot {
 }
 
 .wh-tab-loader-core {
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   border-radius: 11px;
-  background: linear-gradient(135deg, var(--wh-orange, #ff6a00), var(--wh-orange-secondary, #ff8a24));
-  color: #000000;
-  font-weight: 900;
-  font-size: 16px;
+  overflow: hidden;
+  background: var(--wh-deep-black, #080808);
+  border: 1.5px solid rgba(255, 106, 0, 0.55);
   display: grid;
   place-items: center;
   box-shadow: 0 0 20px rgba(255, 106, 0, 0.42);
   animation: wh-core-bounce 1.3s var(--wh-ease-spring) infinite;
+}
+
+.wh-tab-loader-core img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .wh-tab-loader-dots {
