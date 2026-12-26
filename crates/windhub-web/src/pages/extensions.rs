@@ -542,7 +542,8 @@ fn LocketStreakWorkspace() -> impl IntoView {
     let telegram_chat_id = RwSignal::new(String::new());
     let telegram_bot_token = RwSignal::new(String::new());
     let show_tg_token = RwSignal::new(false);
-    let show_tg_guide = RwSignal::new(false);
+    let tg_guide_step = RwSignal::new(0_usize);
+    let tg_guide_zoomed = RwSignal::new(false);
     let testing_telegram = RwSignal::new(false);
 
     let drive_url = RwSignal::new(String::new());
@@ -1993,16 +1994,13 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                                 type="button"
                                                 class="wh-btn wh-btn-sm"
                                                 style="font-size:11.5px;"
-                                                on:click=move |_| show_tg_guide.update(|v| *v = !*v)
+                                                on:click=move |_| {
+                                                    tg_guide_zoomed.set(false);
+                                                    tg_guide_step.set(1);
+                                                }
                                             >
                                                 <Icon name="book-open" size=13 />
-                                                <span>
-                                                    {move || if show_tg_guide.get() {
-                                                        "Ẩn bảng hướng dẫn hình ảnh"
-                                                    } else {
-                                                        "Xem hướng dẫn lấy Token & ID (hình ảnh 3 bước)"
-                                                    }}
-                                                </span>
+                                                <span>"Xem hướng dẫn lấy Token & ID (Popup 3 bước)"</span>
                                             </button>
                                             <div style="display:flex;align-items:center;gap:10px;font-size:11px;">
                                                 <a
@@ -2032,47 +2030,177 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                             </div>
                                         </div>
 
-                                        <Show when=move || show_tg_guide.get()>
-                                            <div
-                                                class="wh-card"
-                                                style="padding:12px;display:flex;flex-direction:column;gap:12px;background:var(--wh-bg-black);"
-                                            >
-                                                <div style="font-size:12px;font-weight:800;color:var(--wh-orange-light);">
-                                                    "Hướng dẫn thiết lập Bot Telegram riêng (3 bước)"
-                                                </div>
-                                                <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:10px;">
-                                                    <div style="display:flex;flex-direction:column;gap:6px;">
-                                                        <img
-                                                            src="/guides/telegram-step-1.png"
-                                                            alt="Bước 1: Tạo Bot riêng với @BotFather và copy HTTP API Token"
-                                                            loading="lazy"
-                                                            style="width:100%;border-radius:10px;border:1px solid var(--wh-border-default);display:block;"
-                                                        />
-                                                        <span style="font-size:11px;color:var(--wh-text-secondary);line-height:1.45;">
-                                                            "1. Mở @BotFather → gõ /newbot → đặt tên & copy HTTP API Token."
-                                                        </span>
+                                        <Show when={move || tg_guide_step.get() > 0}>
+                                            <div class="wh-overlay" role="dialog" aria-modal="true" aria-label="Hướng dẫn thiết lập Bot Telegram riêng">
+                                                <div
+                                                    class="wh-overlay-backdrop"
+                                                    on:click=move |ev| {
+                                                        ev.stop_propagation();
+                                                        tg_guide_step.set(0);
+                                                    }
+                                                />
+                                                <div
+                                                    class="wh-dialog"
+                                                    style="max-width:860px;padding:18px;display:flex;flex-direction:column;gap:14px;"
+                                                >
+                                                    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                                                        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                                                            <span class="wh-badge wh-badge-orange" style="font-size:11px;">
+                                                                {move || format!("Bước {} / 3", tg_guide_step.get().clamp(1, 3))}
+                                                            </span>
+                                                            <h3 style="margin:0;font-size:15px;font-weight:800;color:var(--wh-text-primary);">
+                                                                "Hướng dẫn thiết lập Bot Telegram riêng"
+                                                            </h3>
+                                                        </div>
+                                                        <button
+                                                            type="button"
+                                                            class="wh-btn wh-btn-sm"
+                                                            aria-label="Đóng hướng dẫn"
+                                                            on:click=move |_| tg_guide_step.set(0)
+                                                        >
+                                                            <Icon name="x" size=15 />
+                                                            <span>"Đóng"</span>
+                                                        </button>
                                                     </div>
-                                                    <div style="display:flex;flex-direction:column;gap:6px;">
-                                                        <img
-                                                            src="/guides/telegram-step-2.png"
-                                                            alt="Bước 2: Bấm Start bot vừa tạo và lấy Chat ID hoặc Group ID"
-                                                            loading="lazy"
-                                                            style="width:100%;border-radius:10px;border:1px solid var(--wh-border-default);display:block;"
-                                                        />
-                                                        <span style="font-size:11px;color:var(--wh-text-secondary);line-height:1.45;">
-                                                            "2. Bấm START bot vừa tạo (hoặc thêm vào Group), rồi lấy ID qua @userinfobot / @getidsbot."
-                                                        </span>
+
+                                                    <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                                                        <button
+                                                            type="button"
+                                                            class=move || if tg_guide_step.get() == 1 { "wh-btn wh-btn-primary wh-btn-sm" } else { "wh-btn wh-btn-sm" }
+                                                            on:click=move |_| {
+                                                                tg_guide_zoomed.set(false);
+                                                                tg_guide_step.set(1);
+                                                            }
+                                                        >
+                                                            "1 · Tạo Bot (@BotFather)"
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            class=move || if tg_guide_step.get() == 2 { "wh-btn wh-btn-primary wh-btn-sm" } else { "wh-btn wh-btn-sm" }
+                                                            on:click=move |_| {
+                                                                tg_guide_zoomed.set(false);
+                                                                tg_guide_step.set(2);
+                                                            }
+                                                        >
+                                                            "2 · Bấm /start & Lấy ID"
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            class=move || if tg_guide_step.get() == 3 { "wh-btn wh-btn-primary wh-btn-sm" } else { "wh-btn wh-btn-sm" }
+                                                            on:click=move |_| {
+                                                                tg_guide_zoomed.set(false);
+                                                                tg_guide_step.set(3);
+                                                            }
+                                                        >
+                                                            "3 · Dán vào WindHub & Lưu"
+                                                        </button>
                                                     </div>
-                                                    <div style="display:flex;flex-direction:column;gap:6px;">
+
+                                                    <div
+                                                        style="background:var(--wh-bg-black);border:1px solid var(--wh-border-default);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;max-height:70vh;overflow:auto;"
+                                                    >
                                                         <img
-                                                            src="/guides/telegram-step-3.png"
-                                                            alt="Bước 3: Dán Bot Token và Chat ID vào WindHub rồi Gửi thử và Lưu"
-                                                            loading="lazy"
-                                                            style="width:100%;border-radius:10px;border:1px solid var(--wh-border-default);display:block;"
+                                                            src=move || match tg_guide_step.get() {
+                                                                2 => "/guides/telegram-step-2.png",
+                                                                3 => "/guides/telegram-step-3.png",
+                                                                _ => "/guides/telegram-step-1.png",
+                                                            }
+                                                            alt=move || match tg_guide_step.get() {
+                                                                2 => "Bước 2: Bấm Start bot vừa tạo và lấy Chat ID hoặc Group ID",
+                                                                3 => "Bước 3: Dán Bot Token và Chat ID vào WindHub rồi Gửi thử và Lưu",
+                                                                _ => "Bước 1: Tạo Bot riêng với @BotFather và copy HTTP API Token",
+                                                            }
+                                                            title="Nhấn vào ảnh để phóng to / thu nhỏ"
+                                                            on:click=move |_| tg_guide_zoomed.update(|z| *z = !*z)
+                                                            style=move || if tg_guide_zoomed.get() {
+                                                                "width:100%;min-width:680px;height:auto;border-radius:10px;display:block;margin:0 auto;cursor:zoom-out;"
+                                                            } else {
+                                                                "width:100%;max-height:58vh;object-fit:contain;border-radius:10px;display:block;margin:0 auto;cursor:zoom-in;"
+                                                            }
                                                         />
-                                                        <span style="font-size:11px;color:var(--wh-text-secondary);line-height:1.45;">
-                                                            "3. Dán Bot Token + Chat ID bên dưới → bấm Gửi thử → Lưu cấu hình."
-                                                        </span>
+                                                        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--wh-text-secondary);">
+                                                            <span>
+                                                                {move || match tg_guide_step.get() {
+                                                                    2 => "Mở link bot bạn vừa tạo và nhấn START (hoặc thêm bot vào Group). Sau đó nhắn /start cho @userinfobot hoặc @getidsbot để lấy Chat ID.",
+                                                                    3 => "Dán Bot Token + Chat ID vào form cấu hình → bấm 'Gửi thử' để kiểm tra tin nhắn về Telegram → bấm 'Lưu cấu hình'.",
+                                                                    _ => "Mở @BotFather trên Telegram → gửi lệnh /newbot → đặt tên & username kết thúc bằng 'bot' → copy chuỗi HTTP API Token.",
+                                                                }}
+                                                            </span>
+                                                            <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+                                                                <button
+                                                                    type="button"
+                                                                    class="wh-btn wh-btn-sm"
+                                                                    style="font-size:11px;padding:4px 8px;"
+                                                                    on:click=move |_| tg_guide_zoomed.update(|z| *z = !*z)
+                                                                >
+                                                                    <Icon name="zoom-in" size=12 />
+                                                                    <span>{move || if tg_guide_zoomed.get() { "Thu vừa khung" } else { "Phóng to ảnh" }}</span>
+                                                                </button>
+                                                                <a
+                                                                    href=move || match tg_guide_step.get() {
+                                                                        2 => "/guides/telegram-step-2.png",
+                                                                        3 => "/guides/telegram-step-3.png",
+                                                                        _ => "/guides/telegram-step-1.png",
+                                                                    }
+                                                                    target="_blank"
+                                                                    rel="noopener noreferrer"
+                                                                    style="color:var(--wh-orange);font-weight:700;text-decoration:none;font-size:11px;"
+                                                                >
+                                                                    "Mở ảnh gốc ↗"
+                                                                </a>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+
+                                                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                                                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                                                            <a href="https://t.me/BotFather" target="_blank" rel="noopener noreferrer" class="wh-btn wh-btn-sm" style="text-decoration:none;font-size:11.5px;">
+                                                                "Mở @BotFather ↗"
+                                                            </a>
+                                                            <a href="https://t.me/userinfobot" target="_blank" rel="noopener noreferrer" class="wh-btn wh-btn-sm" style="text-decoration:none;font-size:11.5px;">
+                                                                "Mở @userinfobot ↗"
+                                                            </a>
+                                                            <a href="https://t.me/getidsbot" target="_blank" rel="noopener noreferrer" class="wh-btn wh-btn-sm" style="text-decoration:none;font-size:11.5px;">
+                                                                "Mở @getidsbot ↗"
+                                                            </a>
+                                                        </div>
+                                                        <div style="display:flex;align-items:center;gap:8px;">
+                                                            <button
+                                                                type="button"
+                                                                class="wh-btn wh-btn-sm"
+                                                                disabled={move || tg_guide_step.get() <= 1}
+                                                                on:click=move |_| {
+                                                                    tg_guide_zoomed.set(false);
+                                                                    tg_guide_step.update(|s| *s = (*s).saturating_sub(1).max(1));
+                                                                }
+                                                            >
+                                                                "← Bước trước"
+                                                            </button>
+                                                            {move || if tg_guide_step.get() >= 3 {
+                                                                view! {
+                                                                    <button
+                                                                        type="button"
+                                                                        class="wh-btn wh-btn-primary wh-btn-sm"
+                                                                        on:click=move |_| tg_guide_step.set(0)
+                                                                    >
+                                                                        "Đã hiểu · Đóng"
+                                                                    </button>
+                                                                }.into_any()
+                                                            } else {
+                                                                view! {
+                                                                    <button
+                                                                        type="button"
+                                                                        class="wh-btn wh-btn-primary wh-btn-sm"
+                                                                        on:click=move |_| {
+                                                                            tg_guide_zoomed.set(false);
+                                                                            tg_guide_step.update(|s| *s = (*s + 1).min(3));
+                                                                        }
+                                                                    >
+                                                                        "Bước sau →"
+                                                                    </button>
+                                                                }.into_any()
+                                                            }}
+                                                        </div>
                                                     </div>
                                                 </div>
                                             </div>
