@@ -444,6 +444,9 @@ struct LocketAccountSummary {
     last_post_status: String,
     last_drive_file_name: String,
     last_drive_warning: String,
+    telegram_enabled: bool,
+    telegram_chat_id: String,
+    has_custom_telegram_bot_token: bool,
 }
 
 impl LocketAccountSummary {
@@ -513,6 +516,7 @@ fn LocketStreakWorkspace() -> impl IntoView {
         .unwrap_or(env_cfg.locket_streak_worker_url);
     let worker_url = RwSignal::new(initial_worker_url);
     let worker_version = RwSignal::new(String::new());
+    let worker_telegram_ready = RwSignal::new(false);
     let worker_health_checked = RwSignal::new(false);
     let show_worker_cfg = RwSignal::new(false);
     let site_origin = env_cfg.site_origin;
@@ -535,6 +539,11 @@ fn LocketStreakWorkspace() -> impl IntoView {
     let is_private = RwSignal::new(true);
     let auto_delete = RwSignal::new(false);
     let show_streak_on_image = RwSignal::new(true);
+    let telegram_enabled = RwSignal::new(false);
+    let telegram_chat_id = RwSignal::new(String::new());
+    let telegram_bot_token = RwSignal::new(String::new());
+    let show_custom_tg_bot = RwSignal::new(false);
+    let testing_telegram = RwSignal::new(false);
 
     let drive_url = RwSignal::new(String::new());
     let drive_files = RwSignal::new(Vec::<DriveFileThumb>::new());
@@ -658,6 +667,8 @@ fn LocketStreakWorkspace() -> impl IntoView {
                         is_private.set(acc.is_private);
                         auto_delete.set(acc.auto_delete);
                         show_streak_on_image.set(acc.show_streak_on_image);
+                        telegram_enabled.set(acc.telegram_enabled);
+                        telegram_chat_id.set(acc.telegram_chat_id.clone());
                         photo_source.set(if is_drive {
                             "drive".to_string()
                         } else {
@@ -702,7 +713,11 @@ fn LocketStreakWorkspace() -> impl IntoView {
                 if st < 300 {
                     let v: Value = serde_json::from_str(&txt).unwrap_or_default();
                     let ver = v["version"].as_str().unwrap_or("").trim().to_string();
+                    let tg_ready = v["configured"]["telegramBotConfigured"]
+                        .as_bool()
+                        .unwrap_or(false);
                     worker_version.set(ver);
+                    worker_telegram_ready.set(tg_ready);
                     worker_health_checked.set(true);
                 }
             }
@@ -763,6 +778,9 @@ fn LocketStreakWorkspace() -> impl IntoView {
                             serde_json::from_value::<LocketAccountSummary>(v["account"].clone())
                         {
                             show_streak_on_image.set(acc.show_streak_on_image);
+                            telegram_enabled.set(acc.telegram_enabled);
+                            telegram_chat_id.set(acc.telegram_chat_id.clone());
+                            telegram_bot_token.set(String::new());
                             account.set(acc);
                         }
                         password.set(String::new());
@@ -785,6 +803,12 @@ fn LocketStreakWorkspace() -> impl IntoView {
             ctx.toast("error", "Vui lòng dán link thư mục Google Drive trước.");
             return;
         }
+        let tg_on = telegram_enabled.get_untracked();
+        let tg_chat = telegram_chat_id.get_untracked().trim().to_string();
+        if tg_on && tg_chat.is_empty() {
+            ctx.toast("error", "Vui lòng dán Telegram Chat ID / Group ID trước khi bật thông báo.");
+            return;
+        }
         let base = worker_url.get_untracked();
         let s_url = site_extensions_stored.get_value();
         saving_cfg.set(true);
@@ -796,6 +820,9 @@ fn LocketStreakWorkspace() -> impl IntoView {
                 "isPrivate": is_private.get_untracked(),
                 "autoDelete": auto_delete.get_untracked(),
                 "showStreakOnImage": show_streak_on_image.get_untracked(),
+                "telegramEnabled": tg_on,
+                "telegramChatId": tg_chat,
+                "telegramBotToken": telegram_bot_token.get_untracked().trim(),
                 "siteUrl": s_url,
                 "photoSource": photo_source.get_untracked(),
                 "driveFolderUrl": drive_url.get_untracked().trim(),
@@ -826,6 +853,9 @@ fn LocketStreakWorkspace() -> impl IntoView {
                             serde_json::from_value::<LocketAccountSummary>(v["account"].clone())
                         {
                             show_streak_on_image.set(acc.show_streak_on_image);
+                            telegram_enabled.set(acc.telegram_enabled);
+                            telegram_chat_id.set(acc.telegram_chat_id.clone());
+                            telegram_bot_token.set(String::new());
                             account.set(acc);
                         }
                         ctx.toast("success", "Đã lưu cấu hình giữ chuỗi lên Cloud Firestore!");
@@ -849,6 +879,8 @@ fn LocketStreakWorkspace() -> impl IntoView {
                 "isPrivate": is_private.get_untracked(),
                 "autoDelete": auto_delete.get_untracked(),
                 "showStreakOnImage": show_streak_on_image.get_untracked(),
+                "telegramEnabled": telegram_enabled.get_untracked(),
+                "telegramChatId": telegram_chat_id.get_untracked().trim(),
                 "photoSource": photo_source.get_untracked(),
                 "driveFolderUrl": drive_url.get_untracked().trim(),
                 "driveNextIndex": drive_next_index.get_untracked(),
@@ -905,6 +937,49 @@ fn LocketStreakWorkspace() -> impl IntoView {
                         }
                     } else {
                         ctx.toast("error", v["error"].as_str().unwrap_or("Đăng bài thất bại."));
+                    }
+                }
+            Err(e) => ctx.toast("error", e),
+            }
+        });
+    };
+
+    let on_test_telegram = move |_| {
+        let chat_val = telegram_chat_id.get_untracked().trim().to_string();
+        if chat_val.is_empty() {
+            ctx.toast("error", "Vui lòng nhập Telegram Chat ID / Group ID trước khi gửi thử.");
+            return;
+        }
+        let base = worker_url.get_untracked();
+        let tok_override = telegram_bot_token.get_untracked().trim().to_string();
+        testing_telegram.set(true);
+
+        spawn_local(async move {
+            let payload = json!({
+                "telegramChatId": chat_val,
+                "telegramBotToken": tok_override
+            })
+            .to_string();
+            let res = async {
+                let tok = fetch_firebase_id_token().await?;
+                http_json_request(
+                    &format!("{}/api/locket/telegram/test", base.trim_end_matches('/')),
+                    "POST",
+                    Some(&tok),
+                    Some(&payload),
+                )
+                .await
+            }
+            .await;
+
+            testing_telegram.set(false);
+            match res {
+                Ok((st, txt)) => {
+                    let v: Value = serde_json::from_str(&txt).unwrap_or_default();
+                    if st < 300 && v["ok"].as_bool() == Some(true) {
+                        ctx.toast("success", "Đã gửi tin nhắn thử tới Telegram thành công!");
+                    } else {
+                        ctx.toast("error", v["error"].as_str().unwrap_or("Không gửi được tin nhắn Telegram."));
                     }
                 }
                 Err(e) => ctx.toast("error", e),
@@ -1883,6 +1958,94 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                                 <span class="wh-switch-thumb" />
                                             </button>
                                         </div>
+                                    </div>
+
+                                    {/* Telegram Notification Card */}
+                                    <div class="wh-surface-inset" style="padding:14px;display:flex;flex-direction:column;gap:10px;">
+                                        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                                            <div style="min-width:0;">
+                                                <div style="font-size:13px;font-weight:800;display:flex;align-items:center;gap:6px;">
+                                                    <Icon name="send" size=14 />
+                                                    <span>"Thông báo trạng thái qua Telegram"</span>
+                                                </div>
+                                                <div style="font-size:11px;color:var(--wh-text-secondary);">
+                                                    "Gửi tin nhắn về Telegram cá nhân hoặc Group mỗi khi đăng / bỏ qua / lỗi"
+                                                </div>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                role="switch"
+                                                aria-label="Thông báo trạng thái qua Telegram"
+                                                class=move || if telegram_enabled.get() { "wh-switch is-checked" } else { "wh-switch" }
+                                                aria-checked=move || if telegram_enabled.get() { "true" } else { "false" }
+                                                data-checked=move || if telegram_enabled.get() { "true" } else { "false" }
+                                                on:click=move |_| telegram_enabled.update(|v| *v = !*v)
+                                            >
+                                                <span class="wh-switch-thumb" />
+                                            </button>
+                                        </div>
+
+                                        <Show when=move || telegram_enabled.get()>
+                                            <div style="display:flex;flex-direction:column;gap:8px;padding-top:4px;border-top:1px solid var(--wh-border-subtle);">
+                                                <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                                                    <input
+                                                        type="text"
+                                                        class="wh-input wh-mono"
+                                                        style="flex:1;min-width:190px;font-size:12.5px;"
+                                                        placeholder="Telegram Chat ID / Group ID (vd: 123456789 hoặc -100...)"
+                                                        prop:value=move || telegram_chat_id.get()
+                                                        on:input=move |ev| telegram_chat_id.set(event_target_value(&ev))
+                                                    />
+                                                    <button
+                                                        type="button"
+                                                        class="wh-btn wh-btn-sm"
+                                                        disabled=move || testing_telegram.get()
+                                                        on:click=on_test_telegram
+                                                    >
+                                                        {move || if testing_telegram.get() {
+                                                            view! { <><span class="wh-spinner" /><span>"Đang gửi..."</span></> }.into_any()
+                                                        } else {
+                                                            view! { <><Icon name="bell" size=13 /><span>"Gửi thử"</span></> }.into_any()
+                                                        }}
+                                                    </button>
+                                                </div>
+
+                                                <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+                                                    <span style="font-size:11px;color:var(--wh-text-secondary);">
+                                                        {move || if worker_telegram_ready.get() || account.get().has_custom_telegram_bot_token {
+                                                            "Bot Telegram đã sẵn sàng. Nhắn /start cho bot hoặc thêm bot vào nhóm rồi dán ID."
+                                                        } else {
+                                                            "Cần Bot Token: cấu hình TELEGRAM_BOT_TOKEN trên Render hoặc nhập Bot Token riêng bên phải."
+                                                        }}
+                                                    </span>
+                                                    <button
+                                                        type="button"
+                                                        class="wh-btn wh-btn-ghost wh-btn-sm"
+                                                        style="font-size:11px;"
+                                                        on:click=move |_| show_custom_tg_bot.update(|v| *v = !*v)
+                                                    >
+                                                        {move || if show_custom_tg_bot.get() {
+                                                            "Ẩn Bot Token riêng"
+                                                        } else if account.get().has_custom_telegram_bot_token {
+                                                            "Đổi Bot Token riêng (đã lưu)"
+                                                        } else {
+                                                            "+ Dùng Bot Token riêng (tùy chọn)"
+                                                        }}
+                                                    </button>
+                                                </div>
+
+                                                <Show when=move || show_custom_tg_bot.get()>
+                                                    <input
+                                                        type="password"
+                                                        class="wh-input wh-mono"
+                                                        style="font-size:12px;"
+                                                        placeholder="Dán Bot Token từ @BotFather (để trống nếu dùng Bot chung của WindHub)"
+                                                        prop:value=move || telegram_bot_token.get()
+                                                        on:input=move |ev| telegram_bot_token.set(event_target_value(&ev))
+                                                    />
+                                                </Show>
+                                            </div>
+                                        </Show>
                                     </div>
 
                                     <button

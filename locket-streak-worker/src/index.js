@@ -18,6 +18,12 @@ import {
   runDueStreakPosts,
 } from './locketStreak.js';
 import { checkCardRendererHealth } from './streakCardRenderer.js';
+import {
+  encryptCustomTelegramBotToken,
+  resolveTelegramBotToken,
+  sanitizeTelegramChatId,
+  sendTelegramStatusMessage,
+} from './telegram.js';
 
 function buildCorsHeaders(request, env) {
   const origin = request.headers.get('Origin') || '*';
@@ -86,6 +92,9 @@ function toSafeAccountSummary(doc) {
     lastMomentId: doc.lastMomentId || '',
     lastDeletedAfterPost: Boolean(doc.lastDeletedAfterPost),
     lastDeleteError: doc.lastDeleteError || '',
+    telegramEnabled: Boolean(doc.telegramEnabled),
+    telegramChatId: doc.telegramChatId || '',
+    hasCustomTelegramBotToken: Boolean(doc.encryptedTelegramBotToken),
     hasEncryptedCredentials: Boolean(doc.encryptedCredentials),
     hasStoredPassword: Boolean(doc.hasStoredPassword),
     encryptionAlgorithm: doc.encryptionAlgorithm || 'AES-256-GCM',
@@ -199,13 +208,14 @@ export function createWorkerHandler(fetchFn = fetch) {
           {
             ok: true,
             service: 'locket-streak-worker',
-            version: '2026.12.26-v2',
+            version: '2026.12.26-v3',
             configured: {
               encryptionSecret: Boolean(env.ENCRYPTION_SECRET),
               locketApiKey: true,
               serviceAccount: Boolean(env.FIREBASE_SERVICE_ACCOUNT_JSON),
               cronSecret: Boolean(env.CRON_SECRET),
               schedulerActive: Boolean(env.FIREBASE_SERVICE_ACCOUNT_JSON),
+              telegramBotConfigured: Boolean(env.TELEGRAM_BOT_TOKEN),
               rendererReady: renderer.ready,
               rendererError: renderer.error,
             },
@@ -233,7 +243,8 @@ export function createWorkerHandler(fetchFn = fetch) {
         path !== '/api/locket/logout' &&
         path !== '/api/locket/streak/config' &&
         path !== '/api/locket/streak/post-now' &&
-        path !== '/api/locket/drive/inspect'
+        path !== '/api/locket/drive/inspect' &&
+        path !== '/api/locket/telegram/test'
       ) {
         return jsonResponse({ ok: false, error: 'Endpoint không tồn tại.' }, 404, corsHeaders);
       }
@@ -386,7 +397,47 @@ export function createWorkerHandler(fetchFn = fetch) {
         return jsonResponse({ ok: true, disconnected: true }, 200, corsHeaders);
       }
 
-      if (request.method === 'POST' && path === '/api/locket/streak/config') {
+        if (request.method === 'POST' && path === '/api/locket/telegram/test') {
+          const existing = await getLocketAccountDoc(windhubUser.uid, windhubIdToken, env, fetchFn);
+          const body = await request.json().catch(() => ({}));
+          const rawChatId =
+            typeof body?.telegramChatId === 'string'
+              ? body.telegramChatId
+              : existing?.telegramChatId || '';
+          const chatId = sanitizeTelegramChatId(rawChatId);
+          if (!chatId) {
+            return jsonResponse(
+              {
+                ok: false,
+                error:
+                  'Telegram Chat ID / Group ID không hợp lệ (ví dụ cá nhân: 123456789, group: -1001234567890).',
+              },
+              400,
+              corsHeaders,
+            );
+          }
+
+          const customTokenInput =
+            typeof body?.telegramBotToken === 'string' ? body.telegramBotToken.trim() : '';
+          const botToken = await resolveTelegramBotToken({
+            doc: existing,
+            overrideBotToken: customTokenInput,
+            env,
+          });
+          const testText = [
+            '🔔 <b>WindHub • Kiểm tra thông báo Telegram</b>',
+            `✅ Kết nối thành công tới Chat ID <code>${chatId}</code>!`,
+            '🔥 Hệ thống sẽ tự động gửi trạng thái giữ chuỗi Locket về đây mỗi lần đăng bài.',
+          ].join('\n');
+
+          const sent = await sendTelegramStatusMessage({ chatId, botToken, text: testText }, fetchFn);
+          if (!sent.ok) {
+            return jsonResponse({ ok: false, error: sent.error }, 400, corsHeaders);
+          }
+          return jsonResponse({ ok: true, messageId: sent.messageId }, 200, corsHeaders);
+        }
+
+        if (request.method === 'POST' && path === '/api/locket/streak/config') {
         const existing = await getLocketAccountDoc(windhubUser.uid, windhubIdToken, env, fetchFn);
         if (!existing || !existing.encryptedCredentials) {
           return jsonResponse(
@@ -397,6 +448,37 @@ export function createWorkerHandler(fetchFn = fetch) {
         }
         const body = await request.json().catch(() => ({}));
         const withDrive = mergeDriveConfigPatch(existing, body);
+        let encryptedTelegramBotToken = existing.encryptedTelegramBotToken || '';
+        if (body?.clearTelegramBotToken === true) {
+          encryptedTelegramBotToken = '';
+        } else if (typeof body?.telegramBotToken === 'string' && body.telegramBotToken.trim()) {
+          encryptedTelegramBotToken = await encryptCustomTelegramBotToken(
+            body.telegramBotToken.trim(),
+            env.ENCRYPTION_SECRET,
+          );
+        }
+
+        const parsedChatId =
+          typeof body?.telegramChatId === 'string'
+            ? sanitizeTelegramChatId(body.telegramChatId)
+            : sanitizeTelegramChatId(existing.telegramChatId || '');
+
+        if (
+          typeof body?.telegramChatId === 'string' &&
+          body.telegramChatId.trim() !== '' &&
+          !parsedChatId
+        ) {
+          return jsonResponse(
+            {
+              ok: false,
+              error:
+                'Telegram Chat ID / Group ID không hợp lệ (ví dụ: 123456789 hoặc -1001234567890).',
+            },
+            400,
+            corsHeaders,
+          );
+        }
+
         const nextDoc = {
           ...withDrive,
           streakEnabled:
@@ -419,6 +501,12 @@ export function createWorkerHandler(fetchFn = fetch) {
             typeof body?.showStreakOnImage === 'boolean'
               ? body.showStreakOnImage
               : existing.showStreakOnImage !== false,
+          telegramEnabled:
+            typeof body?.telegramEnabled === 'boolean'
+              ? body.telegramEnabled
+              : Boolean(existing.telegramEnabled),
+          telegramChatId: parsedChatId,
+          encryptedTelegramBotToken,
           siteUrl: sanitizeSiteUrl(body?.siteUrl, existing.siteUrl || ''),
           updatedAt: new Date().toISOString(),
         };
@@ -449,6 +537,12 @@ export function createWorkerHandler(fetchFn = fetch) {
           ...(typeof body?.autoDelete === 'boolean' ? { autoDelete: body.autoDelete } : {}),
           ...(typeof body?.showStreakOnImage === 'boolean'
             ? { showStreakOnImage: body.showStreakOnImage }
+            : {}),
+          ...(typeof body?.telegramEnabled === 'boolean'
+            ? { telegramEnabled: body.telegramEnabled }
+            : {}),
+          ...(typeof body?.telegramChatId === 'string'
+            ? { telegramChatId: sanitizeTelegramChatId(body.telegramChatId) }
             : {}),
           siteUrl: sanitizeSiteUrl(body?.siteUrl, existing.siteUrl || ''),
         };

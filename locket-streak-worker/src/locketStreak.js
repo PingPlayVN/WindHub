@@ -13,6 +13,7 @@ import {
   renderWindHubStreakTicketWebp,
   resolveLocketDisplayName,
 } from './streakCardRenderer.js';
+import { notifyLocketStreakTelegram } from './telegram.js';
 
 const MAX_CONCURRENT_STREAK_POSTS = 2; // Giới hạn tối đa 2 ảnh xử lý song song để bảo vệ 512MB RAM Render Free
 
@@ -458,7 +459,15 @@ export async function fetchCurrentLocketStreak({ idToken, locketApiBase }, fetch
  * Thực thi 1 lần đăng ảnh thẻ WindHub giữ chuỗi cho tài khoản đã lưu trên Firestore.
  */
 export async function executeBlackStreakPostForDoc(
-  { uid, doc, windhubIdToken, env, now = new Date(), skipIfAlreadyStreakedToday = false },
+  {
+    uid,
+    doc,
+    windhubIdToken,
+    env,
+    now = new Date(),
+    skipIfAlreadyStreakedToday = false,
+    triggerMode = 'manual',
+  },
   fetchFn = fetch,
 ) {
   if (!doc?.encryptedCredentials) {
@@ -577,6 +586,17 @@ export async function executeBlackStreakPostForDoc(
       );
     }
     const saved = await upsertLocketAccountDoc(uid, syncedFields, windhubIdToken, env, fetchFn);
+    await notifyLocketStreakTelegram(
+      {
+        doc: saved,
+        env,
+        status: 'skipped_already_streaked',
+        streakCount: liveStreak.count,
+        triggerMode,
+        now,
+      },
+      fetchFn,
+    ).catch(() => {});
     return {
       saved,
       skippedAlreadyStreaked: true,
@@ -779,6 +799,23 @@ export async function executeBlackStreakPostForDoc(
   }
 
   const saved = await upsertLocketAccountDoc(uid, updatedFields, windhubIdToken, env, fetchFn);
+  await notifyLocketStreakTelegram(
+    {
+      doc: saved,
+      env,
+      status: 'posted',
+      streakCount: displayStreakCount,
+      postedSource,
+      driveFile: postedDriveFile,
+      isPrivate,
+      autoDelete,
+      deletedAfterPost,
+      deleteError,
+      triggerMode,
+      now,
+    },
+    fetchFn,
+  ).catch(() => {});
   return {
     saved,
     momentId: posted.momentId,
@@ -839,7 +876,15 @@ export async function runDueStreakPosts(env, fetchFn = fetch, now = new Date()) 
 
       try {
         const res = await executeBlackStreakPostForDoc(
-          { uid, doc, windhubIdToken: '', env, now, skipIfAlreadyStreakedToday: true },
+          {
+            uid,
+            doc,
+            windhubIdToken: '',
+            env,
+            now,
+            skipIfAlreadyStreakedToday: true,
+            triggerMode: 'cron',
+          },
           fetchFn,
         );
         if (res.skippedAlreadyStreaked) {
@@ -874,6 +919,17 @@ export async function runDueStreakPosts(env, fetchFn = fetch, now = new Date()) 
           },
           '',
           env,
+          fetchFn,
+        ).catch(() => {});
+        await notifyLocketStreakTelegram(
+          {
+            doc,
+            env,
+            status: 'error',
+            errorMessage: err?.message || 'Lỗi không xác định',
+            triggerMode: 'cron',
+            now,
+          },
           fetchFn,
         ).catch(() => {});
         summary.results.push({ uid, status: 'error', error: err?.message || 'Unknown error' });

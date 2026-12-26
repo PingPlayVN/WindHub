@@ -26,6 +26,10 @@ import {
   renderDriveWatermarkBannerPng,
   renderWindHubStreakTicketWebp,
 } from '../src/streakCardRenderer.js';
+import {
+  formatLocketStreakTelegramMessage,
+  sanitizeTelegramChatId,
+} from '../src/telegram.js';
 
 function makeMockFirebaseJwt({ sub = 'windhub_user_1', email = 'user@windhub.app' } = {}) {
   const enc = new TextEncoder();
@@ -904,5 +908,164 @@ test('Scheduled cron skips accounts that already achieved today streak on Locket
   assert.equal(manualJson.ok, true);
   assert.equal(manualJson.momentId, 'manual_post_001');
   assert.equal(postMomentCallCount, 1, 'Manual post-now must still post even when already streaked today');
+});
+
+test('Telegram notifications: Chat ID validation, config encryption, test endpoint & cron/post status messages', async () => {
+  assert.equal(sanitizeTelegramChatId('123456789'), '123456789');
+  assert.equal(sanitizeTelegramChatId('-1009876543210'), '-1009876543210');
+  assert.equal(sanitizeTelegramChatId('@windhub_group'), '@windhub_group');
+  assert.equal(sanitizeTelegramChatId('invalid chat id!'), '');
+
+  const skippedMsg = formatLocketStreakTelegramMessage({
+    status: 'skipped_already_streaked',
+    displayName: 'PVC Boss',
+    username: 'pvcboss',
+    streakCount: 21,
+    triggerMode: 'cron',
+  });
+  assert.ok(skippedMsg.includes('Bỏ qua đăng'));
+  assert.ok(skippedMsg.includes('21 ngày'));
+
+  const env = {
+    ALLOW_MOCK_AUTH: 'true',
+    ENCRYPTION_SECRET: 'telegram-test-secret-2026',
+    WINDHUB_FIREBASE_PROJECT_ID: 'windhub1407',
+    TELEGRAM_BOT_TOKEN: 'shared_bot_token_123',
+  };
+  const windhubJwt = makeMockFirebaseJwt({ sub: 'wh_tg_user' });
+  const encryptedCredentials = await encryptJsonPayload(
+    {
+      email: 'tg@locket.app',
+      localId: 'locket_tg_1',
+      refreshToken: 'locket_rt_tg',
+    },
+    env.ENCRYPTION_SECRET,
+  );
+
+  const firestoreDocs = new Map([
+    [
+      'wh_tg_user',
+      {
+        fields: toFirestoreFields({
+          windhubUid: 'wh_tg_user',
+          locketUid: 'locket_tg_1',
+          username: 'tguser',
+          displayName: 'TG Tester',
+          encryptedCredentials,
+          scheduleTime: '20:00',
+          timezone: 'Asia/Ho_Chi_Minh',
+          streakEnabled: true,
+          isPrivate: true,
+          autoDelete: false,
+        }),
+      },
+    ],
+  ]);
+
+  const telegramRequests = [];
+  const mockFetch = async (url, options = {}) => {
+    const href = String(url);
+    if (href.startsWith('https://api.telegram.org/bot')) {
+      telegramRequests.push({
+        url: href,
+        body: JSON.parse(options.body),
+      });
+      return new Response(JSON.stringify({ ok: true, result: { message_id: 901 } }), { status: 200 });
+    }
+    if (href.includes('securetoken.googleapis.com/v1/token')) {
+      return new Response(
+        JSON.stringify({ id_token: 'fresh_tg_tok', refresh_token: 'locket_rt_tg', user_id: 'locket_tg_1' }),
+        { status: 200 },
+      );
+    }
+    if (href.endsWith('/getLatestMomentV2')) {
+      return new Response(
+        JSON.stringify({ result: { streak: { count: 9, last_updated_yyyymmdd: '20261225' } } }),
+        { status: 200 },
+      );
+    }
+    if (href.includes('firebasestorage.googleapis.com/v0/b/locket-img/o/')) {
+      return new Response(null, {
+        status: 200,
+        headers: { 'X-Goog-Upload-URL': 'https://upload.example.test/put-tg-webp' },
+      });
+    }
+    if (href === 'https://upload.example.test/put-tg-webp') {
+      return new Response(JSON.stringify({ downloadTokens: 'dl_tg' }), { status: 200 });
+    }
+    if (href.endsWith('/postMomentV2')) {
+      return new Response(
+        JSON.stringify({ result: { status: 200, data: { canonical_uid: 'tg_moment_1' } } }),
+        { status: 200 },
+      );
+    }
+    if (href.includes('documents/locket_streak_accounts/')) {
+      const key = decodeURIComponent(href.split('/').pop());
+      if (options.method === 'GET') {
+        const d = firestoreDocs.get(key);
+        return d ? new Response(JSON.stringify(d), { status: 200 }) : new Response('Not found', { status: 404 });
+      }
+      if (options.method === 'PATCH') {
+        const parsed = JSON.parse(options.body);
+        firestoreDocs.set(key, { fields: parsed.fields });
+        return new Response(JSON.stringify({ fields: parsed.fields }), { status: 200 });
+      }
+    }
+    return new Response('Unhandled URL: ' + href, { status: 500 });
+  };
+
+  const handler = createWorkerHandler(mockFetch);
+
+  // 1. Test /api/locket/telegram/test with group ID and custom bot token
+  const testRes = await handler(
+    new Request('https://worker.test/api/locket/telegram/test', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${windhubJwt}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        telegramChatId: '-1001234567890',
+        telegramBotToken: 'custom_user_bot_tok',
+      }),
+    }),
+    env,
+  );
+  assert.equal(testRes.status, 200);
+  assert.equal(telegramRequests.length, 1);
+  assert.ok(telegramRequests[0].url.includes('/botcustom_user_bot_tok/sendMessage'));
+  assert.equal(telegramRequests[0].body.chat_id, '-1001234567890');
+
+  // 2. Save Telegram config (using shared Render bot token) & verify encrypted custom token cleared/not leaked
+  const cfgRes = await handler(
+    new Request('https://worker.test/api/locket/streak/config', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${windhubJwt}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        telegramEnabled: true,
+        telegramChatId: '987654321',
+        telegramBotToken: 'user_secret_bot_999',
+      }),
+    }),
+    env,
+  );
+  assert.equal(cfgRes.status, 200);
+  const cfgJson = await cfgRes.json();
+  assert.equal(cfgJson.account.telegramEnabled, true);
+  assert.equal(cfgJson.account.telegramChatId, '987654321');
+  assert.equal(cfgJson.account.hasCustomTelegramBotToken, true);
+  assert.equal(cfgJson.account.encryptedTelegramBotToken, undefined);
+
+  // 3. Post now -> automatically pushes status message to Telegram
+  const postRes = await handler(
+    new Request('https://worker.test/api/locket/streak/post-now', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${windhubJwt}` },
+    }),
+    env,
+  );
+  assert.equal(postRes.status, 200);
+  assert.equal(telegramRequests.length, 2);
+  assert.ok(telegramRequests[1].url.includes('/botuser_secret_bot_999/sendMessage'));
+  assert.equal(telegramRequests[1].body.chat_id, '987654321');
+  assert.ok(telegramRequests[1].body.text.includes('Đăng giữ chuỗi thành công'));
+  assert.ok(telegramRequests[1].body.text.includes('10 ngày'));
 });
 
