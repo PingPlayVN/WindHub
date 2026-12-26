@@ -15,7 +15,7 @@ use crate::{
     shell::{InlineSiblingItem, InlineWorkspaceHeader},
     state::AppContext,
 };
-use leptos::{prelude::*, task::spawn_local};
+use leptos::{portal::Portal, prelude::*, task::spawn_local};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use wasm_bindgen::JsCast;
@@ -2031,7 +2031,14 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                         </div>
 
                                         <Show when={move || tg_guide_step.get() > 0}>
-                                            <div class="wh-overlay" role="dialog" aria-modal="true" aria-label="Hướng dẫn thiết lập Bot Telegram riêng">
+                                            <Portal>
+                                                <div
+                                                    class="wh-overlay"
+                                                    role="dialog"
+                                                    aria-modal="true"
+                                                    aria-label="Hướng dẫn thiết lập Bot Telegram riêng"
+                                                    style="z-index:9999;align-items:center;padding:16px;"
+                                                >
                                                 <div
                                                     class="wh-overlay-backdrop"
                                                     on:click=move |ev| {
@@ -2203,7 +2210,8 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                                         </div>
                                                     </div>
                                                 </div>
-                                            </div>
+                                                </div>
+                                            </Portal>
                                         </Show>
 
                                         <Show when=move || telegram_enabled.get()>
