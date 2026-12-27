@@ -1,0 +1,64 @@
+name: Auto Notify WindHub Update (Web Push)
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  broadcast-web-push:
+    if: "!contains(github.event.head_commit.message, '[skip push]')"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check WINDHUB_PUSH_KEY secret
+        id: check_secret
+        env:
+          PUSH_KEY: ${{ secrets.WINDHUB_PUSH_KEY }}
+        run: |
+          if [ -z "$PUSH_KEY" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "⚠️ Chưa cấu hình Secret WINDHUB_PUSH_KEY trong Settings -> Secrets and variables -> Actions (giá trị = CRON_SECRET trên Render)."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Wait for Vercel deployment propagation
+        if: steps.check_secret.outputs.configured == 'true'
+        run: sleep 35
+
+      - name: Send Web Push broadcast via locketwindhub-backend
+        if: steps.check_secret.outputs.configured == 'true'
+        env:
+          PUSH_KEY: ${{ secrets.WINDHUB_PUSH_KEY }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          node -e '
+            const rawMsg = (process.env.COMMIT_MSG || "").split("\n")[0].trim();
+            const cleanMsg = rawMsg.replace(/^(feat|fix|chore|refactor|perf|ui|style)(\([^)]+\))?:\s*/i, "").trim();
+            const shortSha = (process.env.COMMIT_SHA || "").slice(0, 7);
+            const body = cleanMsg
+              ? `Bản cập nhật (${shortSha}): ${cleanMsg}`
+              : `WindHub vừa được nâng cấp (${shortSha}). Nhấn để mở và trải nghiệm ngay!`;
+
+            fetch("https://locketwindhub-backend.onrender.com/api/push/broadcast", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "x-cron-key": process.env.PUSH_KEY
+              },
+              body: JSON.stringify({
+                title: "WindHub vừa có bản cập nhật mới!",
+                body,
+                url: "/",
+                tag: `windhub-update-${shortSha || Date.now()}`
+              })
+            }).then(async (res) => {
+              const text = await res.text();
+              console.log("Push response:", res.status, text);
+              if (!res.ok) process.exit(1);
+            }).catch((err) => {
+              console.error(err);
+              process.exit(1);
+            });
+          '
