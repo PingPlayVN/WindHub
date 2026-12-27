@@ -18,7 +18,7 @@ use crate::{
     shell::{
         AdminShortcutsModal, CommandPaletteModal, DesktopSidebar, IsolatedLegacyIsland,
         MobileBottomDock, MobileSlideDrawer, PwaInstallHelpModal, ShareToolModal, ToastViewport,
-        TopCommandBar, UserProfileControlModal,
+        TopCommandBar, UserProfileControlModal, WebPushPromptBanner,
     },
     state::AppContext,
 };
@@ -169,6 +169,7 @@ pub fn WindHubApp() -> impl IntoView {
                     <MobileSlideDrawer />
                     <div class="wh-main-col">
                         <TopCommandBar />
+                        <WebPushPromptBanner />
                         <main class="wh-workspace">
                             {move || {
                                 let route = ctx.path.get();

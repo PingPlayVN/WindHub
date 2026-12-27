@@ -3,9 +3,10 @@
 
 use crate::{
     bridge::{
-        copy_to_clipboard, mount_legacy_route, open_new_tab, prompt_pwa_install,
-        set_theme_settings, share_or_copy_url, sign_in_google, sign_out_user, toggle_eruda_console,
-        unmount_isolated_react_route,
+        copy_to_clipboard, fetch_web_push_state, mount_legacy_route, open_new_tab,
+        prompt_pwa_install, set_theme_settings, share_or_copy_url, sign_in_google, sign_out_user,
+        subscribe_web_push, toggle_eruda_console, unmount_isolated_react_route,
+        WebPushStateSnapshot,
     },
     icons::Icon,
     state::{build_global_command_catalog, AppContext},
@@ -1861,5 +1862,119 @@ pub fn IsolatedLegacyIsland(
                 </div>
             </Show>
         </div>
+    }
+}
+
+#[component]
+pub fn WebPushPromptBanner() -> impl IntoView {
+    let ctx = expect_context::<AppContext>();
+    let push_state = RwSignal::new(Option::<WebPushStateSnapshot>::None);
+    let dismissed = RwSignal::new(false);
+    let busy = RwSignal::new(false);
+
+    Effect::new(move |_| {
+        spawn_local(async move {
+            push_state.set(Some(fetch_web_push_state().await));
+        });
+    });
+
+    let should_show = Memo::new(move |_| {
+        if dismissed.get() || ctx.path.get().starts_with("/entertainment") {
+            return false;
+        }
+        match push_state.get() {
+            Some(st) => !st.subscribed,
+            None => false,
+        }
+    });
+
+    view! {
+        <Show when=move || should_show.get()>
+            <div
+                role="region"
+                aria-label="Bật thông báo cập nhật WindHub"
+                style="margin:10px 20px 0;padding:8px 12px;border-radius:12px;border:1px solid var(--wh-orange-border);background:linear-gradient(90deg, rgba(255,106,0,0.12), rgba(255,138,36,0.04));display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;"
+            >
+                <div style="display:flex;align-items:center;gap:9px;min-width:200px;flex:1;">
+                    <span style="width:26px;height:26px;border-radius:8px;background:var(--wh-orange-soft);color:var(--wh-orange);display:grid;place-items:center;flex-shrink:0;">
+                        <Icon name="bell" size=14 />
+                    </span>
+                    <span style="font-size:12px;font-weight:600;color:var(--wh-text-primary);line-height:1.4;">
+                        {move || {
+                            match push_state.get() {
+                                Some(st) if !st.supported => {
+                                    "Trên iPhone/iPad: bấm Chia sẻ → Thêm vào Màn hình chính để bật thông báo cập nhật.".to_string()
+                                }
+                                Some(st) if st.permission == "denied" => {
+                                    "Thông báo đang bị chặn — hãy cho phép Thông báo trong cài đặt trình duyệt.".to_string()
+                                }
+                                _ => {
+                                    "Bật thông báo để nhận cập nhật tính năng & game mới ngay trên điện thoại!".to_string()
+                                }
+                            }
+                        }}
+                    </span>
+                </div>
+
+                <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                    {move || {
+                        let st = push_state.get().unwrap_or_default();
+                        if !st.supported {
+                            view! {
+                                <button
+                                    type="button"
+                                    class="wh-btn wh-btn-primary wh-btn-sm"
+                                    style="min-height:28px;padding:0 11px;font-size:11.5px;"
+                                    on:click=move |_| ctx.install_help_open.set(true)
+                                >
+                                    <span>"Hướng dẫn"</span>
+                                </button>
+                            }
+                            .into_any()
+                        } else if st.permission != "denied" {
+                            view! {
+                                <button
+                                    type="button"
+                                    class="wh-btn wh-btn-primary wh-btn-sm"
+                                    style="min-height:28px;padding:0 11px;font-size:11.5px;"
+                                    disabled=move || busy.get()
+                                    on:click=move |_| {
+                                        if busy.get_untracked() {
+                                            return;
+                                        }
+                                        busy.set(true);
+                                        spawn_local(async move {
+                                            let res = subscribe_web_push().await;
+                                            if res.ok {
+                                                ctx.toast("success", "Đã bật thông báo cập nhật Realtime!");
+                                            } else if !res.error.is_empty() {
+                                                ctx.toast("error", res.error);
+                                            }
+                                            push_state.set(Some(fetch_web_push_state().await));
+                                            busy.set(false);
+                                        });
+                                    }
+                                >
+                                    <Icon name="bell" size=12 />
+                                    <span>{move || if busy.get() { "Đang bật..." } else { "Bật nhanh" }}</span>
+                                </button>
+                            }
+                            .into_any()
+                        } else {
+                            view! { <span /> }.into_any()
+                        }
+                    }}
+                    <button
+                        type="button"
+                        class="wh-btn wh-btn-sm"
+                        aria-label="Ẩn thông báo nhắc"
+                        style="min-height:28px;width:28px;padding:0;"
+                        on:click=move |_| dismissed.set(true)
+                    >
+                        <Icon name="x" size=13 />
+                    </button>
+                </div>
+            </div>
+        </Show>
     }
 }
