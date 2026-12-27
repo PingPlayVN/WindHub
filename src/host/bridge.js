@@ -1041,6 +1041,7 @@ export async function adminExecuteCommandJson(rawCommand) {
           '• toggle_giftcode <MÃ> <on|off>         : Bật hoặc khóa mã Giftcode',
           '• locket_users                          : Xem danh sách tài khoản đang bật Locket Auto Streak',
           '• files_stats                           : Thống kê tệp lưu trữ Cloud theo phân mục',
+          '• push_test [nội_dung]                  : Gửi thông báo Web Push test tới điện thoại đã bật thông báo',
           '• eruda                                 : Bật / tắt bảng Eruda Mobile DevTools',
           '• clear                                 : Xóa màn hình khung Console',
         ],
@@ -1407,6 +1408,33 @@ export async function adminExecuteCommandJson(rawCommand) {
         ok: true,
         level: 'success',
         lines: [`Đã chuyển trạng thái Giftcode "${code}" -> ${nextActive ? 'ĐANG MỞ' : 'TẠM KHÓA'}.`],
+      });
+    }
+
+    if (cmd === 'push_test' || cmd === 'test_push' || cmd === 'push_notify') {
+      const customBody =
+        args.join(' ').trim() ||
+        'Thông báo test realtime từ WindHub Admin Console — bấm để mở trang chủ.';
+      const resRaw = await adminBroadcastWebPushJson(
+        'WindHub • Thông báo thử nghiệm',
+        customBody,
+        '/',
+      );
+      const res = JSON.parse(resRaw);
+      if (!res?.ok) {
+        return JSON.stringify({
+          ok: false,
+          level: 'error',
+          lines: [res?.error || 'Gửi thông báo test thất bại.'],
+        });
+      }
+      return JSON.stringify({
+        ok: true,
+        level: 'success',
+        lines: [
+          `Đã gửi Web Push Test: "${customBody}"`,
+          `Kết quả: ${res.sent}/${res.total} thiết bị nhận thành công (dọn ${res.removed || 0} hết hạn, lỗi ${res.failed || 0}).`,
+        ],
       });
     }
 

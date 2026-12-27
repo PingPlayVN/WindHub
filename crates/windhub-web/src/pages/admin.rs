@@ -123,6 +123,13 @@ const ADMIN_COMMANDS: &[AdminCommandDoc] = &[
     },
     AdminCommandDoc {
         group: "Hệ Thống, Locket & DevTools",
+        syntax: "push_test [nội_dung]",
+        sample: "push_test Kiểm tra thông báo realtime từ WindHub!",
+        description: "Gửi ngay 1 thông báo Web Push thử nghiệm tới tất cả điện thoại đã bật thông báo cập nhật.",
+        instant_run: true,
+    },
+    AdminCommandDoc {
+        group: "Hệ Thống, Locket & DevTools",
         syntax: "eruda",
         sample: "eruda",
         description: "Bật hoặc tắt bảng công cụ kiểm tra phần tử Eruda DevTools ngay trên giao diện web/mobile.",
