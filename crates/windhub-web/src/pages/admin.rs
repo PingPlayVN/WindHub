@@ -5,8 +5,8 @@
 
 use crate::{
     bridge::{
-        admin_broadcast_web_push, copy_to_clipboard, fetch_admin_users_snapshot,
-        run_admin_console_command, AdminUserRecord, AdminUsersSnapshot,
+        copy_to_clipboard, fetch_admin_users_snapshot, run_admin_console_command, AdminUserRecord,
+        AdminUsersSnapshot,
     },
     icons::Icon,
     shell::format_vn_number,
@@ -180,11 +180,6 @@ pub fn AdminManagementPage() -> impl IntoView {
     let filter_mode = RwSignal::new("all".to_string());
     let sort_mode = RwSignal::new("recent".to_string());
     let cmd_group_filter = RwSignal::new("all".to_string());
-    let push_title = RwSignal::new("WindHub vừa có bản cập nhật mới!".to_string());
-    let push_body = RwSignal::new("Mở WindHub ngay để trải nghiệm các tính năng & trò chơi mới nhất.".to_string());
-    let push_url = RwSignal::new("/".to_string());
-    let push_sending = RwSignal::new(false);
-    let push_result_msg = RwSignal::new(Option::<String>::None);
 
     let cmd_input = RwSignal::new(String::new());
     let cmd_busy = RwSignal::new(false);
@@ -905,98 +900,6 @@ pub fn AdminManagementPage() -> impl IntoView {
                                     .collect_view()
                             }}
                         </div>
-                    </div>
-                </section>
-
-                {/* 5. Admin Web Push Broadcast (Realtime Update Notification to Mobile Devices) */}
-                <section class="wh-card wh-stagger" style="--i:4;padding:20px;display:flex;flex-direction:column;gap:14px;">
-                    <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;border-bottom:1px solid var(--wh-border-subtle);padding-bottom:12px;">
-                        <div style="display:flex;align-items:center;gap:10px;">
-                            <span class="wh-icon-emblem" style="width:36px;height:36px;">
-                                <Icon name="bell" size=17 />
-                            </span>
-                            <div>
-                                <h2 style="margin:0;font-size:15px;font-weight:800;">"Phát Thông Báo Cập Nhật (Web Push Realtime)"</h2>
-                                <p style="margin:2px 0 0;font-size:12px;color:var(--wh-text-secondary);">
-                                    "Gửi thông báo đẩy tức thì tới điện thoại đã bật thông báo trên WindHub ngay cả khi người dùng không mở web."
-                                </p>
-                            </div>
-                        </div>
-                        <span class="wh-badge wh-badge-orange">"VAPID PUSH"</span>
-                    </div>
-
-                    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:10px;">
-                        <label style="display:flex;flex-direction:column;gap:5px;">
-                            <span style="font-size:12px;font-weight:700;">"Tiêu đề thông báo"</span>
-                            <input
-                                type="text"
-                                class="wh-input"
-                                prop:value=move || push_title.get()
-                                on:input=move |ev| push_title.set(event_target_value(&ev))
-                            />
-                        </label>
-                        <label style="display:flex;flex-direction:column;gap:5px;">
-                            <span style="font-size:12px;font-weight:700;">"Đường dẫn khi nhấn (ví dụ: /entertainment/windtank)"</span>
-                            <input
-                                type="text"
-                                class="wh-input wh-mono"
-                                prop:value=move || push_url.get()
-                                on:input=move |ev| push_url.set(event_target_value(&ev))
-                            />
-                        </label>
-                    </div>
-
-                    <label style="display:flex;flex-direction:column;gap:5px;">
-                        <span style="font-size:12px;font-weight:700;">"Nội dung thông báo"</span>
-                        <input
-                            type="text"
-                            class="wh-input"
-                            prop:value=move || push_body.get()
-                            on:input=move |ev| push_body.set(event_target_value(&ev))
-                        />
-                    </label>
-
-                    <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
-                        <div style="font-size:12px;color:var(--wh-text-secondary);">
-                            {move || push_result_msg.get().unwrap_or_else(|| "Bấm nút bên cạnh để phát thông báo cập nhật ngay lập tức.".to_string())}
-                        </div>
-                        <button
-                            type="button"
-                            class="wh-btn wh-btn-primary"
-                            disabled=move || push_sending.get()
-                            on:click=move |_| {
-                                if push_sending.get_untracked() {
-                                    return;
-                                }
-                                let t = push_title.get_untracked();
-                                let b = push_body.get_untracked();
-                                let u = push_url.get_untracked();
-                                push_sending.set(true);
-                                spawn_local(async move {
-                                    let res = admin_broadcast_web_push(&t, &b, &u).await;
-                                    if res.ok {
-                                        let summary = format!(
-                                            "Đã gửi thành công {}/{} thiết bị (đã dọn {} thiết bị hết hạn).",
-                                            res.sent, res.total, res.removed
-                                        );
-                                        push_result_msg.set(Some(summary.clone()));
-                                        ctx.toast("success", summary);
-                                    } else {
-                                        let err = if res.error.is_empty() {
-                                            "Gửi thông báo thất bại.".to_string()
-                                        } else {
-                                            res.error
-                                        };
-                                        push_result_msg.set(Some(err.clone()));
-                                        ctx.toast("error", err);
-                                    }
-                                    push_sending.set(false);
-                                });
-                            }
-                        >
-                            <Icon name="send" size=15 />
-                            <span>{move || if push_sending.get() { "Đang gửi..." } else { "Phát thông báo ngay" }}</span>
-                        </button>
                     </div>
                 </section>
             </div>
