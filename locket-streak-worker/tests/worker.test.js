@@ -1081,3 +1081,143 @@ test('Telegram notifications: Chat ID validation, config encryption, test endpoi
   assert.ok(telegramRequests[1].body.text.includes('10 ngày'));
 });
 
+test('Web Push VAPID: public key, RFC 8291 payload encryption, subscribe & Admin-only broadcast', async () => {
+  const { generateVapidKeyPair } = await import('../src/webPush.js');
+  const vapid = await generateVapidKeyPair();
+
+  // Generate real browser-like ECDH P-256 subscription keys
+  const subKeys = await crypto.subtle.generateKey(
+    { name: 'ECDH', namedCurve: 'P-256' },
+    true,
+    ['deriveBits'],
+  );
+  const rawPub = new Uint8Array(await crypto.subtle.exportKey('raw', subKeys.publicKey));
+  const { bytesToBase64Url } = await import('../src/crypto.js');
+  const p256dh = bytesToBase64Url(rawPub);
+  const auth = bytesToBase64Url(crypto.getRandomValues(new Uint8Array(16)));
+
+  const fsStore = new Map();
+  const pushDeliveries = [];
+
+  const mockFetch = async (url, opts = {}) => {
+    const u = String(url);
+    if (u.startsWith('https://oauth2.googleapis.com/token')) {
+      return new Response(JSON.stringify({ access_token: 'mock-sa-token', expires_in: 3600 }), {
+        status: 200,
+      });
+    }
+    if (u.includes('/documents/windhub_push_subscriptions')) {
+      const clean = u.split('?')[0];
+      const parts = clean.split('/documents/windhub_push_subscriptions');
+      const docId = (parts[1] || '').replace(/^\//, '');
+      if (!docId && (!opts.method || opts.method === 'GET')) {
+        const documents = Array.from(fsStore.entries()).map(([id, fields]) => ({
+          name: `projects/windhub1407/databases/(default)/documents/windhub_push_subscriptions/${id}`,
+          fields,
+        }));
+        return new Response(JSON.stringify({ documents }), { status: 200 });
+      }
+      if (opts.method === 'PATCH') {
+        const body = JSON.parse(opts.body);
+        fsStore.set(docId, body.fields);
+        return new Response(JSON.stringify({ fields: body.fields }), { status: 200 });
+      }
+      if (opts.method === 'DELETE') {
+        fsStore.delete(docId);
+        return new Response('{}', { status: 200 });
+      }
+    }
+    if (u.startsWith('https://fcm.googleapis.com/fcm/send/')) {
+      pushDeliveries.push({
+        url: u,
+        auth: opts.headers?.Authorization,
+        encoding: opts.headers?.['Content-Encoding'],
+        bodyLen: opts.body?.byteLength || 0,
+      });
+      return new Response('', { status: 201 });
+    }
+    return new Response('Not Found', { status: 404 });
+  };
+
+  // Sign minimal SA key with RS256 for mock service account
+  const rsaPair = await crypto.subtle.generateKey(
+    { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
+    true,
+    ['sign', 'verify'],
+  );
+  const pkcs8 = new Uint8Array(await crypto.subtle.exportKey('pkcs8', rsaPair.privateKey));
+  const b64 = Buffer.from(pkcs8).toString('base64').match(/.{1,64}/g).join('\n');
+  const saJson = JSON.stringify({
+    project_id: 'windhub1407',
+    client_email: 'mock@windhub1407.iam.gserviceaccount.com',
+    private_key: `-----BEGIN PRIVATE KEY-----\n${b64}\n-----END PRIVATE KEY-----`,
+  });
+
+  const env = {
+    ALLOW_MOCK_AUTH: 'true',
+    ENCRYPTION_SECRET: 'test-push-secret-key-0123456789abcdef',
+    FIREBASE_SERVICE_ACCOUNT_JSON: saJson,
+    VAPID_PUBLIC_KEY: vapid.publicKey,
+    VAPID_PRIVATE_JWK: JSON.stringify(vapid.privateJwk),
+  };
+
+  const handler = createWorkerHandler(mockFetch);
+
+  // 1. Public VAPID key
+  const keyRes = await handler(new Request('https://worker.test/api/push/vapid-public-key'), env);
+  assert.equal(keyRes.status, 200);
+  const keyJson = await keyRes.json();
+  assert.equal(keyJson.publicKey, vapid.publicKey);
+
+  // 2. Subscribe device
+  const subRes = await handler(
+    new Request('https://worker.test/api/push/subscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        subscription: {
+          endpoint: 'https://fcm.googleapis.com/fcm/send/mock-device-1',
+          keys: { p256dh, auth },
+        },
+      }),
+    }),
+    env,
+  );
+  assert.equal(subRes.status, 200);
+  assert.equal(fsStore.size, 1);
+
+  // 3. Non-admin user gets 403 on broadcast
+  const nonAdminJwt = makeMockFirebaseJwt({ sub: 'u1', email: 'user@example.com' });
+  const denyRes = await handler(
+    new Request('https://worker.test/api/push/broadcast', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${nonAdminJwt}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Hi', body: 'Test' }),
+    }),
+    env,
+  );
+  assert.equal(denyRes.status, 403);
+
+  // 4. Admin user broadcasts -> encrypted aes128gcm payload delivered
+  const adminJwt = makeMockFirebaseJwt({ sub: 'admin1', email: 'trinhgiaphong2k9@gmail.com' });
+  const sendRes = await handler(
+    new Request('https://worker.test/api/push/broadcast', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${adminJwt}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        title: 'WindHub Update 2.0',
+        body: 'WindTank 4P Online đã ra mắt!',
+        url: '/entertainment/windtank',
+      }),
+    }),
+    env,
+  );
+  assert.equal(sendRes.status, 200);
+  const sendJson = await sendRes.json();
+  assert.equal(sendJson.sent, 1);
+  assert.equal(pushDeliveries.length, 1);
+  assert.equal(pushDeliveries[0].encoding, 'aes128gcm');
+  assert.ok(pushDeliveries[0].auth.startsWith('vapid t='));
+  assert.ok(pushDeliveries[0].bodyLen > 90);
+});
+

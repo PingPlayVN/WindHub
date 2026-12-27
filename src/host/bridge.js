@@ -1424,6 +1424,185 @@ export async function adminExecuteCommandJson(rawCommand) {
   }
 }
 
+function base64UrlToUint8Array(base64String) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = window.atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; i += 1) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+function getPushWorkerBaseUrl() {
+  return (
+    localStorage.getItem('windhub_locket_worker_url') || DEFAULT_LOCKET_STREAK_WORKER
+  ).replace(/\/+$/, '');
+}
+
+export async function getWebPushStateJson() {
+  const supported =
+    typeof window !== 'undefined' &&
+    'serviceWorker' in navigator &&
+    'PushManager' in window &&
+    'Notification' in window;
+  if (!supported) {
+    return JSON.stringify({
+      supported: false,
+      permission: 'unsupported',
+      subscribed: false,
+      isStandalone: checkPwaStandalone(),
+      endpoint: '',
+    });
+  }
+
+  let subscribed = false;
+  let endpoint = '';
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if (sub) {
+      subscribed = true;
+      endpoint = sub.endpoint || '';
+    }
+  } catch {
+    // Ignore SW inspection errors
+  }
+
+  return JSON.stringify({
+    supported: true,
+    permission: Notification.permission || 'default',
+    subscribed,
+    isStandalone: checkPwaStandalone(),
+    endpoint,
+  });
+}
+
+export async function subscribeWebPushJson() {
+  try {
+    if (
+      typeof window === 'undefined' ||
+      !('serviceWorker' in navigator) ||
+      !('PushManager' in window) ||
+      !('Notification' in window)
+    ) {
+      return JSON.stringify({
+        ok: false,
+        error: 'Trình duyệt này chưa hỗ trợ Web Push. Trên iPhone, hãy Thêm vào Màn hình chính (PWA) trước.',
+      });
+    }
+
+    const permission = await Notification.requestPermission();
+    if (permission !== 'granted') {
+      return JSON.stringify({
+        ok: false,
+        error: 'Bạn đã từ chối quyền Thông báo. Hãy bật lại trong Cài đặt trình duyệt.',
+      });
+    }
+
+    const workerBase = getPushWorkerBaseUrl();
+    const keyRes = await fetch(`${workerBase}/api/push/vapid-public-key`);
+    const keyJson = await keyRes.json().catch(() => null);
+    if (!keyRes.ok || !keyJson?.publicKey) {
+      throw new Error(keyJson?.error || 'Không lấy được khóa VAPID từ máy chủ.');
+    }
+
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: base64UrlToUint8Array(keyJson.publicKey),
+      });
+    }
+
+    const idToken = await getFirebaseIdToken().catch(() => '');
+    const headers = { 'Content-Type': 'application/json' };
+    if (idToken) headers.Authorization = `Bearer ${idToken}`;
+
+    const saveRes = await fetch(`${workerBase}/api/push/subscribe`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ subscription: sub.toJSON() }),
+    });
+    const saveJson = await saveRes.json().catch(() => null);
+    if (!saveRes.ok || !saveJson?.ok) {
+      throw new Error(saveJson?.error || 'Không lưu được đăng ký thông báo.');
+    }
+
+    return JSON.stringify({
+      ok: true,
+      subscribed: true,
+      endpoint: sub.endpoint || '',
+    });
+  } catch (err) {
+    return JSON.stringify({
+      ok: false,
+      error: err?.message || 'Không thể bật thông báo cập nhật.',
+    });
+  }
+}
+
+export async function unsubscribeWebPushJson() {
+  try {
+    if (!('serviceWorker' in navigator)) {
+      return JSON.stringify({ ok: true, subscribed: false });
+    }
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if (sub) {
+      const endpoint = sub.endpoint;
+      await sub.unsubscribe().catch(() => {});
+      const workerBase = getPushWorkerBaseUrl();
+      await fetch(`${workerBase}/api/push/unsubscribe`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ endpoint }),
+      }).catch(() => {});
+    }
+    return JSON.stringify({ ok: true, subscribed: false });
+  } catch (err) {
+    return JSON.stringify({
+      ok: false,
+      error: err?.message || 'Không thể tắt thông báo.',
+    });
+  }
+}
+
+export async function adminBroadcastWebPushJson(title, body, url) {
+  try {
+    ensureAdminSession();
+    const idToken = await getFirebaseIdToken();
+    if (!idToken) {
+      throw new Error('Cần đăng nhập Admin để phát thông báo cập nhật.');
+    }
+    const workerBase = getPushWorkerBaseUrl();
+    const res = await fetch(`${workerBase}/api/push/broadcast`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${idToken}`,
+      },
+      body: JSON.stringify({
+        title: String(title || '').trim(),
+        body: String(body || '').trim(),
+        url: String(url || '/').trim() || '/',
+      }),
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json?.ok) {
+      throw new Error(json?.error || `Gửi thông báo thất bại (${res.status}).`);
+    }
+    return JSON.stringify(json);
+  } catch (err) {
+    return JSON.stringify({
+      ok: false,
+      error: err?.message || 'Lỗi khi phát thông báo cập nhật.',
+    });
+  }
+}
+
 window.__WINDHUB_BRIDGE__ = {
   initWindHubHostBridge,
   getEnvConfigJson,
@@ -1449,4 +1628,8 @@ window.__WINDHUB_BRIDGE__ = {
   unmountIsolatedReactRoute,
   adminListUsersJson,
   adminExecuteCommandJson,
+  getWebPushStateJson,
+  subscribeWebPushJson,
+  unsubscribeWebPushJson,
+  adminBroadcastWebPushJson,
 };

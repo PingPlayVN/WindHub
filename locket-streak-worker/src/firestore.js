@@ -188,3 +188,92 @@ export async function listLocketAccountDocs(env, fetchFn = fetch) {
 
   return items;
 }
+
+export async function getSystemCollectionDoc(collectionName, docId, env, fetchFn = fetch) {
+  const bearer = await getServiceAccountAccessToken(env, fetchFn);
+  const url = `${buildCollectionUrl(env, collectionName)}/${encodeURIComponent(docId)}`;
+  const res = await fetchFn(url, {
+    method: 'GET',
+    headers: {
+      Authorization: `Bearer ${bearer}`,
+      Accept: 'application/json',
+    },
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw buildFirestoreError(`Lỗi đọc ${collectionName}`, res.status, errText);
+  }
+  const doc = await res.json();
+  return fromFirestoreFields(doc.fields || {});
+}
+
+export async function upsertSystemCollectionDoc(collectionName, docId, data, env, fetchFn = fetch) {
+  const bearer = await getServiceAccountAccessToken(env, fetchFn);
+  const url = `${buildCollectionUrl(env, collectionName)}/${encodeURIComponent(docId)}`;
+  const res = await fetchFn(url, {
+    method: 'PATCH',
+    headers: {
+      Authorization: `Bearer ${bearer}`,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({ fields: toFirestoreFields(data) }),
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw buildFirestoreError(`Lỗi ghi ${collectionName}`, res.status, errText);
+  }
+  const doc = await res.json();
+  return fromFirestoreFields(doc.fields || {});
+}
+
+export async function deleteSystemCollectionDoc(collectionName, docId, env, fetchFn = fetch) {
+  const bearer = await getServiceAccountAccessToken(env, fetchFn);
+  const url = `${buildCollectionUrl(env, collectionName)}/${encodeURIComponent(docId)}`;
+  const res = await fetchFn(url, {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${bearer}`,
+      Accept: 'application/json',
+    },
+  });
+  if (res.status === 404) return true;
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw buildFirestoreError(`Lỗi xóa ${collectionName}`, res.status, errText);
+  }
+  return true;
+}
+
+export async function listSystemCollectionDocs(collectionName, env, fetchFn = fetch) {
+  const bearer = await getServiceAccountAccessToken(env, fetchFn);
+  const items = [];
+  let pageToken = '';
+
+  do {
+    const qs = new URLSearchParams({ pageSize: '100' });
+    if (pageToken) qs.set('pageToken', pageToken);
+    const res = await fetchFn(`${buildCollectionUrl(env, collectionName)}?${qs.toString()}`, {
+      method: 'GET',
+      headers: {
+        Authorization: `Bearer ${bearer}`,
+        Accept: 'application/json',
+      },
+    });
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      throw buildFirestoreError(`Lỗi liệt kê ${collectionName}`, res.status, errText);
+    }
+    const json = await res.json();
+    for (const doc of json.documents || []) {
+      const docId = String(doc.name || '').split('/').pop();
+      if (docId) {
+        items.push({ id: docId, data: fromFirestoreFields(doc.fields || {}) });
+      }
+    }
+    pageToken = json.nextPageToken || '';
+  } while (pageToken);
+
+  return items;
+}

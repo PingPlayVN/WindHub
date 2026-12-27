@@ -29,6 +29,17 @@
       "destination": "https://dautruongkhacnghiet.vercel.app/:path*"
     },
     {
+      "source": "/((?!api/|assets/|games/|guides/|windtank/|windbattleground/).*)",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(facebookexternalhit|facebot|twitterbot|telegrambot|discordbot|zalopreview|zalo|whatsapp|slackbot|linkedinbot|pinterest|googlebot|bingbot|applebot|embedly|vkshare|skypeuripreview|line-poker).*"
+        }
+      ],
+      "destination": "/api/share-meta?path=/$1"
+    },
+    {
       "source": "/(.*)",
       "destination": "/"
     }

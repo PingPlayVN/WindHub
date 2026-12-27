@@ -86,6 +86,49 @@ function buildGameFetchInterceptLines() {
   ];
 }
 
+function buildWebPushEventLines() {
+  return [
+    'self.addEventListener("push", (event) => {',
+    '  let payload = { title: "WindHub vừa có bản cập nhật mới!", body: "Mở WindHub để trải nghiệm ngay.", url: "/", icon: "/windhub-192.png", badge: "/windhub-192.png", tag: "windhub-update" };',
+    '  if (event.data) {',
+    '    try {',
+    '      const parsed = event.data.json();',
+    '      if (parsed && typeof parsed === "object") payload = { ...payload, ...parsed };',
+    '    } catch {',
+    '      const text = event.data.text();',
+    '      if (text) payload.body = text;',
+    '    }',
+    '  }',
+    '  event.waitUntil(',
+    '    self.registration.showNotification(payload.title || "WindHub", {',
+    '      body: payload.body || "",',
+    '      icon: payload.icon || "/windhub-192.png",',
+    '      badge: payload.badge || "/windhub-192.png",',
+    '      tag: payload.tag || "windhub-update",',
+    '      renotify: true,',
+    '      data: { url: payload.url || "/" },',
+    '    })',
+    '  );',
+    '});',
+    'self.addEventListener("notificationclick", (event) => {',
+    '  event.notification.close();',
+    '  const rawUrl = (event.notification && event.notification.data && event.notification.data.url) || "/";',
+    '  const targetUrl = new URL(rawUrl, self.location.origin).href;',
+    '  event.waitUntil(',
+    '    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clientList) => {',
+    '      for (const client of clientList) {',
+    '        if (client.url.startsWith(self.location.origin) && "focus" in client) {',
+    '          if ("navigate" in client) { try { client.navigate(targetUrl); } catch {} }',
+    '          return client.focus();',
+    '        }',
+    '      }',
+    '      return self.clients.openWindow(targetUrl);',
+    '    })',
+    '  );',
+    '});',
+  ];
+}
+
 function offlineAppPlugin() {
   return {
     name: 'windhub-offline-app',
@@ -110,6 +153,7 @@ function offlineAppPlugin() {
           '  if (request.method !== "GET" || url.origin !== self.location.origin) return;',
           ...buildGameFetchInterceptLines(),
           '});',
+          ...buildWebPushEventLines(),
         ].join('\n');
         res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
         res.setHeader('Cache-Control', 'no-store');
@@ -173,6 +217,7 @@ function offlineAppPlugin() {
         '    return response;',
         '  })());',
         '});',
+        ...buildWebPushEventLines(),
       ].join('\n');
 
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: workerSource });

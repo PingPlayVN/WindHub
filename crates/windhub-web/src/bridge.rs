@@ -96,6 +96,22 @@ extern "C" {
 
     #[wasm_bindgen(js_namespace = ["window", "__WINDHUB_BRIDGE__"], js_name = adminExecuteCommandJson, catch)]
     fn js_admin_execute_command_json(raw_command: &str) -> Result<js_sys::Promise, JsValue>;
+
+    #[wasm_bindgen(js_namespace = ["window", "__WINDHUB_BRIDGE__"], js_name = getWebPushStateJson, catch)]
+    fn js_get_web_push_state_json() -> Result<js_sys::Promise, JsValue>;
+
+    #[wasm_bindgen(js_namespace = ["window", "__WINDHUB_BRIDGE__"], js_name = subscribeWebPushJson, catch)]
+    fn js_subscribe_web_push_json() -> Result<js_sys::Promise, JsValue>;
+
+    #[wasm_bindgen(js_namespace = ["window", "__WINDHUB_BRIDGE__"], js_name = unsubscribeWebPushJson, catch)]
+    fn js_unsubscribe_web_push_json() -> Result<js_sys::Promise, JsValue>;
+
+    #[wasm_bindgen(js_namespace = ["window", "__WINDHUB_BRIDGE__"], js_name = adminBroadcastWebPushJson, catch)]
+    fn js_admin_broadcast_web_push_json(
+        title: &str,
+        body: &str,
+        url: &str,
+    ) -> Result<js_sys::Promise, JsValue>;
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
@@ -580,6 +596,105 @@ pub async fn run_admin_console_command(raw_command: &str) -> AdminCommandResult 
             ok: false,
             level: "error".to_string(),
             lines: vec![js_err_to_string(err)],
+            ..Default::default()
+        },
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct WebPushStateSnapshot {
+    pub supported: bool,
+    pub permission: String,
+    pub subscribed: bool,
+    #[serde(rename = "isStandalone")]
+    pub is_standalone: bool,
+    pub endpoint: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct WebPushActionResult {
+    pub ok: bool,
+    pub subscribed: bool,
+    pub error: String,
+    pub total: usize,
+    pub sent: usize,
+    pub removed: usize,
+    pub failed: usize,
+}
+
+pub async fn fetch_web_push_state() -> WebPushStateSnapshot {
+    let Ok(promise) = js_get_web_push_state_json() else {
+        return WebPushStateSnapshot::default();
+    };
+    match JsFuture::from(promise).await {
+        Ok(val) => val
+            .as_string()
+            .and_then(|raw| serde_json::from_str::<WebPushStateSnapshot>(&raw).ok())
+            .unwrap_or_default(),
+        Err(_) => WebPushStateSnapshot::default(),
+    }
+}
+
+pub async fn subscribe_web_push() -> WebPushActionResult {
+    let Ok(promise) = js_subscribe_web_push_json() else {
+        return WebPushActionResult {
+            ok: false,
+            error: "Không gọi được Web Push bridge.".to_string(),
+            ..Default::default()
+        };
+    };
+    match JsFuture::from(promise).await {
+        Ok(val) => val
+            .as_string()
+            .and_then(|raw| serde_json::from_str::<WebPushActionResult>(&raw).ok())
+            .unwrap_or_default(),
+        Err(err) => WebPushActionResult {
+            ok: false,
+            error: js_err_to_string(err),
+            ..Default::default()
+        },
+    }
+}
+
+pub async fn unsubscribe_web_push() -> WebPushActionResult {
+    let Ok(promise) = js_unsubscribe_web_push_json() else {
+        return WebPushActionResult::default();
+    };
+    match JsFuture::from(promise).await {
+        Ok(val) => val
+            .as_string()
+            .and_then(|raw| serde_json::from_str::<WebPushActionResult>(&raw).ok())
+            .unwrap_or_default(),
+        Err(err) => WebPushActionResult {
+            ok: false,
+            error: js_err_to_string(err),
+            ..Default::default()
+        },
+    }
+}
+
+pub async fn admin_broadcast_web_push(
+    title: &str,
+    body: &str,
+    url: &str,
+) -> WebPushActionResult {
+    let Ok(promise) = js_admin_broadcast_web_push_json(title, body, url) else {
+        return WebPushActionResult {
+            ok: false,
+            error: "Không gọi được Admin Web Push bridge.".to_string(),
+            ..Default::default()
+        };
+    };
+    match JsFuture::from(promise).await {
+        Ok(val) => val
+            .as_string()
+            .and_then(|raw| serde_json::from_str::<WebPushActionResult>(&raw).ok())
+            .unwrap_or_default(),
+        Err(err) => WebPushActionResult {
+            ok: false,
+            error: js_err_to_string(err),
             ..Default::default()
         },
     }

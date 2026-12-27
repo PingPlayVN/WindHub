@@ -5,8 +5,9 @@
 
 use crate::{
     bridge::{
-        copy_to_clipboard, ls_get, ls_set, prompt_pwa_install, reset_appearance_settings,
-        set_theme_settings, sign_in_google, sign_out_user,
+        copy_to_clipboard, fetch_web_push_state, ls_get, ls_set, prompt_pwa_install,
+        reset_appearance_settings, set_theme_settings, sign_in_google, sign_out_user,
+        subscribe_web_push, unsubscribe_web_push, WebPushStateSnapshot,
     },
     icons::Icon,
     shell::format_vn_number,
@@ -22,6 +23,14 @@ pub fn SettingsPage() -> impl IntoView {
     let p2p_name = RwSignal::new(ls_get(P2P_DEVICE_NAME_KEY).unwrap_or_default());
     let copied_uid = RwSignal::new(false);
     let saved_p2p_flash = RwSignal::new(false);
+    let push_state = RwSignal::new(WebPushStateSnapshot::default());
+    let push_busy = RwSignal::new(false);
+
+    Effect::new(move |_| {
+        spawn_local(async move {
+            push_state.set(fetch_web_push_state().await);
+        });
+    });
 
     let apply_mode = move |mode: &'static str| {
         let cur = ctx.theme.get_untracked();
@@ -438,6 +447,75 @@ pub fn SettingsPage() -> impl IntoView {
                             <span>"Cài đặt ngay"</span>
                         </button>
                     </Show>
+                </div>
+
+                {/* Real-time Web Push Notification Toggle */}
+                <div class="wh-surface-inset" style="padding:14px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
+                    <div style="display:flex;align-items:center;gap:11px;min-width:220px;flex:1;">
+                        <span class="wh-icon-emblem" style="width:38px;height:38px;">
+                            <Icon name="bell" size=18 />
+                        </span>
+                        <div>
+                            <div style="font-weight:800;font-size:13.5px;">"Thông báo cập nhật Realtime (Web Push)"</div>
+                            <div style="font-size:12px;color:var(--wh-text-secondary);line-height:1.45;">
+                                {move || {
+                                    let st = push_state.get();
+                                    if !st.supported {
+                                        "Trên iPhone/iPad: bấm Chia sẻ → Thêm vào Màn hình chính (PWA) để bật thông báo nền.".to_string()
+                                    } else if st.subscribed {
+                                        "Đang bật: điện thoại sẽ báo ngay khi WindHub có bản cập nhật mới (kể cả khi tắt web).".to_string()
+                                    } else if st.permission == "denied" {
+                                        "Quyền thông báo đang bị chặn trong cài đặt trình duyệt.".to_string()
+                                    } else {
+                                        "Nhận thông báo đẩy về điện thoại ngay khi có tính năng hoặc game mới.".to_string()
+                                    }
+                                }}
+                            </div>
+                        </div>
+                    </div>
+
+                    <button
+                        type="button"
+                        class=move || if push_state.get().subscribed { "wh-btn wh-btn-sm" } else { "wh-btn wh-btn-primary wh-btn-sm" }
+                        disabled=move || push_busy.get()
+                        on:click=move |_| {
+                            if push_busy.get_untracked() {
+                                return;
+                            }
+                            let cur = push_state.get_untracked();
+                            push_busy.set(true);
+                            spawn_local(async move {
+                                if cur.subscribed {
+                                    let res = unsubscribe_web_push().await;
+                                    if res.ok {
+                                        ctx.toast("info", "Đã tắt thông báo cập nhật trên thiết bị này.");
+                                    } else if !res.error.is_empty() {
+                                        ctx.toast("error", res.error);
+                                    }
+                                } else {
+                                    let res = subscribe_web_push().await;
+                                    if res.ok {
+                                        ctx.toast("success", "Đã bật thông báo cập nhật Realtime!");
+                                    } else if !res.error.is_empty() {
+                                        ctx.toast("error", res.error);
+                                    }
+                                }
+                                push_state.set(fetch_web_push_state().await);
+                                push_busy.set(false);
+                            });
+                        }
+                    >
+                        <Icon name="bell" size=14 />
+                        <span>
+                            {move || if push_busy.get() {
+                                "Đang xử lý..."
+                            } else if push_state.get().subscribed {
+                                "Tắt thông báo"
+                            } else {
+                                "Bật thông báo"
+                            }}
+                        </span>
+                    </button>
                 </div>
             </section>
         </div>

@@ -377,6 +377,30 @@ test('WindBattleground (Đấu Trường Khắc Nghiệt) proxy rewrites, offlin
   );
 });
 
+test('Dynamic OG share-meta resolver & Web Push Service Worker handlers are wired', async () => {
+  const { resolveShareMeta } = await import('../api/share-meta.js');
+
+  const tankMeta = resolveShareMeta('/entertainment/windtank', 'https://windhub.vercel.app');
+  assert.equal(tankMeta.imageUrl, 'https://windhub.vercel.app/games/windtank-cover.jpg');
+  assert.ok(tankMeta.title.includes('WindTank'));
+
+  const bgMeta = resolveShareMeta('/entertainment/windbattleground', 'https://windhub.vercel.app');
+  assert.equal(bgMeta.imageUrl, 'https://windhub.vercel.app/games/windbattleground-cover.jpg');
+
+  const txMeta = resolveShareMeta('/entertainment/tai-xiu', 'https://windhub.vercel.app');
+  assert.equal(txMeta.imageUrl, 'https://windhub.vercel.app/games/tai-xiu-cover.jpg');
+
+  const bcMeta = resolveShareMeta('/entertainment/lottery', 'https://windhub.vercel.app');
+  assert.equal(bcMeta.imageUrl, 'https://windhub.vercel.app/games/bau-cua-cover.jpg');
+
+  const swPath = path.resolve(ROOT, 'dist', 'sw.js');
+  if (existsSync(swPath)) {
+    const swText = readFileSync(swPath, 'utf8');
+    assert.equal(swText.includes('addEventListener("push"'), true);
+    assert.equal(swText.includes('addEventListener("notificationclick"'), true);
+  }
+});
+
 test('Protected Entertainment Zone SHA-256 guard passes with 0 modifications', () => {
   const out = execFileSync(process.execPath, [path.resolve(ROOT, 'scripts', 'verify-protected.mjs')], {
     cwd: ROOT,

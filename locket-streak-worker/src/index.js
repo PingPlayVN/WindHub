@@ -24,6 +24,24 @@ import {
   sanitizeTelegramChatId,
   sendTelegramStatusMessage,
 } from './telegram.js';
+import {
+  broadcastWebPushUpdate,
+  removePushSubscription,
+  resolveOrInitVapidKeys,
+  savePushSubscription,
+} from './webPush.js';
+
+const DEFAULT_ADMIN_EMAILS = ['trinhgiaphong2k9@gmail.com'];
+
+function isWindHubAdminEmail(email, env = {}) {
+  if (!email || typeof email !== 'string') return false;
+  const normalized = email.trim().toLowerCase();
+  const extra = String(env.ADMIN_EMAILS || '')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  return DEFAULT_ADMIN_EMAILS.includes(normalized) || extra.includes(normalized);
+}
 
 function buildCorsHeaders(request, env) {
   const origin = request.headers.get('Origin') || '*';
@@ -208,7 +226,7 @@ export function createWorkerHandler(fetchFn = fetch) {
           {
             ok: true,
             service: 'locket-streak-worker',
-            version: '2026.12.26-v4',
+            version: '2026.12.27-v1',
             configured: {
               encryptionSecret: Boolean(env.ENCRYPTION_SECRET),
               locketApiKey: true,
@@ -222,6 +240,87 @@ export function createWorkerHandler(fetchFn = fetch) {
           200,
           corsHeaders,
         );
+      }
+
+      if (request.method === 'GET' && path === '/api/push/vapid-public-key') {
+        const vapidKeys = await resolveOrInitVapidKeys(env, fetchFn);
+        return jsonResponse({ ok: true, publicKey: vapidKeys.publicKey }, 200, corsHeaders);
+      }
+
+      if (request.method === 'POST' && path === '/api/push/subscribe') {
+        const body = await request.json().catch(() => null);
+        const token = extractBearerToken(request);
+        let userMeta = {};
+        if (token) {
+          try {
+            const u = await verifyWindHubFirebaseToken(token, env, fetchFn);
+            userMeta = { uid: u.uid, email: u.email };
+          } catch {
+            // Cho phép thiết bị chưa đăng nhập vẫn nhận thông báo cập nhật hệ thống
+          }
+        }
+        const saved = await savePushSubscription(
+          body?.subscription,
+          {
+            ...userMeta,
+            userAgent: request.headers.get('User-Agent') || '',
+          },
+          env,
+          fetchFn,
+        );
+        return jsonResponse({ ok: true, ...saved }, 200, corsHeaders);
+      }
+
+      if (request.method === 'POST' && path === '/api/push/unsubscribe') {
+        const body = await request.json().catch(() => null);
+        await removePushSubscription(body?.endpoint, env, fetchFn);
+        return jsonResponse({ ok: true }, 200, corsHeaders);
+      }
+
+      if (request.method === 'POST' && path === '/api/push/broadcast') {
+        const expectedCron = (env.CRON_SECRET || '').trim();
+        const cronKey = request.headers.get('x-cron-key')?.trim() || '';
+        const bearer = extractBearerToken(request);
+        let authorized = Boolean(expectedCron && (cronKey === expectedCron || bearer === expectedCron));
+
+        if (!authorized && bearer) {
+          try {
+            const user = await verifyWindHubFirebaseToken(bearer, env, fetchFn);
+            authorized = isWindHubAdminEmail(user?.email, env);
+          } catch {
+            authorized = false;
+          }
+        }
+
+        if (!authorized) {
+          return jsonResponse(
+            { ok: false, error: 'Chỉ Admin WindHub mới có quyền gửi thông báo cập nhật.' },
+            403,
+            corsHeaders,
+          );
+        }
+
+        const body = await request.json().catch(() => ({}));
+        const title = String(body?.title || 'WindHub vừa có bản cập nhật mới!').trim();
+        const message = String(
+          body?.body || 'Mở WindHub ngay để trải nghiệm các tính năng & trò chơi mới nhất.',
+        ).trim();
+        const targetUrl = String(body?.url || '/').trim() || '/';
+        const tag = String(body?.tag || 'windhub-update').trim() || 'windhub-update';
+
+        const summary = await broadcastWebPushUpdate(
+          {
+            title,
+            body: message,
+            url: targetUrl,
+            icon: '/windhub-192.png',
+            badge: '/windhub-192.png',
+            tag,
+          },
+          env,
+          fetchFn,
+        );
+        return jsonResponse({ ok: true, ...summary }, 200, corsHeaders);
       }
 
       if ((request.method === 'GET' || request.method === 'POST') && path === '/api/locket/streak/cron') {
