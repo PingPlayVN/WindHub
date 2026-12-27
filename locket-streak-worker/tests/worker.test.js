@@ -1248,9 +1248,8 @@ test('GET /api/admin/locket-accounts requires admin and returns sanitized accoun
           avatarUrl: 'https://cdn.locket.test/avatar.jpg',
           connected: true,
           streakEnabled: true,
-          streakCount: 15,
-          scheduleHour: 12,
-          scheduleMinute: 0,
+          lastStreakCount: 15,
+          scheduleTime: '12:00',
           encryptedRefreshToken: 'secret_should_not_leak',
         }),
       },
@@ -1300,6 +1299,8 @@ test('GET /api/admin/locket-accounts requires admin and returns sanitized accoun
   assert.equal(okJson.accounts[0].displayName, 'Nguyễn Văn A');
   assert.equal(okJson.accounts[0].avatarUrl, 'https://cdn.locket.test/avatar.jpg');
   assert.equal(okJson.accounts[0].streakCount, 15);
+  assert.equal(okJson.accounts[0].lastStreakCount, 15);
+  assert.equal(okJson.accounts[0].scheduleTime, '12:00');
   assert.equal(okJson.accounts[0].encryptedRefreshToken, undefined);
 });
 

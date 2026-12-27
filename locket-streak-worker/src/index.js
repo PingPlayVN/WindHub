@@ -227,7 +227,7 @@ export function createWorkerHandler(fetchFn = fetch) {
           {
             ok: true,
             service: 'locket-streak-worker',
-            version: '2026.12.27-v2',
+            version: '2026.12.27-v3',
             configured: {
               encryptionSecret: Boolean(env.ENCRYPTION_SECRET),
               locketApiKey: true,
@@ -344,23 +344,26 @@ export function createWorkerHandler(fetchFn = fetch) {
         }
 
         const docs = await listLocketAccountDocs(env, fetchFn);
-        const accounts = docs.map(({ uid, data }) => ({
-          uid: String(uid || data?.windhubUid || ''),
-          windhubUid: String(data?.windhubUid || uid || ''),
-          windhubEmail: String(data?.windhubEmail || ''),
-          locketEmail: String(data?.locketEmail || ''),
-          displayName: String(data?.displayName || ''),
-          username: String(data?.username || ''),
-          avatarUrl: String(data?.avatarUrl || ''),
-          connected: data?.connected !== false,
-          streakEnabled: Boolean(data?.streakEnabled),
-          streakCount: Number(data?.streakCount) || 0,
-          scheduleHour: Number.isFinite(Number(data?.scheduleHour)) ? Number(data.scheduleHour) : null,
-          scheduleMinute: Number.isFinite(Number(data?.scheduleMinute)) ? Number(data.scheduleMinute) : null,
-          lastStreakStatus: String(data?.lastStreakStatus || ''),
-          lastStreakDate: String(data?.lastStreakDate || ''),
-          updatedAt: String(data?.updatedAt || ''),
-        }));
+        const accounts = docs.map(({ uid, data }) => {
+          const streakVal = Math.max(0, Number(data?.lastStreakCount ?? data?.streakCount) || 0);
+          return {
+            uid: String(uid || data?.windhubUid || ''),
+            windhubUid: String(data?.windhubUid || uid || ''),
+            windhubEmail: String(data?.windhubEmail || ''),
+            locketEmail: String(data?.locketEmail || ''),
+            displayName: String(data?.displayName || ''),
+            username: String(data?.username || ''),
+            avatarUrl: String(data?.avatarUrl || ''),
+            connected: data?.connected !== false,
+            streakEnabled: Boolean(data?.streakEnabled),
+            streakCount: streakVal,
+            lastStreakCount: streakVal,
+            scheduleTime: String(data?.scheduleTime || '').trim(),
+            lastStreakStatus: String(data?.lastStreakStatus || ''),
+            lastStreakDate: String(data?.lastStreakDate || ''),
+            updatedAt: String(data?.updatedAt || ''),
+          };
+        });
         return jsonResponse({ ok: true, count: accounts.length, accounts }, 200, corsHeaders);
       }
 

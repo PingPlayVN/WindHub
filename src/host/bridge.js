@@ -850,9 +850,19 @@ async function collectAllWindHubUsers() {
       d.connected ?? (d.encryptedCredentials || d.locketUid || d.displayName || d.username),
     );
     const locketStreakCount = Math.max(0, Number(d.lastStreakCount ?? d.streakCount) || 0);
+    const hasScheduleHour =
+      d.scheduleHour !== null &&
+      d.scheduleHour !== undefined &&
+      d.scheduleHour !== '' &&
+      Number.isFinite(Number(d.scheduleHour));
+    const hasScheduleMinute =
+      d.scheduleMinute !== null &&
+      d.scheduleMinute !== undefined &&
+      d.scheduleMinute !== '' &&
+      Number.isFinite(Number(d.scheduleMinute));
     const scheduleFallback =
-      Number.isFinite(Number(d.scheduleHour)) && Number.isFinite(Number(d.scheduleMinute))
-        ? `${String(d.scheduleHour).padStart(2, '0')}:${String(d.scheduleMinute).padStart(2, '0')}`
+      hasScheduleHour && hasScheduleMinute
+        ? `${String(Number(d.scheduleHour)).padStart(2, '0')}:${String(Number(d.scheduleMinute)).padStart(2, '0')}`
         : '';
     const locketScheduleTime = String(d.scheduleTime || scheduleFallback).trim();
     const prev = userMap.get(uid);
