@@ -324,9 +324,9 @@ pub fn DesktopSidebar() -> impl IntoView {
                     <div class="wh-runtime-pill">
                         <span style="display:inline-flex;align-items:center;gap:7px;">
                             <span class="wh-pulse-dot" />
-                            <span class="wh-mono" style="font-weight:700;color:var(--wh-text-primary);">"Leptos WASM"</span>
+                            <span style="font-weight:700;color:var(--wh-text-primary);">"WindHub"</span>
                         </span>
-                        <span class="wh-mono" style="font-weight:800;color:var(--wh-orange);">"v0.7"</span>
+                        <span class="wh-mono" style="font-weight:800;color:var(--wh-orange);">"v2.0"</span>
                     </div>
                 </Show>
             </div>
