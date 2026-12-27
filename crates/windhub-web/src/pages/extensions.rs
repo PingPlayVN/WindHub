@@ -1215,18 +1215,31 @@ fn LocketStreakWorkspace() -> impl IntoView {
                                 style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;"
                             >
                                 <div style="display:flex;align-items:center;gap:11px;">
-                                    <span class="wh-brand-mark">
-                                        {move || {
-                                            account
-                                                .get()
-                                                .resolved_display_name()
-                                                .chars()
-                                                .next()
-                                                .unwrap_or('L')
-                                                .to_uppercase()
-                                                .to_string()
-                                        }}
-                                    </span>
+                                    <Show
+                                        when={move || !account.get().avatar_url.trim().is_empty()}
+                                        fallback=move || {
+                                            view! {
+                                                <span class="wh-brand-mark">
+                                                    {move || {
+                                                        account
+                                                            .get()
+                                                            .resolved_display_name()
+                                                            .chars()
+                                                            .next()
+                                                            .unwrap_or('L')
+                                                            .to_uppercase()
+                                                            .to_string()
+                                                    }}
+                                                </span>
+                                            }
+                                        }
+                                    >
+                                        <img
+                                            src={move || account.get().avatar_url.trim().to_string()}
+                                            alt={move || account.get().resolved_display_name()}
+                                            style="width:36px;height:36px;border-radius:10px;object-fit:cover;border:1px solid var(--wh-border-strong);flex-shrink:0;"
+                                        />
+                                    </Show>
                                     <div>
                                         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
                                             <span style="font-weight:800;font-size:14.5px;">

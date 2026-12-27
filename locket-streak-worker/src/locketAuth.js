@@ -149,7 +149,7 @@ export async function fetchLocketUserProfile(
   }
 
   const fullNameFromFs = `${firstName} ${lastName}`.trim();
-  if (!fullNameFromFs) {
+  if (!fullNameFromFs || !avatarUrl) {
     const apiBase = (locketApiBase || 'https://api.locketcamera.com').replace(/\/+$/, '');
     try {
       const rpcRes = await fetchFn(`${apiBase}/fetchUserV2`, {

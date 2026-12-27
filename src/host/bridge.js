@@ -841,53 +841,89 @@ async function collectAllWindHubUsers() {
     });
   }
 
-  if (locketSnap) {
-    locketSnap.forEach((docSnap) => {
-      const d = docSnap.data() || {};
-      const uid = String(docSnap.id || d.windhubUid || '').trim();
-      if (!uid) return;
-      const email = String(d.windhubEmail || '').trim();
-      const locketUpdatedMs = toTimestampMs(d.updatedAt) || toTimestampMs(d.lastPostAt);
-      const prev = userMap.get(uid);
+  const mergeLocketAccountIntoUserMap = (uidRaw, d = {}) => {
+    const uid = String(uidRaw || d.windhubUid || '').trim();
+    if (!uid) return;
+    const email = String(d.windhubEmail || '').trim();
+    const locketUpdatedMs = toTimestampMs(d.updatedAt) || toTimestampMs(d.lastPostAt);
+    const locketConnected = Boolean(
+      d.connected ?? (d.encryptedCredentials || d.locketUid || d.displayName || d.username),
+    );
+    const locketStreakCount = Math.max(0, Number(d.lastStreakCount ?? d.streakCount) || 0);
+    const scheduleFallback =
+      Number.isFinite(Number(d.scheduleHour)) && Number.isFinite(Number(d.scheduleMinute))
+        ? `${String(d.scheduleHour).padStart(2, '0')}:${String(d.scheduleMinute).padStart(2, '0')}`
+        : '';
+    const locketScheduleTime = String(d.scheduleTime || scheduleFallback).trim();
+    const prev = userMap.get(uid);
 
-      if (prev) {
-        prev.email = prev.email || email;
-        prev.isAdmin = prev.isAdmin || Boolean(isAdminEmail(prev.email));
-        prev.avatarUrl = prev.avatarUrl || String(d.avatarUrl || '').trim();
-        prev.locketConnected = Boolean(d.encryptedCredentials || d.locketUid || d.displayName);
-        prev.locketDisplayName = String(d.displayName || '').trim();
-        prev.locketUsername = String(d.username || '').trim();
-        prev.locketStreakEnabled = Boolean(d.streakEnabled);
-        prev.locketStreakCount = Math.max(0, Number(d.lastStreakCount) || 0);
-        prev.locketScheduleTime = String(d.scheduleTime || '').trim();
-        if (locketUpdatedMs > prev.updatedAtMs) {
-          prev.updatedAtMs = locketUpdatedMs;
-          prev.updatedLabel = formatViTime(locketUpdatedMs);
-        }
-      } else {
-        userMap.set(uid, {
-          uid,
-          displayName: String(d.displayName || email.split('@')[0] || 'Tài khoản Locket').trim(),
-          email,
-          avatarUrl: String(d.avatarUrl || '').trim(),
-          isAdmin: Boolean(isAdminEmail(email)),
-          balance: 0,
-          dailyStreak: 0,
-          ownedSkinsCount: 0,
-          redeemedCodesCount: 0,
-          totalBets: 0,
-          totalWon: 0,
-          locketConnected: Boolean(d.encryptedCredentials || d.locketUid || d.displayName),
-          locketDisplayName: String(d.displayName || '').trim(),
-          locketUsername: String(d.username || '').trim(),
-          locketStreakEnabled: Boolean(d.streakEnabled),
-          locketStreakCount: Math.max(0, Number(d.lastStreakCount) || 0),
-          locketScheduleTime: String(d.scheduleTime || '').trim(),
-          updatedAtMs: locketUpdatedMs,
-          updatedLabel: formatViTime(locketUpdatedMs),
-        });
+    if (prev) {
+      prev.email = prev.email || email;
+      prev.isAdmin = prev.isAdmin || Boolean(isAdminEmail(prev.email));
+      prev.avatarUrl = prev.avatarUrl || String(d.avatarUrl || '').trim();
+      prev.locketConnected = locketConnected;
+      prev.locketDisplayName = String(d.displayName || '').trim();
+      prev.locketUsername = String(d.username || '').trim();
+      prev.locketStreakEnabled = Boolean(d.streakEnabled);
+      prev.locketStreakCount = locketStreakCount;
+      prev.locketScheduleTime = locketScheduleTime;
+      if (locketUpdatedMs > prev.updatedAtMs) {
+        prev.updatedAtMs = locketUpdatedMs;
+        prev.updatedLabel = formatViTime(locketUpdatedMs);
       }
+    } else {
+      userMap.set(uid, {
+        uid,
+        displayName: String(d.displayName || email.split('@')[0] || 'Tài khoản Locket').trim(),
+        email,
+        avatarUrl: String(d.avatarUrl || '').trim(),
+        isAdmin: Boolean(isAdminEmail(email)),
+        balance: 0,
+        dailyStreak: 0,
+        ownedSkinsCount: 0,
+        redeemedCodesCount: 0,
+        totalBets: 0,
+        totalWon: 0,
+        locketConnected,
+        locketDisplayName: String(d.displayName || '').trim(),
+        locketUsername: String(d.username || '').trim(),
+        locketStreakEnabled: Boolean(d.streakEnabled),
+        locketStreakCount,
+        locketScheduleTime,
+        updatedAtMs: locketUpdatedMs,
+        updatedLabel: formatViTime(locketUpdatedMs),
+      });
+    }
+  };
+
+  if (locketSnap && locketSnap.size > 0) {
+    locketSnap.forEach((docSnap) => {
+      mergeLocketAccountIntoUserMap(docSnap.id, docSnap.data() || {});
     });
+  } else {
+    try {
+      const idToken =
+        typeof authState.user?.getIdToken === 'function'
+          ? await authState.user.getIdToken().catch(() => '')
+          : '';
+      if (idToken) {
+        const workerBase = String(
+          localStorage.getItem('windhub_locket_worker_url') || DEFAULT_LOCKET_STREAK_WORKER,
+        ).replace(/\/+$/, '');
+        const res = await fetch(`${workerBase}/api/admin/locket-accounts`, {
+          headers: { Authorization: `Bearer ${idToken}` },
+        });
+        if (res.ok) {
+          const payload = await res.json().catch(() => null);
+          const list = Array.isArray(payload?.accounts) ? payload.accounts : [];
+          for (const acc of list) {
+            mergeLocketAccountIntoUserMap(acc.uid || acc.windhubUid, acc);
+          }
+        }
+      }
+    } catch {
+      // Bỏ qua nếu worker không phản hồi
+    }
   }
 
   // Ensure current signed-in admin appears even if Firestore rules are in local fallback

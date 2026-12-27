@@ -4,6 +4,7 @@ import { verifyWindHubFirebaseToken } from './firebaseAuth.js';
 import {
   deleteLocketAccountDoc,
   getLocketAccountDoc,
+  listLocketAccountDocs,
   upsertLocketAccountDoc,
 } from './firestore.js';
 import {
@@ -226,7 +227,7 @@ export function createWorkerHandler(fetchFn = fetch) {
           {
             ok: true,
             service: 'locket-streak-worker',
-            version: '2026.12.27-v1',
+            version: '2026.12.27-v2',
             configured: {
               encryptionSecret: Boolean(env.ENCRYPTION_SECRET),
               locketApiKey: true,
@@ -321,6 +322,46 @@ export function createWorkerHandler(fetchFn = fetch) {
           fetchFn,
         );
         return jsonResponse({ ok: true, ...summary }, 200, corsHeaders);
+      }
+
+      if (request.method === 'GET' && path === '/api/admin/locket-accounts') {
+        const bearer = extractBearerToken(request);
+        let authorized = false;
+        if (bearer) {
+          try {
+            const user = await verifyWindHubFirebaseToken(bearer, env, fetchFn);
+            authorized = isWindHubAdminEmail(user?.email, env);
+          } catch {
+            authorized = false;
+          }
+        }
+        if (!authorized) {
+          return jsonResponse(
+            { ok: false, error: 'Chỉ Admin WindHub mới có quyền xem danh sách tài khoản Locket.' },
+            403,
+            corsHeaders,
+          );
+        }
+
+        const docs = await listLocketAccountDocs(env, fetchFn);
+        const accounts = docs.map(({ uid, data }) => ({
+          uid: String(uid || data?.windhubUid || ''),
+          windhubUid: String(data?.windhubUid || uid || ''),
+          windhubEmail: String(data?.windhubEmail || ''),
+          locketEmail: String(data?.locketEmail || ''),
+          displayName: String(data?.displayName || ''),
+          username: String(data?.username || ''),
+          avatarUrl: String(data?.avatarUrl || ''),
+          connected: data?.connected !== false,
+          streakEnabled: Boolean(data?.streakEnabled),
+          streakCount: Number(data?.streakCount) || 0,
+          scheduleHour: Number.isFinite(Number(data?.scheduleHour)) ? Number(data.scheduleHour) : null,
+          scheduleMinute: Number.isFinite(Number(data?.scheduleMinute)) ? Number(data.scheduleMinute) : null,
+          lastStreakStatus: String(data?.lastStreakStatus || ''),
+          lastStreakDate: String(data?.lastStreakDate || ''),
+          updatedAt: String(data?.updatedAt || ''),
+        }));
+        return jsonResponse({ ok: true, count: accounts.length, accounts }, 200, corsHeaders);
       }
 
       if ((request.method === 'GET' || request.method === 'POST') && path === '/api/locket/streak/cron') {

@@ -11,6 +11,7 @@ import {
   sortDriveImageEntries,
 } from '../src/googleDrive.js';
 import { createWorkerHandler } from '../src/index.js';
+import { fetchLocketUserProfile } from '../src/locketAuth.js';
 import {
   buildLocketOverlays,
   deleteLocketMoment,
@@ -1220,4 +1221,128 @@ test('Web Push VAPID: public key, RFC 8291 payload encryption, subscribe & Admin
   assert.ok(pushDeliveries[0].auth.startsWith('vapid t='));
   assert.ok(pushDeliveries[0].bodyLen > 90);
 });
+
+test('GET /api/admin/locket-accounts requires admin and returns sanitized account summaries', async () => {
+  const rsaPair = await crypto.subtle.generateKey(
+    { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
+    true,
+    ['sign', 'verify'],
+  );
+  const pkcs8 = new Uint8Array(await crypto.subtle.exportKey('pkcs8', rsaPair.privateKey));
+  const b64 = Buffer.from(pkcs8).toString('base64').match(/.{1,64}/g).join('\n');
+  const saJson = JSON.stringify({
+    project_id: 'windhub-test',
+    client_email: 'mock@windhub-test.iam.gserviceaccount.com',
+    private_key: `-----BEGIN PRIVATE KEY-----\n${b64}\n-----END PRIVATE KEY-----`,
+  });
+  const docsPayload = {
+    documents: [
+      {
+        name: 'projects/windhub-test/databases/(default)/documents/locket_streak_accounts/u_123',
+        fields: toFirestoreFields({
+          windhubUid: 'u_123',
+          windhubEmail: 'user1@example.com',
+          locketEmail: 'locket1@example.com',
+          displayName: 'Nguyễn Văn A',
+          username: 'nguyenvana',
+          avatarUrl: 'https://cdn.locket.test/avatar.jpg',
+          connected: true,
+          streakEnabled: true,
+          streakCount: 15,
+          scheduleHour: 12,
+          scheduleMinute: 0,
+          encryptedRefreshToken: 'secret_should_not_leak',
+        }),
+      },
+    ],
+  };
+
+  const mockFetch = async (url) => {
+    const href = String(url);
+    if (href.includes('oauth2.googleapis.com/token')) {
+      return new Response(JSON.stringify({ access_token: 'mock_sa_token', expires_in: 3600 }), { status: 200 });
+    }
+    if (href.includes('/documents/locket_streak_accounts')) {
+      return new Response(JSON.stringify(docsPayload), { status: 200 });
+    }
+    return new Response(`Unhandled URL: ${href}`, { status: 500 });
+  };
+
+  const env = {
+    ALLOW_MOCK_AUTH: 'true',
+    ENCRYPTION_SECRET: 'test-secret',
+    FIREBASE_SERVICE_ACCOUNT_JSON: saJson,
+    FIREBASE_PROJECT_ID: 'windhub-test',
+  };
+  const handler = createWorkerHandler(mockFetch);
+
+  const nonAdminJwt = makeMockFirebaseJwt({ sub: 'u_123', email: 'user1@example.com' });
+  const denyRes = await handler(
+    new Request('https://worker.test/api/admin/locket-accounts', {
+      headers: { Authorization: `Bearer ${nonAdminJwt}` },
+    }),
+    env,
+  );
+  assert.equal(denyRes.status, 403);
+
+  const adminJwt = makeMockFirebaseJwt({ sub: 'admin1', email: 'trinhgiaphong2k9@gmail.com' });
+  const okRes = await handler(
+    new Request('https://worker.test/api/admin/locket-accounts', {
+      headers: { Authorization: `Bearer ${adminJwt}` },
+    }),
+    env,
+  );
+  assert.equal(okRes.status, 200);
+  const okJson = await okRes.json();
+  assert.equal(okJson.ok, true);
+  assert.equal(okJson.count, 1);
+  assert.equal(okJson.accounts[0].uid, 'u_123');
+  assert.equal(okJson.accounts[0].displayName, 'Nguyễn Văn A');
+  assert.equal(okJson.accounts[0].avatarUrl, 'https://cdn.locket.test/avatar.jpg');
+  assert.equal(okJson.accounts[0].streakCount, 15);
+  assert.equal(okJson.accounts[0].encryptedRefreshToken, undefined);
+});
+
+test('fetchLocketUserProfile fetches fetchUserV2 when avatarUrl is missing in Firestore', async () => {
+  const mockFetch = async (url) => {
+    const href = String(url);
+    if (href.includes('firestore.googleapis.com')) {
+      return new Response(
+        JSON.stringify({
+          fields: {
+            first_name: { stringValue: 'Gia' },
+            last_name: { stringValue: 'Phong' },
+            username: { stringValue: 'pingplay' },
+          },
+        }),
+        { status: 200 },
+      );
+    }
+    if (href.includes('fetchUserV2')) {
+      return new Response(
+        JSON.stringify({
+          result: {
+            data: {
+              first_name: 'Gia',
+              last_name: 'Phong',
+              username: 'pingplay',
+              profile_picture_url: 'https://cdn.locket.test/v2-avatar.webp',
+            },
+          },
+        }),
+        { status: 200 },
+      );
+    }
+    return new Response(`Unhandled URL: ${href}`, { status: 500 });
+  };
+
+  const profile = await fetchLocketUserProfile(
+    { idToken: 'mock_id_tok', localId: 'locket_u1' },
+    mockFetch,
+  );
+  assert.equal(profile.displayName, 'Gia Phong');
+  assert.equal(profile.username, 'pingplay');
+  assert.equal(profile.avatarUrl, 'https://cdn.locket.test/v2-avatar.webp');
+});
+
 
