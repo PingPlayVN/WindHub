@@ -2042,3 +2042,98 @@ pub fn WebPushPromptBanner() -> impl IntoView {
         </Show>
     }
 }
+
+/// Custom tactile dropdown list replacing native `<select>` popups with rounded
+/// WindHub & Liquid Glass styling.
+#[component]
+pub fn WhSelect(
+    value: RwSignal<String>,
+    options: Vec<(&'static str, &'static str)>,
+    #[prop(optional, into)] style: String,
+    #[prop(optional, into)] aria_label: String,
+    #[prop(optional)] on_select: Option<Callback<String>>,
+) -> impl IntoView {
+    let open = RwSignal::new(false);
+    let options_stored = StoredValue::new(options);
+
+    let current_label = move || {
+        let cur = value.get();
+        options_stored.with_value(|opts| {
+            opts.iter()
+                .find(|(v, _)| *v == cur)
+                .map(|(_, l)| (*l).to_string())
+                .unwrap_or_else(|| {
+                    opts.first()
+                        .map(|(_, l)| (*l).to_string())
+                        .unwrap_or_default()
+                })
+        })
+    };
+
+    view! {
+        <div
+            class="wh-dropdown"
+            style=style
+            data-open=move || if open.get() { "true" } else { "false" }
+            on:keydown=move |ev: web_sys::KeyboardEvent| {
+                if ev.key() == "Escape" {
+                    open.set(false);
+                }
+            }
+        >
+            <button
+                type="button"
+                class="wh-select wh-dropdown-trigger"
+                aria-haspopup="listbox"
+                aria-expanded=move || if open.get() { "true" } else { "false" }
+                aria-label=aria_label
+                on:click=move |_| open.update(|v| *v = !*v)
+            >
+                <span class="wh-dropdown-label">{current_label}</span>
+                <span class="wh-dropdown-chevron" aria-hidden="true">
+                    <Icon name="chevron-down" size=15 />
+                </span>
+            </button>
+
+            <Show when=move || open.get()>
+                <div
+                    class="wh-dropdown-backdrop"
+                    on:click=move |_| open.set(false)
+                />
+                <div class="wh-dropdown-menu" role="listbox">
+                    {options_stored.with_value(|opts| {
+                        opts.iter()
+                            .copied()
+                            .map(|(opt_val, opt_lbl)| {
+                                let is_sel = move || value.get() == opt_val;
+                                view! {
+                                    <button
+                                        type="button"
+                                        role="option"
+                                        class="wh-dropdown-item"
+                                        aria-selected=move || if is_sel() { "true" } else { "false" }
+                                        data-selected=move || if is_sel() { "true" } else { "false" }
+                                        on:click=move |_| {
+                                            value.set(opt_val.to_string());
+                                            open.set(false);
+                                            if let Some(cb) = on_select {
+                                                cb.run(opt_val.to_string());
+                                            }
+                                        }
+                                    >
+                                        <span>{opt_lbl}</span>
+                                        <Show when=is_sel>
+                                            <span class="wh-dropdown-check" aria-hidden="true">
+                                                <Icon name="check" size=14 />
+                                            </span>
+                                        </Show>
+                                    </button>
+                                }
+                            })
+                            .collect_view()
+                    })}
+                </div>
+            </Show>
+        </div>
+    }
+}

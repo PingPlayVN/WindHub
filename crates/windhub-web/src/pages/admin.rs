@@ -374,17 +374,17 @@ pub fn AdminManagementPage() -> impl IntoView {
                                 prop:value=move || search_q.get()
                                 on:input=move |ev| search_q.set(event_target_value(&ev))
                             />
-                            <select
-                                class="wh-select"
-                                style="width:auto;min-width:175px;"
-                                prop:value=move || sort_mode.get()
-                                on:change=move |ev| sort_mode.set(event_target_value(&ev))
-                            >
-                                <option value="recent">"Mới hoạt động nhất"</option>
-                                <option value="balance_desc">"Số dư Xu: Cao → Thấp"</option>
-                                <option value="balance_asc">"Số dư Xu: Thấp → Cao"</option>
-                                <option value="name_asc">"Tên hiển thị: A → Z"</option>
-                            </select>
+                            <crate::shell::WhSelect
+                                value=sort_mode
+                                style="width:auto;min-width:190px;"
+                                aria_label="Sắp xếp người dùng"
+                                options=vec![
+                                    ("recent", "Mới hoạt động nhất"),
+                                    ("balance_desc", "Số dư Xu: Cao → Thấp"),
+                                    ("balance_asc", "Số dư Xu: Thấp → Cao"),
+                                    ("name_asc", "Tên hiển thị: A → Z"),
+                                ]
+                            />
                         </div>
                     </div>
 

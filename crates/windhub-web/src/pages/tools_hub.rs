@@ -1359,26 +1359,24 @@ fn ImageArtStudioWorkspace() -> impl IntoView {
                 <div class="wh-card" style="padding:16px;display:flex;flex-direction:column;gap:13px;">
                     <label style="display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700;">
                         <span>"Chế độ kết xuất (10 Modes)"</span>
-                        <select
-                            class="wh-select"
-                            prop:value=move || mode.get()
-                            on:change=move |ev| {
-                                mode.set(event_target_value(&ev));
-                                copied_txt.set(false);
-                            }
-                        >
-                            <option value="braille">"Braille Unicode (2x4 siêu mịn)"</option>
-                            <option value="classic">"ASCII Classic (@%#*+=-:.)"</option>
-                            <option value="dense">"ASCII Dense (68 mức xám)"</option>
-                            <option value="color">"Colored RGB ASCII"</option>
-                            <option value="unicode">"Block Shade (█▓▒░●·)"</option>
-                            <option value="half-block">"Half-Block (▀▄█)"</option>
-                            <option value="edge">"Sobel Edge Detection"</option>
-                            <option value="dither">"Floyd–Steinberg Dither"</option>
-                            <option value="atkinson">"Atkinson Dither"</option>
-                            <option value="ordered">"Ordered Bayer 4x4"</option>
-                            <option value="custom">"Custom Glyph (Tự nhập ký tự)"</option>
-                        </select>
+                        <crate::shell::WhSelect
+                            value=mode
+                            aria_label="Chế độ kết xuất"
+                            on_select=Callback::new(move |_| copied_txt.set(false))
+                            options=vec![
+                                ("braille", "Braille Unicode (2x4 siêu mịn)"),
+                                ("classic", "ASCII Classic (@%#*+=-:.)"),
+                                ("dense", "ASCII Dense (68 mức xám)"),
+                                ("color", "Colored RGB ASCII"),
+                                ("unicode", "Block Shade (█▓▒░●·)"),
+                                ("half-block", "Half-Block (▀▄█)"),
+                                ("edge", "Sobel Edge Detection"),
+                                ("dither", "Floyd–Steinberg Dither"),
+                                ("atkinson", "Atkinson Dither"),
+                                ("ordered", "Ordered Bayer 4x4"),
+                                ("custom", "Custom Glyph (Tự nhập ký tự)"),
+                            ]
+                        />
                     </label>
 
                     <Show when=move || mode.get() == "custom">

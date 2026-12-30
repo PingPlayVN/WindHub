@@ -1122,6 +1122,159 @@ html[data-theme='light'] .wh-switch.is-checked .wh-switch-thumb {
   animation: wh-input-shake 280ms var(--wh-ease-spring);
 }
 
+/* Custom Dropdown List (Replaces OS Native <select> Popup) */
+.wh-dropdown {
+  position: relative;
+  display: inline-block;
+  width: 100%;
+}
+
+.wh-dropdown-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  text-align: left;
+  font-weight: 700;
+}
+
+.wh-dropdown[data-open='true'] .wh-dropdown-trigger {
+  border-color: var(--wh-orange);
+  box-shadow: 0 0 0 3.5px var(--wh-orange-ring);
+}
+
+.wh-dropdown-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wh-dropdown-chevron {
+  display: inline-flex;
+  align-items: center;
+  color: var(--wh-text-secondary);
+  flex-shrink: 0;
+  transition: transform 200ms var(--wh-ease-spring), color 160ms ease;
+}
+
+.wh-dropdown[data-open='true'] .wh-dropdown-chevron {
+  transform: rotate(180deg);
+  color: var(--wh-orange);
+}
+
+.wh-dropdown-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+  background: transparent;
+}
+
+@keyframes wh-dropdown-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.wh-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 0;
+  right: 0;
+  min-width: 100%;
+  max-height: 280px;
+  overflow-y: auto;
+  z-index: 45;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  border-radius: var(--wh-radius-md);
+  background-color: var(--wh-card-surface);
+  border: 1.5px solid var(--wh-border-strong);
+  box-shadow: 0 18px 42px -8px rgba(0, 0, 0, 0.55);
+  animation: wh-dropdown-in 180ms var(--wh-ease-spring) both;
+}
+
+html[data-theme='light'] .wh-dropdown-menu {
+  box-shadow: 0 18px 40px -10px rgba(15, 23, 42, 0.16);
+}
+
+html[data-glass='true'] .wh-dropdown-menu {
+  background-color: rgba(20, 20, 24, 0.62);
+  background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.02) 100%);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
+  backdrop-filter: blur(22px) saturate(185%);
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow:
+    0 20px 48px -10px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    inset 0 -0.5px 0 rgba(255, 255, 255, 0.12);
+}
+
+html[data-glass='true'][data-theme='light'] .wh-dropdown-menu {
+  background-color: rgba(255, 255, 255, 0.68);
+  background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0.42) 100%);
+  border-color: rgba(255, 255, 255, 0.88);
+  box-shadow:
+    0 18px 42px -10px rgba(15, 23, 42, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}
+
+.wh-dropdown-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--wh-text-primary);
+  font-family: var(--wh-font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms var(--wh-ease-spring);
+}
+
+@media (hover: hover) {
+  .wh-dropdown-item:hover {
+    background-color: var(--wh-hover-surface);
+  }
+  html[data-glass='true'] .wh-dropdown-item:hover {
+    background-color: rgba(255, 255, 255, 0.1);
+  }
+  html[data-glass='true'][data-theme='light'] .wh-dropdown-item:hover {
+    background-color: rgba(255, 255, 255, 0.55);
+  }
+}
+
+.wh-dropdown-item:active {
+  transform: scale(0.98);
+}
+
+.wh-dropdown-item[data-selected='true'] {
+  background-color: var(--wh-orange-soft-strong);
+  border-color: var(--wh-orange-border);
+  color: var(--wh-orange-text);
+  font-weight: 800;
+}
+
+.wh-dropdown-check {
+  display: inline-flex;
+  align-items: center;
+  color: var(--wh-orange);
+  flex-shrink: 0;
+}
+
 /* Custom Range Slider & Checkboxes in Brand Orange */
 .wh-range {
   width: 100%;
