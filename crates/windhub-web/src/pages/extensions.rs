@@ -524,6 +524,11 @@ fn LocketStreakWorkspace() -> impl IntoView {
     let loading_status = RwSignal::new(false);
     let connected = RwSignal::new(false);
     let account = RwSignal::new(LocketAccountSummary::default());
+    let alive = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
+    {
+        let alive_cleanup = alive.clone();
+        on_cleanup(move || alive_cleanup.store(false, std::sync::atomic::Ordering::Relaxed));
+    }
 
     let email = RwSignal::new(String::new());
     let password = RwSignal::new(String::new());
@@ -559,6 +564,7 @@ fn LocketStreakWorkspace() -> impl IntoView {
 
     let site_extensions_stored = StoredValue::new(site_extensions_url);
 
+    let alive_inspect_fn = alive.clone();
     let inspect_drive_folder = move |url_val: String, auto_save: bool| {
         let cleaned = url_val.trim().to_string();
         if cleaned.is_empty() {
@@ -567,6 +573,7 @@ fn LocketStreakWorkspace() -> impl IntoView {
         }
         let base = worker_url.get_untracked();
         let s_url = site_extensions_stored.get_value();
+        let alive_inspect = alive_inspect_fn.clone();
         inspecting_drive.set(true);
         spawn_local(async move {
             let res = async {
@@ -587,6 +594,9 @@ fn LocketStreakWorkspace() -> impl IntoView {
             }
             .await;
 
+            if !alive_inspect.load(std::sync::atomic::Ordering::Relaxed) {
+                return;
+            }
             inspecting_drive.set(false);
             match res {
                 Ok((status, txt)) => {
@@ -631,11 +641,13 @@ fn LocketStreakWorkspace() -> impl IntoView {
 
     let inspect_cb = StoredValue::new(inspect_drive_folder);
 
+    let alive_status_fn = alive.clone();
     let load_status = move || {
         if !ctx.auth.get_untracked().signed_in {
             return;
         }
         let base = worker_url.get_untracked();
+        let alive_async = alive_status_fn.clone();
         loading_status.set(true);
         spawn_local(async move {
             let res = async {
@@ -650,6 +662,9 @@ fn LocketStreakWorkspace() -> impl IntoView {
             }
             .await;
 
+            if !alive_async.load(std::sync::atomic::Ordering::Relaxed) {
+                return;
+            }
             loading_status.set(false);
             if let Ok((status, txt)) = res {
                 let v: Value = serde_json::from_str(&txt).unwrap_or_default();
@@ -700,8 +715,10 @@ fn LocketStreakWorkspace() -> impl IntoView {
 
     let load_status_stored = StoredValue::new(load_status);
 
+    let alive_probe_fn = alive.clone();
     let probe_worker_health = move || {
         let base = worker_url.get_untracked();
+        let alive_async = alive_probe_fn.clone();
         spawn_local(async move {
             if let Ok((st, txt)) = http_json_request(
                 &format!("{}/health", base.trim_end_matches('/')),
@@ -711,6 +728,9 @@ fn LocketStreakWorkspace() -> impl IntoView {
             )
             .await
             {
+                if !alive_async.load(std::sync::atomic::Ordering::Relaxed) {
+                    return;
+                }
                 if st < 300 {
                     let v: Value = serde_json::from_str(&txt).unwrap_or_default();
                     let ver = v["version"].as_str().unwrap_or("").trim().to_string();
@@ -2603,11 +2623,18 @@ fn LocketCelebWorkspace() -> impl IntoView {
     let outgoing_reqs = RwSignal::new(Vec::<CelebrityEntry>::new());
     let loading_reqs = RwSignal::new(false);
     let busy_uid = RwSignal::new(String::new());
+    let alive = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
+    {
+        let alive_cleanup = alive.clone();
+        on_cleanup(move || alive_cleanup.store(false, std::sync::atomic::Ordering::Relaxed));
+    }
 
+    let alive_appcheck = alive.clone();
     let check_appcheck = move |base: String| {
         if base.is_empty() {
             return;
         }
+        let alive_async = alive_appcheck.clone();
         spawn_local(async move {
             let tok = try_fetch_firebase_id_token().await;
             if let Ok((st, txt)) = http_json_request(
@@ -2618,6 +2645,9 @@ fn LocketCelebWorkspace() -> impl IntoView {
             )
             .await
             {
+                if !alive_async.load(std::sync::atomic::Ordering::Relaxed) {
+                    return;
+                }
                 if st < 300 {
                     let v: Value = serde_json::from_str(&txt).unwrap_or_default();
                     app_check_ready.set(v["appCheck"]["ready"].as_bool() == Some(true));
@@ -2625,7 +2655,9 @@ fn LocketCelebWorkspace() -> impl IntoView {
             }
         });
     };
+    let check_appcheck_stored = StoredValue::new(check_appcheck);
 
+    let alive_dir_fn = alive.clone();
     let load_directory = move |force_refresh: bool| {
         let base = active_worker.get_untracked();
         if base.is_empty() {
@@ -2633,6 +2665,7 @@ fn LocketCelebWorkspace() -> impl IntoView {
         }
         let ds = direct_session.get_untracked();
         let has_sess = ds.is_some() || linked_vault.get_untracked();
+        let alive_async = alive_dir_fn.clone();
         loading_dir.set(true);
 
         spawn_local(async move {
@@ -2659,6 +2692,9 @@ fn LocketCelebWorkspace() -> impl IntoView {
                 )
                 .await
             };
+            if !alive_async.load(std::sync::atomic::Ordering::Relaxed) {
+                return;
+            }
             loading_dir.set(false);
             if let Ok((st, txt)) = res {
                 let v: Value = serde_json::from_str(&txt).unwrap_or_default();
@@ -2803,12 +2839,16 @@ fn LocketCelebWorkspace() -> impl IntoView {
             return;
         }
         let base = active_worker.get_untracked();
-        check_appcheck(base.clone());
+        check_appcheck_stored.with_value(|f| f(base.clone()));
         load_dir_stored.with_value(|f| f(false));
 
         let sw = streak_worker.clone();
+        let alive_boot = alive.clone();
         spawn_local(async move {
             if let Some(tok) = try_fetch_firebase_id_token().await {
+                if !alive_boot.load(std::sync::atomic::Ordering::Relaxed) {
+                    return;
+                }
                 if let Ok((st, txt)) = http_json_request(
                     &format!("{}/api/locket/status", sw.trim_end_matches('/')),
                     "GET",
@@ -2817,6 +2857,9 @@ fn LocketCelebWorkspace() -> impl IntoView {
                 )
                 .await
                 {
+                    if !alive_boot.load(std::sync::atomic::Ordering::Relaxed) {
+                        return;
+                    }
                     let v: Value = serde_json::from_str(&txt).unwrap_or_default();
                     if st < 300 && v["connected"].as_bool() == Some(true) {
                         linked_vault.set(true);
@@ -3037,7 +3080,7 @@ fn LocketCelebWorkspace() -> impl IntoView {
                                         } else {
                                             ls_set(CELEB_WORKER_KEY, &cleaned);
                                             active_worker.set(cleaned.clone());
-                                            check_appcheck(cleaned);
+                                            check_appcheck_stored.with_value(|f| f(cleaned));
                                             load_dir_stored.with_value(|f| f(true));
                                         }
                                         ctx.toast("success", "Đã lưu địa chỉ Render Celebrity!");

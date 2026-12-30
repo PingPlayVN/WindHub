@@ -1752,11 +1752,16 @@ pub fn IsolatedLegacyIsland(
     let slow_notice = RwSignal::new(false);
     let load_error = RwSignal::new(Option::<String>::None);
     let reload_nonce = RwSignal::new(0_u32);
+    let alive = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(true));
 
     let (title_text, subtitle_text) = describe_legacy_route_loading(route_key);
 
+    let alive_effect = alive.clone();
     Effect::new(move |_| {
         let _nonce = reload_nonce.get();
+        if !alive_effect.load(std::sync::atomic::Ordering::Relaxed) {
+            return;
+        }
         loading.set(true);
         slow_notice.set(false);
         load_error.set(None);
@@ -1765,7 +1770,11 @@ pub fn IsolatedLegacyIsland(
         if let Some(win) = web_sys::window() {
             let loading_sig = loading;
             let slow_sig = slow_notice;
+            let alive_timer = alive_effect.clone();
             let cb = wasm_bindgen::closure::Closure::once(move || {
+                if !alive_timer.load(std::sync::atomic::Ordering::Relaxed) {
+                    return;
+                }
                 if loading_sig.get_untracked() {
                     slow_sig.set(true);
                 }
@@ -1777,8 +1786,13 @@ pub fn IsolatedLegacyIsland(
             cb.forget();
         }
 
+        let alive_async = alive_effect.clone();
         spawn_local(async move {
-            match mount_legacy_route(container_id, route_key).await {
+            let mount_res = mount_legacy_route(container_id, route_key).await;
+            if !alive_async.load(std::sync::atomic::Ordering::Relaxed) {
+                return;
+            }
+            match mount_res {
                 Ok(_) => {
                     loading.set(false);
                 }
@@ -1795,6 +1809,7 @@ pub fn IsolatedLegacyIsland(
     });
 
     on_cleanup(move || {
+        alive.store(false, std::sync::atomic::Ordering::Relaxed);
         unmount_isolated_react_route(container_id);
     });
 
