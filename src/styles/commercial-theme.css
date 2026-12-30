@@ -1129,6 +1129,17 @@ html[data-theme='light'] .wh-switch.is-checked .wh-switch-thumb {
   width: 100%;
 }
 
+.wh-dropdown[data-open='true'] {
+  z-index: 50;
+}
+
+.wh-card:has(.wh-dropdown[data-open='true']),
+.wh-surface-elevated:has(.wh-dropdown[data-open='true']),
+.wh-surface-inset:has(.wh-dropdown[data-open='true']) {
+  position: relative;
+  z-index: 50;
+}
+
 .wh-dropdown-trigger {
   display: flex;
   align-items: center;
@@ -1166,7 +1177,7 @@ html[data-theme='light'] .wh-switch.is-checked .wh-switch-thumb {
 .wh-dropdown-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 44;
+  z-index: 49;
   background: transparent;
 }
 
@@ -1189,7 +1200,7 @@ html[data-theme='light'] .wh-switch.is-checked .wh-switch-thumb {
   min-width: 100%;
   max-height: 280px;
   overflow-y: auto;
-  z-index: 45;
+  z-index: 55;
   padding: 6px;
   display: flex;
   flex-direction: column;
@@ -1206,24 +1217,24 @@ html[data-theme='light'] .wh-dropdown-menu {
 }
 
 html[data-glass='true'] .wh-dropdown-menu {
-  background-color: rgba(20, 20, 24, 0.62);
-  background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.02) 100%);
+  background-color: rgba(16, 16, 20, 0.86);
+  background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.03) 100%);
   -webkit-backdrop-filter: blur(22px) saturate(185%);
   backdrop-filter: blur(22px) saturate(185%);
-  border-color: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.24);
   box-shadow:
-    0 20px 48px -10px rgba(0, 0, 0, 0.65),
-    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    0 20px 48px -10px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
     inset 0 -0.5px 0 rgba(255, 255, 255, 0.12);
 }
 
 html[data-glass='true'][data-theme='light'] .wh-dropdown-menu {
-  background-color: rgba(255, 255, 255, 0.68);
-  background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0.42) 100%);
-  border-color: rgba(255, 255, 255, 0.88);
+  background-color: rgba(255, 255, 255, 0.88);
+  background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.68) 100%);
+  border-color: rgba(255, 255, 255, 0.92);
   box-shadow:
-    0 18px 42px -10px rgba(15, 23, 42, 0.18),
-    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+    0 18px 42px -10px rgba(15, 23, 42, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98);
 }
 
 .wh-dropdown-item {
