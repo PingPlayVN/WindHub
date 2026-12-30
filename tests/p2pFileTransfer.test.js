@@ -3,7 +3,16 @@ import assert from 'node:assert/strict';
 import { File } from 'node:buffer';
 
 import FileTransfer from '../src/modules/P2P/transfers/FileTransfer.js';
-import { DEFAULT_CHUNK_SIZE, decodeFileChunk, encodeFileChunk } from '../src/modules/P2P/transfers/protocol.js';
+import TextTransfer from '../src/modules/P2P/transfers/TextTransfer.js';
+import { ICE_SERVERS } from '../src/modules/P2P/config/iceServers.js';
+import {
+  DEFAULT_CHUNK_SIZE,
+  OPFS_STREAM_THRESHOLD_BYTES,
+  decodeFileChunk,
+  encodeFileChunk,
+  getTransferProfile,
+  isCompressibleFile,
+} from '../src/modules/P2P/transfers/protocol.js';
 import { decodeSignalToken, encodeSignalToken, parseSignal } from '../src/modules/P2P/core/WebRTCCore.js';
 import WebRTCCore from '../src/modules/P2P/core/WebRTCCore.js';
 
@@ -570,4 +579,176 @@ test('smart gzip compression shrinks compressible text files and skips already-c
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(received.length, 1);
   assert.equal(await received[0].blob.text(), rawText);
+});
+
+test('isCompressibleFile and getTransferProfile adapt correctly for PC vs Mobile', () => {
+  assert.equal(isCompressibleFile('app.js', 16 * 1024), true);
+  assert.equal(isCompressibleFile('logs.json', 100 * 1024), true);
+  assert.equal(isCompressibleFile('tiny.txt', 1024), false);
+  assert.equal(isCompressibleFile('video.mp4', 10 * 1024 * 1024), false);
+  assert.equal(isCompressibleFile('photo.webp', 10 * 1024 * 1024), false);
+  assert.equal(isCompressibleFile('archive.zip', 10 * 1024 * 1024), false);
+  assert.equal(isCompressibleFile('huge.log', 60 * 1024 * 1024), false);
+
+  const prevNav = globalThis.navigator;
+  try {
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true,
+      value: { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)', deviceMemory: 4 },
+    });
+    const mobileProfile = getTransferProfile();
+    assert.equal(mobileProfile.isMobile, true);
+    assert.equal(mobileProfile.highWatermark, 8 * 1024 * 1024);
+    assert.equal(mobileProfile.lowWatermark, 5 * 1024 * 1024);
+    assert.equal(mobileProfile.maxInFlightBytes, 16 * 1024 * 1024);
+
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true,
+      value: { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', deviceMemory: 16 },
+    });
+    const pcProfile = getTransferProfile();
+    assert.equal(pcProfile.isMobile, false);
+    assert.equal(pcProfile.highWatermark, 10 * 1024 * 1024);
+    assert.equal(pcProfile.lowWatermark, 6 * 1024 * 1024);
+    assert.equal(pcProfile.maxInFlightBytes, 20 * 1024 * 1024);
+  } finally {
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: prevNav });
+  }
+});
+
+test('OPFS streaming writes large >= 32 MiB files to disk and cleans up on cancel', async () => {
+  const writtenBlobs = [];
+  let closed = false;
+  let aborted = false;
+  let removedEntry = '';
+  const fakeOpfsFile = new File(['ok'], 'large.bin', { type: 'application/octet-stream' });
+
+  const prevNav = globalThis.navigator;
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: {
+      userAgent: 'Windows',
+      storage: {
+        async getDirectory() {
+          return {
+            async getFileHandle(name) {
+              return {
+                name,
+                async createWritable() {
+                  return {
+                    async write(blob) { writtenBlobs.push(blob); },
+                    async close() { closed = true; },
+                    async abort() { aborted = true; },
+                  };
+                },
+                async getFile() { return fakeOpfsFile; },
+              };
+            },
+            async removeEntry(name) { removedEntry = name; },
+          };
+        },
+      },
+    },
+  });
+
+  try {
+    const core = new FakeCore();
+    const received = [];
+    const receiver = new FileTransfer(core, { onReceived: (f) => received.push(f) });
+
+    const chunkSize = DEFAULT_CHUNK_SIZE;
+    const totalSize = OPFS_STREAM_THRESHOLD_BYTES;
+    const totalChunks = totalSize / chunkSize;
+    receiver.startReceive({
+      type: 'FILE_START',
+      fileId: 'opfs-file-1',
+      fileName: 'large.bin',
+      fileSize: totalSize,
+      mimeType: 'application/octet-stream',
+      totalChunks,
+      chunkSize,
+      createdAt: Date.now(),
+    });
+    await receiver.incoming.opfsInitPromise;
+    assert.ok(receiver.incoming.opfs);
+
+    // Feed 1 chunk and verify batching + finishReceive/cancel cleanup
+    receiver.receiveChunk(encodeFileChunk({
+      type: 'FILE_CHUNK',
+      fileId: 'opfs-file-1',
+      chunkIndex: 0,
+      chunkSize,
+    }, new Uint8Array(chunkSize)));
+    await receiver.flushOpfsBatch(receiver.incoming, true);
+    assert.equal(writtenBlobs.length, 1);
+    assert.equal(writtenBlobs[0].size, chunkSize);
+
+    // Cancel verifies abort + removeEntry cleanup
+    receiver.cancelTransfer('opfs-file-1');
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(aborted, true);
+    assert.equal(removedEntry, 'wh_p2p_opfs-file-1.part');
+    assert.equal(closed, false);
+  } finally {
+    Object.defineProperty(globalThis, 'navigator', { configurable: true, value: prevNav });
+  }
+});
+
+test('receiver rejects out-of-order chunks and corrupted chunk sizes', () => {
+  const core = new FakeCore();
+  const receiver = new FileTransfer(core);
+  const chunkSize = 16 * 1024;
+  receiver.startReceive({
+    type: 'FILE_START',
+    fileId: 'order-1',
+    fileName: 'order.bin',
+    fileSize: chunkSize * 2,
+    mimeType: 'application/octet-stream',
+    totalChunks: 2,
+    chunkSize,
+    createdAt: Date.now(),
+  });
+
+  assert.throws(() => {
+    receiver.receiveChunk(encodeFileChunk({
+      type: 'FILE_CHUNK',
+      fileId: 'order-1',
+      chunkIndex: 1,
+      chunkSize,
+    }, new Uint8Array(chunkSize)));
+  }, /Thứ tự/);
+
+  assert.throws(() => {
+    receiver.receiveChunk(encodeFileChunk({
+      type: 'FILE_CHUNK',
+      fileId: 'order-1',
+      chunkIndex: 0,
+      chunkSize,
+    }, new Uint8Array(5)));
+  }, /Kích thước/);
+});
+
+test('TextTransfer validates outgoing and incoming messages and ICE_SERVERS has multi-STUN', () => {
+  assert.ok(ICE_SERVERS.length >= 3);
+  assert.ok(ICE_SERVERS.some((s) => String(s.urls).includes('cloudflare')));
+
+  const core = new FakeCore();
+  const received = [];
+  const errors = [];
+  const textTransfer = new TextTransfer(core, {
+    onText: (m) => received.push(m),
+    onError: (e) => errors.push(e),
+  });
+
+  assert.throws(() => textTransfer.sendText('   '), /nhập nội dung/);
+  assert.throws(() => textTransfer.sendText('a'.repeat(1024 * 1024 + 10)), /vượt quá giới hạn/);
+
+  const sent = textTransfer.sendText('Xin chào P2P!');
+  assert.equal(sent.type, 'TEXT');
+  textTransfer.receive(JSON.stringify(sent));
+  assert.equal(received.length, 1);
+  assert.equal(received[0].text, 'Xin chào P2P!');
+
+  textTransfer.receive(JSON.stringify({ type: 'TEXT', id: 'bad', timestamp: 'NaN', text: 123 }));
+  assert.equal(errors.length, 1);
 });

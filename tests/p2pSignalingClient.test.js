@@ -138,3 +138,34 @@ test('a replaced same-identity tab does not reconnect in a competing loop', () =
     else globalThis.window = previousWindow;
   }
 });
+
+test('signaling client sanitizes room code, includes it in register, and handles pong', () => {
+  const previousWebSocket = globalThis.WebSocket;
+  const previousWindow = globalThis.window;
+  globalThis.WebSocket = FakeWebSocket;
+  globalThis.window = { localStorage: new MemoryStorage(), sessionStorage: new MemoryStorage() };
+  FakeWebSocket.instances = [];
+
+  try {
+    const client = new SignalingClient('https://signaling.example', {
+      name: 'PC',
+      room: 'ab@12-cd!',
+    });
+    assert.equal(client.room, 'AB12-CD');
+    client.connect();
+    const socket = FakeWebSocket.instances[0];
+    socket.open();
+    const reg = JSON.parse(socket.sent[0]);
+    assert.equal(reg.room, 'AB12-CD');
+
+    socket.receive({ type: 'registered', connectionId: 'conn-room' });
+    socket.receive({ type: 'pong', ts: 999 });
+    assert.equal(client.heartbeatTimeout, null);
+    client.close();
+  } finally {
+    if (previousWebSocket === undefined) delete globalThis.WebSocket;
+    else globalThis.WebSocket = previousWebSocket;
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+  }
+});

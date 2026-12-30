@@ -22,7 +22,7 @@ function nextMessage(socket, predicate) {
   });
 }
 
-async function connectClient(url, name, deviceId, protocolVersion = 2) {
+async function connectClient(url, name, deviceId, protocolVersion = 2, room = '') {
   const socket = new WebSocket(url, { origin: 'http://localhost' });
   await once(socket, 'open');
   const registered = nextMessage(socket, (message) => message.type === 'registered');
@@ -31,6 +31,7 @@ async function connectClient(url, name, deviceId, protocolVersion = 2) {
     name,
     protocolVersion,
     ...(deviceId ? { deviceId } : {}),
+    ...(room ? { room } : {}),
   }));
   return { socket, registered: await registered };
 }
@@ -410,6 +411,51 @@ test('request cancellation reaches both peers and stale session messages are rej
       candidate: null,
     }));
     assert.match((await staleError).message, /Không thể chuyển/);
+  } finally {
+    for (const socket of clients) socket.close();
+    await service.close();
+  }
+});
+
+test('signaling server isolates devices by room and responds to ping with pong', async () => {
+  const service = createSignalingServer({ port: 0, allowedOrigins: 'http://localhost' });
+  const address = await service.listen();
+  const url = `ws://127.0.0.1:${address.port}/p2p`;
+  const clients = [];
+  try {
+    const a1 = await connectClient(url, 'RoomA-1', 'ra-1', 2, 'WIND01');
+    const a2SnapPromise = nextMessage(a1.socket, (m) => m.type === 'device-upsert');
+    const a2 = await connectClient(url, 'RoomA-2', 'ra-2', 2, 'wind01');
+    const b1 = await connectClient(url, 'RoomB-1', 'rb-1', 2, 'OTHER9');
+    clients.push(a1.socket, a2.socket, b1.socket);
+
+    assert.equal(a1.registered.room, 'WIND01');
+    assert.equal(a2.registered.room, 'WIND01');
+    const a2Upsert = await a2SnapPromise;
+    assert.equal(a2Upsert.device.id, 'ra-2');
+    assert.equal(b1.registered.room, 'OTHER9');
+
+    const pongPromise = nextMessage(a1.socket, (m) => m.type === 'pong');
+    a1.socket.send(JSON.stringify({ type: 'ping', ts: 12345 }));
+    const pong = await pongPromise;
+    assert.equal(pong.ts, 12345);
+
+    // Cross-room pairing request must be rejected
+    const crossRoomErr = nextMessage(a1.socket, (m) => m.type === 'error');
+    a1.socket.send(JSON.stringify({
+      type: 'request',
+      targetId: b1.registered.deviceId,
+      requestId: 'cross-room-1',
+      sessionId: 'cross-sess-1',
+    }));
+    assert.match((await crossRoomErr).message, /không còn trực tuyến/);
+
+    // ping/pong must not be blocked by rate limits even when sent rapidly
+    for (let i = 0; i < 35; i += 1) {
+      const p = nextMessage(a1.socket, (m) => m.type === 'pong' && m.ts === 20000 + i);
+      a1.socket.send(JSON.stringify({ type: 'ping', ts: 20000 + i }));
+      await p;
+    }
   } finally {
     for (const socket of clients) socket.close();
     await service.close();
