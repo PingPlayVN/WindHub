@@ -667,8 +667,13 @@ export async function mountIsolatedReactRoute(containerId, routeKey) {
     };
   }
 
-  if (!document.getElementById(containerId)) return false;
-  const root = createRoot(el);
+  const currentEl = document.getElementById(containerId);
+  if (!currentEl || !currentEl.isConnected) return false;
+  let root = currentEl.__whReactRoot;
+  if (!root) {
+    root = createRoot(currentEl);
+    currentEl.__whReactRoot = root;
+  }
   activeReactRoots.set(containerId, root);
 
   let innerNode = React.createElement(TargetComponent);
@@ -750,6 +755,10 @@ export function unmountIsolatedReactRoute(containerId) {
     } catch {
       // Ignore unmount race on removed container
     }
+  }
+  const el = document.getElementById(containerId);
+  if (el && el.__whReactRoot) {
+    delete el.__whReactRoot;
   }
 }
 

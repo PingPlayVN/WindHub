@@ -10,10 +10,10 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const LIGHT_DEFAULT = -135;
 
 const PRESETS = {
-  dock: { bezel: 16, thickness: 20, ior: 1.5, blur: 2, saturate: 1.65, brightness: 0.98, specular: 0.72, chromatic: 0.04 },
-  pill: { bezel: 10, thickness: 16, ior: 1.58, blur: 0.4, saturate: 1.55, brightness: 1.02, specular: 0.88, magnify: 0.14 },
-  surface: { bezel: 18, thickness: 20, ior: 1.48, blur: 3, saturate: 1.5, brightness: 0.98, specular: 0.62, chromatic: 0 },
-  modal: { bezel: 22, thickness: 22, ior: 1.5, blur: 4, saturate: 1.6, brightness: 0.98, specular: 0.68, chromatic: 0.03 },
+  dock: { bezel: 22, thickness: 28, ior: 1.54, blur: 1.1, saturate: 1.75, brightness: 1.0, specular: 0.86, chromatic: 0.06 },
+  pill: { bezel: 12, thickness: 22, ior: 1.62, blur: 0.2, saturate: 1.6, brightness: 1.04, specular: 0.92, magnify: 0.18 },
+  surface: { bezel: 20, thickness: 26, ior: 1.52, blur: 1.4, saturate: 1.65, brightness: 1.0, specular: 0.78, chromatic: 0.04 },
+  modal: { bezel: 24, thickness: 28, ior: 1.54, blur: 1.8, saturate: 1.7, brightness: 1.0, specular: 0.8, chromatic: 0.05 },
 };
 
 const TARGET_SELECTORS = [

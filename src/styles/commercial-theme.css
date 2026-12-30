@@ -1777,6 +1777,33 @@ html[data-motion='reduced'] .wh-toast-stack * {
   --lg-rim: 1;
 }
 
+/* Subtle ambient depth behind glass panels so Snell lensing & refraction are clearly visible */
+html[data-glass='true'] .wh-shell::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(540px 360px at 14% 12%, rgba(255, 106, 0, 0.13), transparent 65%),
+    radial-gradient(480px 340px at 88% 82%, rgba(56, 189, 248, 0.09), transparent 65%);
+}
+
+html[data-glass='true'][data-theme='light'] .wh-shell::before {
+  background:
+    radial-gradient(560px 360px at 14% 12%, rgba(255, 128, 43, 0.16), transparent 65%),
+    radial-gradient(480px 340px at 88% 82%, rgba(14, 165, 233, 0.14), transparent 65%);
+}
+
+html[data-glass='true'] .wh-sidebar,
+html[data-glass='true'] .wh-topbar,
+html[data-glass='true'] .wh-card,
+html[data-glass='true'] .wh-modal-panel,
+html[data-glass='true'] .wh-cmd-panel,
+html[data-glass='true'] .wh-drawer {
+  position: relative;
+}
+
 html[data-glass='true'] .wh-sidebar,
 html[data-glass='true'] .wh-topbar,
 html[data-glass='true'] .wh-mobile-dock,
@@ -1784,16 +1811,17 @@ html[data-glass='true'] .wh-card,
 html[data-glass='true'] .wh-modal-panel,
 html[data-glass='true'] .wh-cmd-panel,
 html[data-glass='true'] .wh-drawer {
-  position: relative;
-  --lg-tint: rgba(255, 255, 255, 0.06);
+  --lg-tint: rgba(24, 24, 28, 0.28);
   background-color: var(--lg-tint);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  backdrop-filter: blur(20px) saturate(180%);
+  background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0.01) 55%, rgba(0, 0, 0, 0.12) 100%);
+  -webkit-backdrop-filter: blur(14px) saturate(185%);
+  backdrop-filter: blur(14px) saturate(185%);
+  border-color: rgba(255, 255, 255, 0.14);
   box-shadow:
-    0 12px 32px -8px rgba(0, 0, 0, 0.45),
-    inset 0 0.5px 0 rgba(255, 255, 255, calc(0.42 * var(--lg-rim))),
-    inset 0 -0.5px 0 rgba(255, 255, 255, calc(0.12 * var(--lg-rim))),
-    inset 0 0 22px rgba(255, 255, 255, calc(0.04 * var(--lg-rim)));
+    0 14px 36px -8px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, calc(0.46 * var(--lg-rim))),
+    inset 0 -0.5px 0 rgba(255, 255, 255, calc(0.14 * var(--lg-rim))),
+    inset 0 0 24px rgba(255, 255, 255, calc(0.05 * var(--lg-rim)));
 }
 
 html[data-glass='true'][data-theme='light'] .wh-sidebar,
@@ -1803,12 +1831,43 @@ html[data-glass='true'][data-theme='light'] .wh-card,
 html[data-glass='true'][data-theme='light'] .wh-modal-panel,
 html[data-glass='true'][data-theme='light'] .wh-cmd-panel,
 html[data-glass='true'][data-theme='light'] .wh-drawer {
-  --lg-tint: rgba(255, 255, 255, 0.62);
-  --lg-rim: 0.9;
+  --lg-tint: rgba(255, 255, 255, 0.36);
+  --lg-rim: 0.95;
+  background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.52) 0%, rgba(255, 255, 255, 0.18) 100%);
+  border-color: rgba(255, 255, 255, 0.72);
   box-shadow:
-    0 12px 32px -10px rgba(15, 23, 42, 0.14),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    inset 0 -0.5px 0 rgba(15, 23, 42, 0.08);
+    0 14px 34px -10px rgba(15, 23, 42, 0.16),
+    inset 0 1.25px 0 rgba(255, 255, 255, 0.94),
+    inset 0 -0.5px 0 rgba(15, 23, 42, 0.08),
+    inset 0 0 22px rgba(255, 255, 255, 0.18);
+}
+
+@media (max-width: 960px) {
+  html[data-glass='true'] .wh-mobile-dock {
+    position: fixed !important;
+    left: 12px;
+    right: 12px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    z-index: 35;
+    border-radius: 32px;
+    padding: 4px 6px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    --lg-tint: rgba(20, 20, 24, 0.34);
+  }
+
+  html[data-glass='true'][data-theme='light'] .wh-mobile-dock {
+    --lg-tint: rgba(255, 255, 255, 0.42);
+    border-color: rgba(255, 255, 255, 0.8);
+  }
+
+  html[data-glass='true'] .wh-mobile-dock-pill {
+    top: 4px;
+    bottom: 4px;
+  }
+
+  html[data-glass='true'] .wh-workspace {
+    padding-bottom: calc(var(--wh-mobile-nav-h) + env(safe-area-inset-bottom, 0px) + 34px);
+  }
 }
 
 /* Specular rim gradient driven dynamically by --lg-light */
