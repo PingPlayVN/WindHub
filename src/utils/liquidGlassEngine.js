@@ -25,7 +25,6 @@ const TARGET_SELECTORS = [
   ['.wh-sidebar', 'surface'],
   ['.wh-mobile-dock', 'dock'],
   ['.wh-dialog', 'modal'],
-  ['.wh-dropdown-menu', 'modal'],
   ['.wh-mobile-drawer', 'surface'],
   ['.wh-toast', 'dock'],
   ['.wh-inline-workspace-bar', 'surface'],
