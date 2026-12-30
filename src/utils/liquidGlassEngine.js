@@ -21,8 +21,13 @@ const TARGET_SELECTORS = [
   ['.wh-sidebar', 'surface'],
   ['.wh-mobile-dock', 'dock'],
   ['.wh-mobile-dock-pill-inner', 'pill'],
-  ['.wh-modal-panel', 'modal'],
-  ['.wh-cmd-panel', 'modal'],
+  ['.wh-dialog', 'modal'],
+  ['.wh-mobile-drawer', 'surface'],
+  ['.wh-toast', 'dock'],
+  ['.wh-search-trigger', 'pill'],
+  ['.wh-tabs', 'dock'],
+  ['.wh-inline-workspace-bar', 'surface'],
+  ['.wh-tab-loader-card', 'modal'],
 ];
 
 let svgDefs = null;
