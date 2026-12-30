@@ -56,6 +56,7 @@ html[data-theme='dark'] {
   --wh-bg-elevated: var(--wh-elevated-surface);
   --wh-bg-hover: var(--wh-hover-surface);
   --wh-accent: var(--wh-orange);
+  --wh-orange-text: var(--wh-orange);
   --wh-accent-hover: var(--wh-orange-secondary);
   --wh-accent-subtle: var(--wh-orange-soft);
   --wh-accent-border: var(--wh-orange-border);
@@ -107,6 +108,7 @@ html[data-theme='light'] {
   --wh-bg-elevated: var(--wh-elevated-surface);
   --wh-bg-hover: var(--wh-hover-surface);
   --wh-accent: var(--wh-orange);
+  --wh-orange-text: #c2410c;
   --wh-accent-hover: var(--wh-orange-secondary);
   --wh-accent-subtle: var(--wh-orange-soft);
   --wh-accent-border: var(--wh-orange-border);
@@ -700,9 +702,13 @@ html[data-glass='true'] .wh-topbar {
   }
 
   .wh-mobile-dock-btn[data-active='true'] {
-    color: var(--wh-orange);
+    color: var(--wh-orange-text);
     background-color: var(--wh-orange-soft);
     font-weight: 800;
+  }
+
+  .wh-btn {
+    min-height: 40px;
   }
 
   .wh-mobile-dock-btn[data-active='true'] svg {
@@ -1227,7 +1233,7 @@ html[data-theme='light'] .wh-switch.is-checked .wh-switch-thumb {
 .wh-badge-orange {
   background-color: var(--wh-orange-soft);
   border-color: var(--wh-orange-border);
-  color: var(--wh-orange);
+  color: var(--wh-orange-text);
 }
 
 .wh-badge-solid-orange {

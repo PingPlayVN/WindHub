@@ -110,13 +110,13 @@ pub fn route_breadcrumb(current: &str) -> (&'static str, &'static str) {
     } else if current.starts_with("/files") {
         ("Không gian làm việc", "Quản lý Tệp")
     } else if current.starts_with("/tools") {
-        ("Hệ sinh thái WASM", "Công cụ")
+        ("Công cụ & Tiện ích", "Công cụ")
     } else if current.starts_with("/extensions") {
-        ("Hệ sinh thái WASM", "Tiện ích mở rộng")
+        ("Công cụ & Tiện ích", "Tiện ích mở rộng")
     } else if current.starts_with("/p2p") {
-        ("Mạng thời gian thực", "P2P Share")
+        ("Chia sẻ trực tiếp", "P2P Share")
     } else if current.starts_with("/entertainment") {
-        ("Khu vực bảo vệ", "Giải trí")
+        ("Giải trí", "Sảnh trò chơi")
     } else if current.starts_with("/settings") {
         ("Hệ thống", "Cài đặt")
     } else if current.starts_with("/admin") {

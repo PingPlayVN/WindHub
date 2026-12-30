@@ -20,8 +20,8 @@ const BENTO_FEATURES: &[BentoFeatureCard] = &[
     BentoFeatureCard {
         id: "locket-streak-auto",
         title: "Locket Auto Streak · Google Drive",
-        subtitle: "Tự động lấy ảnh theo thứ tự từ thư mục Google Drive, lưu lịch hẹn Cloud Firestore và đóng dấu banner Tên hiển thị Locket mỗi ngày.",
-        badge: "HOT · AUTOMATION",
+        subtitle: "Tự động lấy ảnh theo thứ tự từ thư mục Google Drive, lưu lịch hẹn trên mây và đóng dấu tên hiển thị Locket mỗi ngày.",
+        badge: "Tự động hằng ngày",
         path: "/extensions?ext=locket-streak-auto",
         icon: "flame",
         span_class: "wh-bento-span-6",
@@ -30,8 +30,8 @@ const BENTO_FEATURES: &[BentoFeatureCard] = &[
     BentoFeatureCard {
         id: "ImageArtStudio",
         title: "Image → ASCII & Braille Studio",
-        subtitle: "Nhân đồ họa Rust WASM tốc độ gấp 6 lần JS: 9 chế độ Braille, Sobel Edge, Floyd-Steinberg Dither và xuất PNG/SVG/HTML.",
-        badge: "RUST WASM · 6X FASTER",
+        subtitle: "Chuyển ảnh thành nghệ thuật ASCII và 9 chế độ Braille ngay tại máy, xuất nhanh ra PNG, SVG hoặc HTML.",
+        badge: "Xử lý tại máy",
         path: "/tools?toolId=ImageArtStudio",
         icon: "image",
         span_class: "wh-bento-span-6",
@@ -41,7 +41,7 @@ const BENTO_FEATURES: &[BentoFeatureCard] = &[
         id: "files",
         title: "Quản lý Tệp Đám Mây",
         subtitle: "Tổ chức kho thư mục, chia sẻ liên kết nhanh và xem trước PDF, Word, Excel, PowerPoint trực tiếp.",
-        badge: "CLOUD · PREVIEW",
+        badge: "Lưu trữ & Xem trước",
         path: "/files",
         icon: "folder",
         span_class: "wh-bento-span-4",
@@ -49,9 +49,9 @@ const BENTO_FEATURES: &[BentoFeatureCard] = &[
     },
     BentoFeatureCard {
         id: "p2p",
-        title: "P2P Share (WebRTC)",
-        subtitle: "Truyền tệp dung lượng lớn và tin nhắn ngang hàng trực tiếp qua máy chủ tín hiệu Axum WebSocket.",
-        badge: "WEBRTC · AXUM",
+        title: "P2P Share",
+        subtitle: "Truyền tệp lớn, thư mục và tin nhắn trực tiếp giữa PC và điện thoại, không giới hạn lưu trữ trung gian.",
+        badge: "Truyền trực tiếp",
         path: "/p2p",
         icon: "radio",
         span_class: "wh-bento-span-4",
@@ -60,8 +60,8 @@ const BENTO_FEATURES: &[BentoFeatureCard] = &[
     BentoFeatureCard {
         id: "entertainment",
         title: "Khu vực Giải trí",
-        subtitle: "Sảnh trò chơi nguyên bản được bảo vệ 100%: Tài Xỉu Dân Gian trực tuyến & Đấu trường WindTank.",
-        badge: "PROTECTED ZONE",
+        subtitle: "Sảnh trò chơi nguyên bản với Tài Xỉu Dân Gian trực tuyến, Đấu Trường Khắc Nghiệt và WindTank.",
+        badge: "Trò chơi",
         path: "/entertainment",
         icon: "gamepad",
         span_class: "wh-bento-span-4",
@@ -83,15 +83,15 @@ const FEATURED_SHORTCUTS: &[QuickToolShortcut] = &[
         id: "locket-streak-auto",
         title: "Locket Auto Streak",
         category: "Tự động hóa",
-        runtime: "Firestore · Google Drive",
+        runtime: "Giữ chuỗi · Google Drive",
         path: "/extensions?ext=locket-streak-auto",
         icon: "flame",
     },
     QuickToolShortcut {
         id: "Casio580Spell",
         title: "Casio fx-580VN X Spell",
-        category: "Kỹ thuật",
-        runtime: "Rust WASM · 0xEA30 + Snake",
+        category: "Học tập",
+        runtime: "Mã hóa chữ máy tính",
         path: "/tools?toolId=Casio580Spell",
         icon: "calculator",
     },
@@ -99,7 +99,7 @@ const FEATURED_SHORTCUTS: &[QuickToolShortcut] = &[
         id: "ImageArtStudio",
         title: "Image → ASCII Studio",
         category: "Đồ họa",
-        runtime: "Rust WASM · PNG · SVG · HTML",
+        runtime: "Xuất PNG · SVG · HTML",
         path: "/tools?toolId=ImageArtStudio",
         icon: "image",
     },
@@ -107,23 +107,23 @@ const FEATURED_SHORTCUTS: &[QuickToolShortcut] = &[
         id: "VocabularyPractice",
         title: "Vocabulary Practice",
         category: "Ngôn ngữ",
-        runtime: "Rust WASM · Active Recall",
+        runtime: "Ôn tập từ vựng chủ động",
         path: "/tools?toolId=VocabularyPractice",
         icon: "book",
     },
     QuickToolShortcut {
         id: "facebook-profile",
-        title: "Facebook Analyzer v4.1",
-        category: "OSINT",
-        runtime: "Rust WASM · Zero-Cookie",
+        title: "Facebook Analyzer",
+        category: "Tiện ích",
+        runtime: "Phân tích hồ sơ công khai",
         path: "/extensions?ext=facebook-profile",
         icon: "globe",
     },
     QuickToolShortcut {
         id: "anime-frame-finder",
         title: "Anime Frame Finder",
-        category: "Thị giác AI",
-        runtime: "trace.moe · AniList · Ctrl+V",
+        category: "Tìm kiếm ảnh",
+        runtime: "Dán ảnh Ctrl+V để tìm tập",
         path: "/extensions?ext=anime-frame-finder",
         icon: "search",
     },
@@ -163,15 +163,11 @@ pub fn DashboardPage() -> impl IntoView {
                 >
                     <div style="display:flex;flex-direction:column;gap:10px;max-width:780px;">
                         <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
-                            <span class="wh-badge wh-badge-solid-orange">
-                                <Icon name="zap" size=11 />
-                                <span>"WINDHUB WORKSPACE"</span>
-                            </span>
                             <span class="wh-badge">{clock_badge}</span>
                             <Show when=move || ctx.auth.get().is_admin>
                                 <span class="wh-badge wh-badge-success">
                                     <Icon name="shield" size=11 />
-                                    <span>"QUYỀN ADMIN"</span>
+                                    <span>"Quản trị viên"</span>
                                 </span>
                             </Show>
                         </div>
@@ -187,13 +183,13 @@ pub fn DashboardPage() -> impl IntoView {
                                         .unwrap_or(&auth.display_name);
                                     format!("{}, {}!", greet_prefix, short_name)
                                 } else {
-                                    format!("{}! Hệ sinh thái WindHub đã sẵn sàng.", greet_prefix)
+                                    format!("{}! WindHub đã sẵn sàng.", greet_prefix)
                                 }
                             }}
                         </h1>
 
                         <p style="margin:0;color:var(--wh-text-secondary);font-size:13.5px;line-height:1.6;">
-                            "Kho lưu trữ đám mây trực tuyến, truyền tệp ngang hàng P2P mã hóa DTLS, bộ công cụ tính toán Rust WebAssembly và tự động hóa giữ chuỗi Locket."
+                            "Lưu trữ tài liệu, truyền tệp P2P trực tiếp giữa các thiết bị và tự động giữ chuỗi Locket hằng ngày."
                         </p>
                     </div>
 
@@ -212,24 +208,15 @@ pub fn DashboardPage() -> impl IntoView {
                             on:click=move |_| ctx.navigate("/p2p")
                         >
                             <Icon name="radio" size=15 />
-                            <span>"P2P Share"</span>
+                            <span>"Truyền tệp P2P"</span>
                         </button>
                         <button
                             type="button"
-                            class="wh-btn"
-                            on:click=move |_| ctx.navigate("/tools")
+                            class="wh-btn wh-btn-ghost"
+                            on:click=move |_| ctx.navigate("/extensions")
                         >
-                            <Icon name="terminal" size=15 />
-                            <span>"Công cụ WASM"</span>
-                        </button>
-                        <button
-                            type="button"
-                            class="wh-btn"
-                            on:click=move |_| ctx.cmd_open.set(true)
-                        >
-                            <Icon name="search" size=14 />
-                            <span>"Tìm nhanh"</span>
-                            <span class="wh-kbd">"Ctrl K"</span>
+                            <Icon name="flame" size=15 />
+                            <span>"Tiện ích Locket"</span>
                         </button>
                     </div>
                 </div>
@@ -300,7 +287,7 @@ pub fn DashboardPage() -> impl IntoView {
                 }
             }}
 
-            {/* 3. Differentiated Bento Showcase Grid (2 Flagships Span-6 + 3 Core Modules Span-4) */}
+            {/* 3. Feature Showcase Grid */}
             <section style="display:flex;flex-direction:column;gap:12px;">
                 <div style="display:flex;align-items:center;justify-content:space-between;">
                     <div style="display:flex;align-items:center;gap:8px;">
@@ -308,12 +295,9 @@ pub fn DashboardPage() -> impl IntoView {
                             <Icon name="layers" size=16 />
                         </span>
                         <h2 style="margin:0;font-size:15px;font-weight:800;letter-spacing:-0.015em;color:var(--wh-text-primary);">
-                            "Không gian & Tính năng trọng tâm"
+                            "Tính năng nổi bật"
                         </h2>
                     </div>
-                    <span class="wh-mono" style="font-size:11px;font-weight:700;color:var(--wh-orange);">
-                        "BENTO WORKSPACE"
-                    </span>
                 </div>
 
                 <div class="wh-bento-grid">
@@ -467,10 +451,10 @@ pub fn DashboardPage() -> impl IntoView {
                         </div>
                     </div>
 
-                    {/* Official Channels (Restored from original Home.jsx) */}
+                    {/* Official Channels */}
                     <div style="border-top:1px solid var(--wh-border-subtle);padding-top:14px;display:flex;flex-direction:column;gap:8px;">
-                        <div class="wh-mono" style="font-size:10px;font-weight:800;color:var(--wh-orange);letter-spacing:0.08em;">
-                            "ECOSYSTEM // KÊNH CHÍNH THỨC"
+                        <div style="font-size:11px;font-weight:700;color:var(--wh-text-secondary);">
+                            "Kênh chính thức"
                         </div>
                         <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(min(100%, 190px), 1fr));gap:8px;">
                             <a
@@ -508,9 +492,9 @@ pub fn DashboardPage() -> impl IntoView {
                                 <span style="color:var(--wh-orange);display:inline-flex;">
                                     <Icon name="clock" size=16 />
                                 </span>
-                                <h2 style="margin:0;font-size:14.5px;font-weight:800;">"Tệp tin mới cập nhật trên Đám mây"</h2>
+                                <h2 style="margin:0;font-size:14.5px;font-weight:800;">"Tệp tin mới cập nhật"</h2>
                             </div>
-                            <span class="wh-badge wh-badge-orange">"FIRESTORE LIVE"</span>
+                            <span class="wh-badge wh-badge-orange">"Đồng bộ"</span>
                         </div>
 
                         {move || {
