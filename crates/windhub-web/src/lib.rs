@@ -222,20 +222,22 @@ pub fn WindHubApp() -> impl IntoView {
             }
 
             // Standard WindHub Playful Premium Application Shell (Leptos WASM)
-            let swipe_start: RwSignal<Option<(f64, f64)>> = RwSignal::new(None);
+            // Store: (start_x, start_y, viewport_width, axis_locked_horizontal)
+            let swipe_gesture: RwSignal<Option<(f64, f64, f64, bool)>> = RwSignal::new(None);
             let swipe_dir: RwSignal<&'static str> = RwSignal::new("");
 
             let on_touch_start = move |ev: web_sys::TouchEvent| {
                 if ev.touches().length() != 1 {
-                    swipe_start.set(None);
+                    swipe_gesture.set(None);
+                    ctx.swipe_dragging.set(false);
+                    ctx.swipe_progress.set(0.0);
                     return;
                 }
-                let is_mobile = web_sys::window()
+                let vw = web_sys::window()
                     .and_then(|w| w.inner_width().ok())
                     .and_then(|v| v.as_f64())
-                    .map(|w| w <= 960.0)
-                    .unwrap_or(false);
-                if !is_mobile
+                    .unwrap_or(1024.0);
+                if vw > 960.0
                     || ctx.mobile_drawer_open.get_untracked()
                     || ctx.cmd_open.get_untracked()
                     || ctx.profile_modal_open.get_untracked()
@@ -243,25 +245,87 @@ pub fn WindHubApp() -> impl IntoView {
                     || current_mobile_tab_index(&ctx.path.get_untracked()).is_none()
                     || should_ignore_horizontal_swipe(&ev)
                 {
-                    swipe_start.set(None);
+                    swipe_gesture.set(None);
                     return;
                 }
                 if let Some(touch) = ev.touches().get(0) {
-                    swipe_start.set(Some((touch.client_x() as f64, touch.client_y() as f64)));
+                    swipe_gesture.set(Some((
+                        touch.client_x() as f64,
+                        touch.client_y() as f64,
+                        vw.max(320.0),
+                        false,
+                    )));
                 }
             };
 
-            let on_touch_end = move |ev: web_sys::TouchEvent| {
-                let Some((sx, sy)) = swipe_start.get_untracked() else {
+            let on_touch_move = move |ev: web_sys::TouchEvent| {
+                let Some((sx, sy, vw, locked)) = swipe_gesture.get_untracked() else {
                     return;
                 };
-                swipe_start.set(None);
-                let Some(touch) = ev.changed_touches().get(0) else {
+                if ev.touches().length() != 1 {
+                    swipe_gesture.set(None);
+                    ctx.swipe_dragging.set(false);
+                    ctx.swipe_progress.set(0.0);
+                    return;
+                }
+                let Some(touch) = ev.touches().get(0) else {
                     return;
                 };
                 let dx = (touch.client_x() as f64) - sx;
                 let dy = (touch.client_y() as f64) - sy;
-                if dx.abs() < 64.0 || dx.abs() <= dy.abs() * 1.4 {
+
+                let mut is_locked = locked;
+                if !is_locked {
+                    if dy.abs() > 14.0 && dy.abs() > dx.abs() {
+                        // Người dùng đang cuộn dọc -> nhả swipe ngang
+                        swipe_gesture.set(None);
+                        ctx.swipe_dragging.set(false);
+                        ctx.swipe_progress.set(0.0);
+                        return;
+                    }
+                    if dx.abs() > 12.0 && dx.abs() > dy.abs() * 1.15 {
+                        is_locked = true;
+                        swipe_gesture.set(Some((sx, sy, vw, true)));
+                        ctx.swipe_dragging.set(true);
+                    } else {
+                        return;
+                    }
+                }
+
+                let Some(idx) = current_mobile_tab_index(&ctx.path.get_untracked()) else {
+                    return;
+                };
+                let raw_progress = (-dx / vw).clamp(-1.0, 1.0);
+                let damped = if (idx == 0 && raw_progress < 0.0)
+                    || (idx + 1 >= MOBILE_TAB_ROUTES.len() && raw_progress > 0.0)
+                {
+                    raw_progress * 0.25
+                } else {
+                    raw_progress
+                };
+                ctx.swipe_progress.set(damped);
+            };
+
+            let on_touch_end = move |ev: web_sys::TouchEvent| {
+                let Some((sx, sy, vw, locked)) = swipe_gesture.get_untracked() else {
+                    return;
+                };
+                swipe_gesture.set(None);
+                ctx.swipe_dragging.set(false);
+
+                let Some(touch) = ev.changed_touches().get(0) else {
+                    ctx.swipe_progress.set(0.0);
+                    return;
+                };
+                let dx = (touch.client_x() as f64) - sx;
+                let dy = (touch.client_y() as f64) - sy;
+                let progress = (-dx / vw).clamp(-1.0, 1.0);
+                ctx.swipe_progress.set(0.0);
+
+                if !locked && (dx.abs() < 60.0 || dx.abs() <= dy.abs() * 1.35) {
+                    return;
+                }
+                if dx.abs() < 56.0 && progress.abs() < 0.16 {
                     return;
                 }
                 let Some(idx) = current_mobile_tab_index(&ctx.path.get_untracked()) else {
@@ -276,6 +340,31 @@ pub fn WindHubApp() -> impl IntoView {
                 }
             };
 
+            let on_touch_cancel = move |_| {
+                swipe_gesture.set(None);
+                ctx.swipe_dragging.set(false);
+                ctx.swipe_progress.set(0.0);
+            };
+
+            let workspace_stage_style = move || {
+                let progress = ctx.swipe_progress.get();
+                let dragging = ctx.swipe_dragging.get();
+                if progress.abs() < 0.001 && !dragging {
+                    return "transform:translate3d(0,0,0);transition:transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;".to_string();
+                }
+                let shift_pct = -progress * 55.0;
+                let opacity = (1.0 - progress.abs() * 0.28).clamp(0.72, 1.0);
+                let transition = if dragging {
+                    "none"
+                } else {
+                    "transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease"
+                };
+                format!(
+                    "transform:translate3d({:.2}%,0,0);opacity:{:.3};transition:{};will-change:transform;",
+                    shift_pct, opacity, transition
+                )
+            };
+
             view! {
                 <div class="wh-shell">
                     <DesktopSidebar />
@@ -286,8 +375,11 @@ pub fn WindHubApp() -> impl IntoView {
                         <main
                             class="wh-workspace"
                             on:touchstart=on_touch_start
+                            on:touchmove=on_touch_move
                             on:touchend=on_touch_end
+                            on:touchcancel=on_touch_cancel
                         >
+                            <div class="wh-swipe-stage" style=workspace_stage_style>
                             {move || {
                                 let route = ctx.path.get();
                                 let dir = swipe_dir.get_untracked();
@@ -334,6 +426,7 @@ pub fn WindHubApp() -> impl IntoView {
                                     view! { <div class="wh-page-enter" data-swipe=dir><DashboardPage /></div> }.into_any()
                                 }
                             }}
+                            </div>
                         </main>
                         <MobileBottomDock />
                     </div>

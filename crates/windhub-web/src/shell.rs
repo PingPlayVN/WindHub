@@ -699,8 +699,39 @@ pub fn TopCommandBar() -> impl IntoView {
 pub fn MobileBottomDock() -> impl IntoView {
     let ctx = expect_context::<AppContext>();
 
+    let active_idx = move || {
+        let current = ctx.path.get();
+        PRIMARY_NAV
+            .iter()
+            .position(|item| is_route_active(item.path, &current))
+    };
+
+    let pill_style = move || {
+        if let Some(idx) = active_idx() {
+            let progress = ctx.swipe_progress.get();
+            let dragging = ctx.swipe_dragging.get();
+            let max_idx = (PRIMARY_NAV.len().saturating_sub(1)) as f64;
+            let pos = (idx as f64 + progress).clamp(-0.22, max_idx + 0.22);
+            let transition = if dragging {
+                "none"
+            } else {
+                "transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease"
+            };
+            format!(
+                "opacity:1;transform:translate3d({:.4}%,0,0);transition:{};",
+                pos * 100.0,
+                transition
+            )
+        } else {
+            "opacity:0;transform:translate3d(0,0,0);".to_string()
+        }
+    };
+
     view! {
         <nav class="wh-mobile-dock" aria-label="Điều hướng di động">
+            <div class="wh-mobile-dock-pill" style=pill_style aria-hidden="true">
+                <span class="wh-mobile-dock-pill-inner" />
+            </div>
             {PRIMARY_NAV
                 .iter()
                 .map(|item| {

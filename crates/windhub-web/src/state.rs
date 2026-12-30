@@ -69,6 +69,8 @@ pub struct AppContext {
     pub next_toast_id: RwSignal<u64>,
     pub recent_tools: RwSignal<Vec<RecentToolEntry>>,
     pub favorites: RwSignal<Vec<String>>,
+    pub swipe_progress: RwSignal<f64>,
+    pub swipe_dragging: RwSignal<bool>,
 }
 
 impl AppContext {
@@ -99,6 +101,8 @@ impl AppContext {
             next_toast_id: RwSignal::new(1),
             recent_tools: RwSignal::new(recents),
             favorites: RwSignal::new(favs),
+            swipe_progress: RwSignal::new(0.0),
+            swipe_dragging: RwSignal::new(false),
         }
     }
 
