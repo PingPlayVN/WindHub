@@ -183,11 +183,28 @@ pub fn WindHubApp() -> impl IntoView {
         }
     });
 
+    let swipe_gesture: RwSignal<Option<(f64, f64, f64, bool)>> = RwSignal::new(None);
+    let swipe_dir: RwSignal<&'static str> = RwSignal::new("");
+    let shell_mode = Memo::new(move |_| {
+        let p = ctx.path.get();
+        if p.starts_with("/entertainment/tai-xiu") || p == "/tai-xiu" || p == "/lottery" {
+            "tai-xiu"
+        } else if p.starts_with("/entertainment/windtank") || p == "/windtank-game" {
+            "windtank"
+        } else if p.starts_with("/entertainment/windbattleground")
+            || p == "/windbattleground-game"
+            || p == "/dau-truong-khac-nghiet"
+        {
+            "windbattleground"
+        } else {
+            "shell"
+        }
+    });
+
     view! {
         {move || {
-            let p = ctx.path.get();
-            // Full-screen Protected Entertainment Game Takeover (100% untouched original game stages!)
-            if p.starts_with("/entertainment/tai-xiu") || p == "/tai-xiu" || p == "/lottery" {
+            let mode = shell_mode.get();
+            if mode == "tai-xiu" {
                 return view! {
                     <IsolatedLegacyIsland
                         container_id="windhub-fullscreen-taixiu-slot"
@@ -197,7 +214,7 @@ pub fn WindHubApp() -> impl IntoView {
                 }
                 .into_any();
             }
-            if p.starts_with("/entertainment/windtank") || p == "/windtank-game" {
+            if mode == "windtank" {
                 return view! {
                     <IsolatedLegacyIsland
                         container_id="windhub-fullscreen-windtank-slot"
@@ -207,10 +224,7 @@ pub fn WindHubApp() -> impl IntoView {
                 }
                 .into_any();
             }
-            if p.starts_with("/entertainment/windbattleground")
-                || p == "/windbattleground-game"
-                || p == "/dau-truong-khac-nghiet"
-            {
+            if mode == "windbattleground" {
                 return view! {
                     <IsolatedLegacyIsland
                         container_id="windhub-fullscreen-windbattleground-slot"
@@ -222,10 +236,6 @@ pub fn WindHubApp() -> impl IntoView {
             }
 
             // Standard WindHub Playful Premium Application Shell (Leptos WASM)
-            // Store: (start_x, start_y, viewport_width, axis_locked_horizontal)
-            let swipe_gesture: RwSignal<Option<(f64, f64, f64, bool)>> = RwSignal::new(None);
-            let swipe_dir: RwSignal<&'static str> = RwSignal::new("");
-
             let on_touch_start = move |ev: web_sys::TouchEvent| {
                 if ev.touches().length() != 1 {
                     swipe_gesture.set(None);
@@ -274,8 +284,7 @@ pub fn WindHubApp() -> impl IntoView {
                 let dx = (touch.client_x() as f64) - sx;
                 let dy = (touch.client_y() as f64) - sy;
 
-                let mut is_locked = locked;
-                if !is_locked {
+                if !locked {
                     if dy.abs() > 14.0 && dy.abs() > dx.abs() {
                         // Người dùng đang cuộn dọc -> nhả swipe ngang
                         swipe_gesture.set(None);
@@ -284,7 +293,6 @@ pub fn WindHubApp() -> impl IntoView {
                         return;
                     }
                     if dx.abs() > 12.0 && dx.abs() > dy.abs() * 1.15 {
-                        is_locked = true;
                         swipe_gesture.set(Some((sx, sy, vw, true)));
                         ctx.swipe_dragging.set(true);
                     } else {
