@@ -52,6 +52,47 @@ fn current_mobile_tab_index(route: &str) -> Option<usize> {
     }
 }
 
+fn render_route_body(route: &str) -> AnyView {
+    if route == "/" {
+        view! { <DashboardPage /> }.into_any()
+    } else if route.starts_with("/tools") {
+        view! { <ToolsHubPage /> }.into_any()
+    } else if route.starts_with("/extensions") {
+        view! { <ExtensionsPage /> }.into_any()
+    } else if route.starts_with("/settings") {
+        view! { <SettingsPage /> }.into_any()
+    } else if route.starts_with("/admin") {
+        view! { <AdminManagementPage /> }.into_any()
+    } else if route.starts_with("/entertainment") {
+        // Protected Entertainment Hub mounted inside isolated boundary (untouched motion & styles)
+        view! {
+            <IsolatedLegacyIsland
+                container_id="windhub-entertainment-hub-slot"
+                route_key="entertainment"
+            />
+        }
+        .into_any()
+    } else if route.starts_with("/files") {
+        view! {
+            <IsolatedLegacyIsland
+                container_id="windhub-files-sdk-slot"
+                route_key="files"
+            />
+        }
+        .into_any()
+    } else if route.starts_with("/p2p") {
+        view! {
+            <IsolatedLegacyIsland
+                container_id="windhub-p2p-sdk-slot"
+                route_key="p2p"
+            />
+        }
+        .into_any()
+    } else {
+        view! { <DashboardPage /> }.into_any()
+    }
+}
+
 fn should_ignore_horizontal_swipe(ev: &web_sys::TouchEvent) -> bool {
     let Some(target) = ev.target() else {
         return false;
@@ -358,19 +399,59 @@ pub fn WindHubApp() -> impl IntoView {
                 let progress = ctx.swipe_progress.get();
                 let dragging = ctx.swipe_dragging.get();
                 if progress.abs() < 0.001 && !dragging {
-                    return "transform:translate3d(0,0,0);transition:transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;".to_string();
+                    return "transform:translate3d(0,0,0);transition:transform 260ms cubic-bezier(0.22, 1, 0.36, 1);".to_string();
                 }
-                let shift_pct = -progress * 55.0;
-                let opacity = (1.0 - progress.abs() * 0.28).clamp(0.72, 1.0);
+                let shift_pct = -progress * 100.0;
                 let transition = if dragging {
                     "none"
                 } else {
-                    "transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease"
+                    "transform 260ms cubic-bezier(0.22, 1, 0.36, 1)"
                 };
                 format!(
-                    "transform:translate3d({:.2}%,0,0);opacity:{:.3};transition:{};will-change:transform;",
-                    shift_pct, opacity, transition
+                    "transform:translate3d({:.2}%,0,0);transition:{};will-change:transform;",
+                    shift_pct, transition
                 )
+            };
+
+            let adjacent_swipe_pane = move || {
+                let progress = ctx.swipe_progress.get();
+                if progress.abs() <= 0.015 {
+                    return None;
+                }
+                let route = ctx.path.get();
+                let idx = current_mobile_tab_index(&route)?;
+                let target_idx = if progress > 0.0 {
+                    if idx + 1 < MOBILE_TAB_ROUTES.len() {
+                        idx + 1
+                    } else {
+                        return None;
+                    }
+                } else if idx > 0 {
+                    idx - 1
+                } else {
+                    return None;
+                };
+                let target_route = MOBILE_TAB_ROUTES[target_idx];
+                let dragging = ctx.swipe_dragging.get();
+                let shift_pct = if progress > 0.0 {
+                    (1.0 - progress) * 100.0
+                } else {
+                    (-1.0 - progress) * 100.0
+                };
+                let transition = if dragging {
+                    "none"
+                } else {
+                    "transform 260ms cubic-bezier(0.22, 1, 0.36, 1)"
+                };
+                let style = format!(
+                    "transform:translate3d({:.2}%,0,0);transition:{};will-change:transform;",
+                    shift_pct, transition
+                );
+                Some(view! {
+                    <div class="wh-swipe-pane-adjacent" style=style aria-hidden="true">
+                        {render_route_body(target_route)}
+                    </div>
+                })
             };
 
             view! {
@@ -387,53 +468,19 @@ pub fn WindHubApp() -> impl IntoView {
                             on:touchend=on_touch_end
                             on:touchcancel=on_touch_cancel
                         >
-                            <div class="wh-swipe-stage" style=workspace_stage_style>
-                            {move || {
-                                let route = ctx.path.get();
-                                let dir = swipe_dir.get_untracked();
-                                if route == "/" {
-                                    view! { <div class="wh-page-enter" data-swipe=dir><DashboardPage /></div> }.into_any()
-                                } else if route.starts_with("/tools") {
-                                    view! { <div class="wh-page-enter" data-swipe=dir><ToolsHubPage /></div> }.into_any()
-                                } else if route.starts_with("/extensions") {
-                                    view! { <div class="wh-page-enter" data-swipe=dir><ExtensionsPage /></div> }.into_any()
-                                } else if route.starts_with("/settings") {
-                                    view! { <div class="wh-page-enter" data-swipe=dir><SettingsPage /></div> }.into_any()
-                                } else if route.starts_with("/admin") {
-                                    view! { <div class="wh-page-enter" data-swipe=dir><AdminManagementPage /></div> }.into_any()
-                                } else if route.starts_with("/entertainment") {
-                                    // Protected Entertainment Hub mounted inside isolated boundary (untouched motion & styles)
-                                    view! {
-                                        <IsolatedLegacyIsland
-                                            container_id="windhub-entertainment-hub-slot"
-                                            route_key="entertainment"
-                                        />
+                            <div class="wh-swipe-viewport">
+                                <div class="wh-swipe-stage" style=workspace_stage_style>
+                                {move || {
+                                    let route = ctx.path.get();
+                                    let dir = swipe_dir.get_untracked();
+                                    if route.starts_with("/entertainment") {
+                                        render_route_body(&route)
+                                    } else {
+                                        view! { <div class="wh-page-enter" data-swipe=dir>{render_route_body(&route)}</div> }.into_any()
                                     }
-                                    .into_any()
-                                } else if route.starts_with("/files") {
-                                    view! {
-                                        <div class="wh-page-enter" data-swipe=dir>
-                                            <IsolatedLegacyIsland
-                                                container_id="windhub-files-sdk-slot"
-                                                route_key="files"
-                                            />
-                                        </div>
-                                    }
-                                    .into_any()
-                                } else if route.starts_with("/p2p") {
-                                    view! {
-                                        <div class="wh-page-enter" data-swipe=dir>
-                                            <IsolatedLegacyIsland
-                                                container_id="windhub-p2p-sdk-slot"
-                                                route_key="p2p"
-                                            />
-                                        </div>
-                                    }
-                                    .into_any()
-                                } else {
-                                    view! { <div class="wh-page-enter" data-swipe=dir><DashboardPage /></div> }.into_any()
-                                }
-                            }}
+                                }}
+                                </div>
+                                {adjacent_swipe_pane}
                             </div>
                         </main>
                         <MobileBottomDock />

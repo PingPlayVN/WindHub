@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { syncLiquidGlassEngine } from '@/utils/liquidGlassEngine';
 
 const STORAGE_KEY = 'windhub-appearance-v2';
 const LEGACY_THEME_KEY = 'windhub-theme';
@@ -88,6 +89,7 @@ export function applyAppearance({ theme, liquidGlass = false, motionLevel = 'ful
   root.dataset.glass = liquidGlass ? 'true' : 'false';
   root.dataset.motion = motionLevel || 'full';
   root.style.colorScheme = isDark ? 'dark' : 'light';
+  syncLiquidGlassEngine(Boolean(liquidGlass));
 
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) {
