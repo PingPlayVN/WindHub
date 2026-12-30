@@ -1140,6 +1140,14 @@ html[data-theme='light'] .wh-switch.is-checked .wh-switch-thumb {
   z-index: 50;
 }
 
+.wh-card > *:has(.wh-dropdown[data-open='true']),
+.wh-surface-elevated > *:has(.wh-dropdown[data-open='true']),
+.wh-inline-workspace-bar > *:has(.wh-dropdown[data-open='true']),
+.wh-dialog > *:has(.wh-dropdown[data-open='true']) {
+  position: relative;
+  z-index: 60 !important;
+}
+
 .wh-dropdown-trigger {
   display: flex;
   align-items: center;
