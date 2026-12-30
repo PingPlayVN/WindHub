@@ -931,7 +931,7 @@ pub fn UserProfileControlModal() -> impl IntoView {
                                                     data-active=move || if ctx.theme.get().theme_mode == m { "true" } else { "false" }
                                                     on:click=move |_| {
                                                         let cur = ctx.theme.get_untracked();
-                                                        ctx.theme.set(set_theme_settings(m, cur.liquid_glass, &cur.motion_level));
+                                                        ctx.theme.set(set_theme_settings(m, cur.liquid_glass, &cur.motion_level, cur.mobile_swipe));
                                                     }
                                                 >
                                                     {lbl}
@@ -953,7 +953,25 @@ pub fn UserProfileControlModal() -> impl IntoView {
                                     data-checked=move || if ctx.theme.get().liquid_glass { "true" } else { "false" }
                                     on:click=move |_| {
                                         let cur = ctx.theme.get_untracked();
-                                        ctx.theme.set(set_theme_settings(&cur.theme_mode, !cur.liquid_glass, &cur.motion_level));
+                                        ctx.theme.set(set_theme_settings(&cur.theme_mode, !cur.liquid_glass, &cur.motion_level, cur.mobile_swipe));
+                                    }
+                                >
+                                    <span class="wh-switch-thumb" />
+                                </button>
+                            </div>
+
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                                <span style="font-size:12.5px;font-weight:700;">"Vuốt chuyển tab (Mobile)"</span>
+                                <button
+                                    type="button"
+                                    role="switch"
+                                    class=move || if ctx.theme.get().mobile_swipe { "wh-switch is-checked" } else { "wh-switch" }
+                                    aria-label="Vuốt chuyển tab Mobile"
+                                    aria-checked=move || if ctx.theme.get().mobile_swipe { "true" } else { "false" }
+                                    data-checked=move || if ctx.theme.get().mobile_swipe { "true" } else { "false" }
+                                    on:click=move |_| {
+                                        let cur = ctx.theme.get_untracked();
+                                        ctx.theme.set(set_theme_settings(&cur.theme_mode, cur.liquid_glass, &cur.motion_level, !cur.mobile_swipe));
                                     }
                                 >
                                     <span class="wh-switch-thumb" />
@@ -974,7 +992,7 @@ pub fn UserProfileControlModal() -> impl IntoView {
                                                     data-active=move || if ctx.theme.get().motion_level == lvl { "true" } else { "false" }
                                                     on:click=move |_| {
                                                         let cur = ctx.theme.get_untracked();
-                                                        ctx.theme.set(set_theme_settings(&cur.theme_mode, cur.liquid_glass, lvl));
+                                                        ctx.theme.set(set_theme_settings(&cur.theme_mode, cur.liquid_glass, lvl, cur.mobile_swipe));
                                                     }
                                                 >
                                                     {lbl}

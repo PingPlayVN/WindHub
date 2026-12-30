@@ -131,7 +131,12 @@ impl AppContext {
         } else {
             "dark"
         };
-        let updated = set_theme_settings(next_mode, cur.liquid_glass, &cur.motion_level);
+        let updated = set_theme_settings(
+            next_mode,
+            cur.liquid_glass,
+            &cur.motion_level,
+            cur.mobile_swipe,
+        );
         self.theme.set(updated);
     }
 

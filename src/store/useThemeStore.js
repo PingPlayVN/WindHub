@@ -22,6 +22,7 @@ function loadStoredAppearance() {
     themeMode: 'dark', // 'light' | 'dark' | 'system'
     liquidGlass: false, // Default: Modern OS UI with Liquid Glass OFF
     motionLevel: 'full', // 'full' | 'subtle' | 'reduced'
+    mobileSwipe: true, // Default: iOS-like horizontal tab swipe on mobile
   };
 
   if (typeof window === 'undefined') {
@@ -39,11 +40,13 @@ function loadStoredAppearance() {
       const motionLevel = ['full', 'subtle', 'reduced'].includes(parsed?.motionLevel)
         ? parsed.motionLevel
         : defaults.motionLevel;
+      const mobileSwipe = parsed?.mobileSwipe !== false;
       return {
         themeMode,
         theme: resolveEffectiveTheme(themeMode),
         liquidGlass,
         motionLevel,
+        mobileSwipe,
       };
     }
 
@@ -71,6 +74,7 @@ function persistAppearance(nextState) {
         themeMode: nextState.themeMode,
         liquidGlass: Boolean(nextState.liquidGlass),
         motionLevel: nextState.motionLevel,
+        mobileSwipe: nextState.mobileSwipe !== false,
       })
     );
     window.localStorage.setItem(LEGACY_THEME_KEY, nextState.theme);
@@ -79,7 +83,7 @@ function persistAppearance(nextState) {
   }
 }
 
-export function applyAppearance({ theme, liquidGlass = false, motionLevel = 'full' }) {
+export function applyAppearance({ theme, liquidGlass = false, motionLevel = 'full', mobileSwipe = true }) {
   if (typeof document === 'undefined') return;
   const isDark = theme === 'dark';
   const root = document.documentElement;
@@ -88,6 +92,7 @@ export function applyAppearance({ theme, liquidGlass = false, motionLevel = 'ful
   root.dataset.theme = isDark ? 'dark' : 'light';
   root.dataset.glass = liquidGlass ? 'true' : 'false';
   root.dataset.motion = motionLevel || 'full';
+  root.dataset.mobileSwipe = mobileSwipe !== false ? 'true' : 'false';
   root.style.colorScheme = isDark ? 'dark' : 'light';
   syncLiquidGlassEngine(Boolean(liquidGlass));
 
@@ -113,6 +118,7 @@ export const useThemeStore = create((set, get) => ({
   theme: initial.theme,
   liquidGlass: initial.liquidGlass,
   motionLevel: initial.motionLevel,
+  mobileSwipe: initial.mobileSwipe !== false,
 
   setThemeMode: (themeMode) => {
     const validMode = ['light', 'dark', 'system'].includes(themeMode) ? themeMode : 'dark';
@@ -122,6 +128,7 @@ export const useThemeStore = create((set, get) => ({
       theme,
       liquidGlass: get().liquidGlass,
       motionLevel: get().motionLevel,
+      mobileSwipe: get().mobileSwipe !== false,
     };
     persistAppearance(next);
     applyAppearance(next);
@@ -141,6 +148,7 @@ export const useThemeStore = create((set, get) => ({
       theme: get().theme,
       liquidGlass,
       motionLevel: get().motionLevel,
+      mobileSwipe: get().mobileSwipe !== false,
     };
     persistAppearance(next);
     applyAppearance(next);
@@ -158,10 +166,29 @@ export const useThemeStore = create((set, get) => ({
       theme: get().theme,
       liquidGlass: get().liquidGlass,
       motionLevel,
+      mobileSwipe: get().mobileSwipe !== false,
     };
     persistAppearance(next);
     applyAppearance(next);
     set({ motionLevel });
+  },
+
+  setMobileSwipe: (enabled) => {
+    const mobileSwipe = Boolean(enabled);
+    const next = {
+      themeMode: get().themeMode,
+      theme: get().theme,
+      liquidGlass: get().liquidGlass,
+      motionLevel: get().motionLevel,
+      mobileSwipe,
+    };
+    persistAppearance(next);
+    applyAppearance(next);
+    set({ mobileSwipe });
+  },
+
+  toggleMobileSwipe: () => {
+    get().setMobileSwipe(!(get().mobileSwipe !== false));
   },
 
   resetAppearance: () => {
@@ -170,6 +197,7 @@ export const useThemeStore = create((set, get) => ({
       theme: 'dark',
       liquidGlass: false,
       motionLevel: 'full',
+      mobileSwipe: true,
     };
     persistAppearance(next);
     applyAppearance(next);

@@ -52,10 +52,6 @@ fn current_mobile_tab_index(route: &str) -> Option<usize> {
     }
 }
 
-fn is_light_leptos_tab(route: &str) -> bool {
-    route == "/" || route.starts_with("/tools") || route.starts_with("/extensions")
-}
-
 fn route_prefetch_key(route: &str) -> Option<&'static str> {
     if route.starts_with("/files") {
         Some("files")
@@ -363,6 +359,7 @@ pub fn WindHubApp() -> impl IntoView {
                     .and_then(|v| v.as_f64())
                     .unwrap_or(1024.0);
                 if vw > 960.0
+                    || !ctx.theme.get_untracked().mobile_swipe
                     || ctx.mobile_drawer_open.get_untracked()
                     || ctx.cmd_open.get_untracked()
                     || ctx.profile_modal_open.get_untracked()
@@ -469,24 +466,6 @@ pub fn WindHubApp() -> impl IntoView {
                 ctx.swipe_progress.set(0.0);
             };
 
-            let workspace_stage_style = move || {
-                let progress = ctx.swipe_progress.get();
-                let dragging = ctx.swipe_dragging.get();
-                if progress.abs() < 0.001 && !dragging {
-                    return "transform:translate3d(0,0,0);transition:transform 260ms cubic-bezier(0.22, 1, 0.36, 1);".to_string();
-                }
-                let shift_pct = -progress * 100.0;
-                let transition = if dragging {
-                    "none"
-                } else {
-                    "transform 260ms cubic-bezier(0.22, 1, 0.36, 1)"
-                };
-                format!(
-                    "transform:translate3d({:.2}%,0,0);transition:{};will-change:transform;",
-                    shift_pct, transition
-                )
-            };
-
             let is_mobile_viewport = || {
                 web_sys::window()
                     .and_then(|w| w.inner_width().ok())
@@ -496,7 +475,9 @@ pub fn WindHubApp() -> impl IntoView {
             };
 
             let mobile_pager_active = Memo::new(move |_| {
-                is_mobile_viewport() && current_mobile_tab_index(&ctx.path.get()).is_some()
+                is_mobile_viewport()
+                    && ctx.theme.get().mobile_swipe
+                    && current_mobile_tab_index(&ctx.path.get()).is_some()
             });
 
             let render_keepalive_slot = move |slot_idx: usize| {

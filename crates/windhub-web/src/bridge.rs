@@ -37,7 +37,12 @@ extern "C" {
     fn js_get_theme_snapshot_json() -> String;
 
     #[wasm_bindgen(js_namespace = ["window", "__WINDHUB_BRIDGE__"], js_name = updateThemeSettings)]
-    fn js_update_theme_settings(theme_mode: &str, liquid_glass: bool, motion_level: &str) -> String;
+    fn js_update_theme_settings(
+        theme_mode: &str,
+        liquid_glass: bool,
+        motion_level: &str,
+        mobile_swipe: bool,
+    ) -> String;
 
     #[wasm_bindgen(js_namespace = ["window", "__WINDHUB_BRIDGE__"], js_name = signInWithGooglePopup, catch)]
     fn js_sign_in_google() -> Result<js_sys::Promise, JsValue>;
@@ -139,6 +144,10 @@ pub struct AuthSnapshot {
     pub wallet_balance: i64,
 }
 
+fn default_mobile_swipe() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(default, rename_all = "camelCase")]
 pub struct ThemeSnapshot {
@@ -146,6 +155,8 @@ pub struct ThemeSnapshot {
     pub resolved_theme: String,
     pub liquid_glass: bool,
     pub motion_level: String,
+    #[serde(default = "default_mobile_swipe")]
+    pub mobile_swipe: bool,
 }
 
 impl Default for ThemeSnapshot {
@@ -155,6 +166,7 @@ impl Default for ThemeSnapshot {
             resolved_theme: "dark".to_string(),
             liquid_glass: false,
             motion_level: "full".to_string(),
+            mobile_swipe: true,
         }
     }
 }
@@ -257,13 +269,18 @@ pub fn read_theme_snapshot() -> ThemeSnapshot {
     serde_json::from_str(&js_get_theme_snapshot_json()).unwrap_or_default()
 }
 
-pub fn set_theme_settings(mode: &str, glass: bool, motion: &str) -> ThemeSnapshot {
-    let raw = js_update_theme_settings(mode, glass, motion);
+pub fn set_theme_settings(
+    mode: &str,
+    glass: bool,
+    motion: &str,
+    mobile_swipe: bool,
+) -> ThemeSnapshot {
+    let raw = js_update_theme_settings(mode, glass, motion, mobile_swipe);
     serde_json::from_str(&raw).unwrap_or_default()
 }
 
 pub fn reset_appearance_settings() -> ThemeSnapshot {
-    let raw = js_update_theme_settings("reset", false, "full");
+    let raw = js_update_theme_settings("reset", false, "full", true);
     serde_json::from_str(&raw).unwrap_or_default()
 }
 

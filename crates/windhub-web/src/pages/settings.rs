@@ -34,20 +34,36 @@ pub fn SettingsPage() -> impl IntoView {
 
     let apply_mode = move |mode: &'static str| {
         let cur = ctx.theme.get_untracked();
-        let next = set_theme_settings(mode, cur.liquid_glass, &cur.motion_level);
+        let next = set_theme_settings(mode, cur.liquid_glass, &cur.motion_level, cur.mobile_swipe);
         ctx.theme.set(next);
         ctx.toast("success", format!("Đã chuyển chế độ giao diện: {}", mode));
     };
 
     let toggle_glass = move |_| {
         let cur = ctx.theme.get_untracked();
-        let next = set_theme_settings(&cur.theme_mode, !cur.liquid_glass, &cur.motion_level);
+        let next = set_theme_settings(
+            &cur.theme_mode,
+            !cur.liquid_glass,
+            &cur.motion_level,
+            cur.mobile_swipe,
+        );
         ctx.theme.set(next);
     };
 
     let set_motion = move |level: &'static str| {
         let cur = ctx.theme.get_untracked();
-        let next = set_theme_settings(&cur.theme_mode, cur.liquid_glass, level);
+        let next = set_theme_settings(&cur.theme_mode, cur.liquid_glass, level, cur.mobile_swipe);
+        ctx.theme.set(next);
+    };
+
+    let toggle_mobile_swipe = move |_| {
+        let cur = ctx.theme.get_untracked();
+        let next = set_theme_settings(
+            &cur.theme_mode,
+            cur.liquid_glass,
+            &cur.motion_level,
+            !cur.mobile_swipe,
+        );
         ctx.theme.set(next);
     };
 
@@ -172,6 +188,26 @@ pub fn SettingsPage() -> impl IntoView {
                         aria-checked=move || if ctx.theme.get().liquid_glass { "true" } else { "false" }
                         data-checked=move || if ctx.theme.get().liquid_glass { "true" } else { "false" }
                         on:click=toggle_glass
+                    >
+                        <span class="wh-switch-thumb" />
+                    </button>
+                </div>
+
+                <div class="wh-surface-inset" style="padding:14px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
+                    <div>
+                        <div style="font-weight:800;font-size:13.5px;">"Vuốt ngang chuyển tab (Mobile)"</div>
+                        <div style="font-size:12px;color:var(--wh-text-secondary);">
+                            "Vuốt trái/phải trên điện thoại để kéo chuyển nhanh giữa các tab chính."
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        role="switch"
+                        class=move || if ctx.theme.get().mobile_swipe { "wh-switch is-checked" } else { "wh-switch" }
+                        aria-label="Vuốt ngang chuyển tab trên mobile"
+                        aria-checked=move || if ctx.theme.get().mobile_swipe { "true" } else { "false" }
+                        data-checked=move || if ctx.theme.get().mobile_swipe { "true" } else { "false" }
+                        on:click=toggle_mobile_swipe
                     >
                         <span class="wh-switch-thumb" />
                     </button>

@@ -351,10 +351,11 @@ export function getThemeSnapshotJson() {
     resolvedTheme: s.theme || 'dark',
     liquidGlass: Boolean(s.liquidGlass),
     motionLevel: s.motionLevel || 'full',
+    mobileSwipe: s.mobileSwipe !== false,
   });
 }
 
-export function updateThemeSettings(themeMode, liquidGlass, motionLevel) {
+export function updateThemeSettings(themeMode, liquidGlass, motionLevel, mobileSwipe) {
   const store = useThemeStore.getState();
   if (themeMode === 'reset' && typeof store.resetAppearance === 'function') {
     store.resetAppearance();
@@ -373,11 +374,15 @@ export function updateThemeSettings(themeMode, liquidGlass, motionLevel) {
       motionLevel === 'standard' ? 'full' : motionLevel;
     store.setMotionLevel(normalizedMotion);
   }
+  if (typeof mobileSwipe === 'boolean' && store.setMobileSwipe) {
+    store.setMobileSwipe(mobileSwipe);
+  }
   const latest = useThemeStore.getState();
   applyAppearance({
     theme: latest.theme,
     liquidGlass: latest.liquidGlass,
     motionLevel: latest.motionLevel,
+    mobileSwipe: latest.mobileSwipe !== false,
   });
   return getThemeSnapshotJson();
 }
