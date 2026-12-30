@@ -753,6 +753,15 @@ test('TextTransfer validates outgoing and incoming messages and ICE_SERVERS has 
 
   textTransfer.receive(JSON.stringify({ type: 'TEXT', id: 'bad', timestamp: 'NaN', text: 123 }));
   assert.equal(errors.length, 1);
+
+  const imgUrl = 'data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=';
+  const imgMsg = textTransfer.sendImage(imgUrl, 'shot.webp');
+  assert.equal(imgMsg.kind, 'image');
+  textTransfer.receive(JSON.stringify(imgMsg));
+  assert.equal(received.length, 2);
+  assert.equal(received[1].imageDataUrl, imgUrl);
+
+  assert.throws(() => textTransfer.sendImage('javascript:alert(1)'), /không hợp lệ/);
 });
 
 test('offline QR SVG generator produces valid finder patterns and SVG data URL', () => {

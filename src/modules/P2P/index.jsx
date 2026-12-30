@@ -6,10 +6,12 @@ import {
   Copy,
   Download,
   Edit3,
+  ExternalLink,
   Eye,
   FileUp,
   FolderUp,
   Globe,
+  Image as ImageIcon,
   Laptop,
   Lock,
   MessageSquare,
@@ -152,6 +154,89 @@ function isTextPreviewable(fileName = '', mimeType = '') {
   if (String(mimeType).startsWith('text/') || mimeType === 'application/json') return true;
   const ext = String(fileName).split('.').pop()?.toLowerCase() || '';
   return TEXT_PREVIEW_EXTS.has(ext);
+}
+
+const URL_TOKEN_RE = /(https?:\/\/[^\s<>"']+)/gi;
+
+function extractSafeUrls(raw = '') {
+  const matches = String(raw || '').match(URL_TOKEN_RE) || [];
+  const urls = [];
+  for (const rawMatch of matches) {
+    const cleaned = rawMatch.replace(/[.,;:!?)]+$/, '');
+    try {
+      const parsed = new URL(cleaned);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        urls.push(parsed.href);
+      }
+    } catch {
+      // ignore invalid URLs
+    }
+  }
+  return [...new Set(urls)];
+}
+
+function renderTextWithLinks(raw = '') {
+  const text = String(raw || '');
+  if (!text) return null;
+  const parts = text.split(URL_TOKEN_RE);
+  return parts.map((part, idx) => {
+    if (!part) return null;
+    if (/^https?:\/\//i.test(part)) {
+      const trailing = part.match(/[.,;:!?)]+$/)?.[0] || '';
+      const candidate = trailing ? part.slice(0, -trailing.length) : part;
+      try {
+        const parsed = new URL(candidate);
+        if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+          return (
+            <span key={idx}>
+              <a
+                href={parsed.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline decoration-[var(--os-accent)] underline-offset-2 font-semibold text-[var(--os-accent)] hover:opacity-85 break-all"
+              >
+                {candidate}
+              </a>
+              {trailing}
+            </span>
+          );
+        }
+      } catch {
+        // fallback to plain text
+      }
+    }
+    return <span key={idx}>{part}</span>;
+  });
+}
+
+async function fileToQuickImageDataUrl(file) {
+  if (file.size <= 650 * 1024 && /^image\/(png|jpeg|webp|gif)$/i.test(file.type || '')) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('Không đọc được ảnh từ clipboard.'));
+      reader.readAsDataURL(file);
+    });
+  }
+  const bitmap = await createImageBitmap(file);
+  try {
+    const maxDim = 1600;
+    const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+    const w = Math.max(1, Math.round(bitmap.width * scale));
+    const h = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(bitmap, 0, 0, w, h);
+    let dataUrl = canvas.toDataURL('image/webp', 0.85);
+    if (dataUrl.length > 900 * 1024) {
+      dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+    }
+    return dataUrl;
+  } finally {
+    bitmap.close();
+  }
 }
 
 async function readDirectoryEntryFiles(entry, prefix = '') {
@@ -820,6 +905,17 @@ export default function P2P() {
       }
       if (files.length > 0) {
         event.preventDefault();
+        const imageFiles = files.filter((f) => String(f.type || '').startsWith('image/'));
+        if (activeTab === 'text' && imageFiles.length > 0 && sessionRef.current?.textTransfer) {
+          Promise.all(
+            imageFiles.map(async (imgFile) => {
+              const dataUrl = await fileToQuickImageDataUrl(imgFile);
+              const sent = sessionRef.current.textTransfer.sendImage(dataUrl, imgFile.name);
+              setMessages((current) => [...current, { ...sent, direction: 'sent' }]);
+            }),
+          ).catch((err) => setError(err.message || 'Không thể gửi ảnh clipboard.'));
+          return;
+        }
         setFileQueue((prev) => [
           ...prev,
           ...files.map((file) => ({ id: crypto.randomUUID(), file, status: 'pending' })),
@@ -829,7 +925,7 @@ export default function P2P() {
     };
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
-  }, [status]);
+  }, [status, activeTab]);
 
   // Ghi nhớ peer gần nhất trong phòng riêng để hỗ trợ kết nối lại 1 chạm khi rớt mạng/chuyển Wi-Fi
   useEffect(() => {
@@ -1009,6 +1105,34 @@ export default function P2P() {
       setText('');
     } catch (sendError) {
       setError(sendError.message);
+    }
+  };
+
+  const handlePasteClipboardImage = async () => {
+    setError('');
+    try {
+      if (!navigator.clipboard?.read) {
+        setError('Trình duyệt không hỗ trợ đọc ảnh trực tiếp. Hãy nhấn Ctrl+V (hoặc dán) vào ô nhập.');
+        return;
+      }
+      const items = await navigator.clipboard.read();
+      let sentAny = false;
+      for (const item of items) {
+        const imgType = item.types.find((t) => t.startsWith('image/'));
+        if (!imgType) continue;
+        const blob = await item.getType(imgType);
+        const ext = imgType.split('/')[1] || 'png';
+        const file = new File([blob], `clipboard-${Date.now()}.${ext}`, { type: imgType });
+        const dataUrl = await fileToQuickImageDataUrl(file);
+        const sent = sessionRef.current.textTransfer.sendImage(dataUrl, file.name);
+        setMessages((current) => [...current, { ...sent, direction: 'sent' }]);
+        sentAny = true;
+      }
+      if (!sentAny) {
+        setError('Clipboard hiện không có ảnh nào.');
+      }
+    } catch (err) {
+      setError(err.message || 'Không thể đọc ảnh từ clipboard.');
     }
   };
 
@@ -1675,6 +1799,8 @@ export default function P2P() {
                 {messages.length > 0 ? (
                   messages.map((message) => {
                     const isSent = message.direction === 'sent';
+                    const isImage = message.kind === 'image' && message.imageDataUrl;
+                    const links = !isImage ? extractSafeUrls(message.text) : [];
                     return (
                       <article
                         key={message.id}
@@ -1684,20 +1810,66 @@ export default function P2P() {
                             : 'border-[var(--os-border)] bg-[var(--os-surface-1)] text-[var(--os-text-primary)] shadow-[var(--os-shadow-sm)]'
                         }`}
                       >
-                        <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
-                          {message.text}
-                        </p>
-                        <div className="mt-2 flex items-center justify-between gap-3 text-[11px] text-[var(--os-text-muted)]">
-                          <button
-                            type="button"
-                            onClick={() => handleCopyMessage(message)}
-                            aria-label={copiedMessageId === message.id ? 'Đã sao chép văn bản' : 'Sao chép văn bản'}
-                            title={copiedMessageId === message.id ? 'Đã sao chép' : 'Sao chép văn bản'}
-                            className="os-focus-ring inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-[var(--os-text-secondary)] hover:bg-[var(--os-surface-hover)] hover:text-[var(--os-text-primary)] transition-colors"
-                          >
-                            {copiedMessageId === message.id ? <Check size={12} /> : <Copy size={12} />}
-                            <span>{copiedMessageId === message.id ? 'Đã sao chép' : 'Sao chép'}</span>
-                          </button>
+                        {isImage ? (
+                          <div className="space-y-2">
+                            <a
+                              href={message.imageDataUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="block overflow-hidden rounded-[var(--radius-md)] border border-[var(--os-border)] bg-black/40"
+                            >
+                              <img
+                                src={message.imageDataUrl}
+                                alt={message.fileName || 'Ảnh clipboard'}
+                                className="max-h-72 w-auto rounded object-contain"
+                              />
+                            </a>
+                            {message.text && (
+                              <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
+                                {renderTextWithLinks(message.text)}
+                              </p>
+                            )}
+                          </div>
+                        ) : (
+                          <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">
+                            {renderTextWithLinks(message.text)}
+                          </p>
+                        )}
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--os-text-muted)]">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {isImage ? (
+                              <a
+                                href={message.imageDataUrl}
+                                download={message.fileName || 'clipboard-image.webp'}
+                                className="os-focus-ring inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-[var(--os-text-secondary)] hover:bg-[var(--os-surface-hover)] hover:text-[var(--os-text-primary)] transition-colors"
+                              >
+                                <Download size={12} />
+                                <span>Tải ảnh</span>
+                              </a>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => handleCopyMessage(message)}
+                                aria-label={copiedMessageId === message.id ? 'Đã sao chép văn bản' : 'Sao chép văn bản'}
+                                title={copiedMessageId === message.id ? 'Đã sao chép' : 'Sao chép văn bản'}
+                                className="os-focus-ring inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-[var(--os-text-secondary)] hover:bg-[var(--os-surface-hover)] hover:text-[var(--os-text-primary)] transition-colors"
+                              >
+                                {copiedMessageId === message.id ? <Check size={12} /> : <Copy size={12} />}
+                                <span>{copiedMessageId === message.id ? 'Đã sao chép' : 'Sao chép'}</span>
+                              </button>
+                            )}
+                            {links.length > 0 && (
+                              <a
+                                href={links[0]}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="os-focus-ring inline-flex items-center gap-1 rounded-md border border-[var(--os-accent-border)] bg-[var(--os-accent-soft)] px-2 py-0.5 font-semibold text-[var(--os-accent)] hover:opacity-85 transition-opacity"
+                              >
+                                <ExternalLink size={11} />
+                                <span>Mở link</span>
+                              </a>
+                            )}
+                          </div>
                           <span className="font-mono">
                             {isSent ? 'Đã gửi' : 'Đã nhận'} · {formatTime(message.timestamp)}
                           </span>
@@ -1707,7 +1879,7 @@ export default function P2P() {
                   })
                 ) : (
                   <div className="flex h-44 items-center justify-center text-center text-sm text-[var(--os-text-muted)]">
-                    Chưa có tin nhắn nào trong phiên này. Hãy gửi đoạn văn bản hoặc liên kết đầu tiên!
+                    Chưa có tin nhắn nào trong phiên này. Hãy gửi đoạn văn bản, liên kết hoặc dán ảnh (Ctrl+V)!
                   </div>
                 )}
               </div>
@@ -1716,7 +1888,7 @@ export default function P2P() {
                 <textarea
                   value={text}
                   onChange={(event) => setText(event.target.value)}
-                  placeholder="Dán đoạn mã, liên kết hoặc lời nhắn…"
+                  placeholder="Dán đoạn mã, liên kết (mở trực tiếp), lời nhắn hoặc ảnh clipboard (Ctrl+V)…"
                   rows={3}
                   className="os-focus-ring w-full resize-y rounded-[var(--radius-md)] border border-[var(--os-border)] bg-[var(--os-surface-2)] p-3.5 text-sm text-[var(--os-text-primary)] placeholder:text-[var(--os-text-muted)] focus:border-[var(--os-accent)]"
                 />
@@ -1724,15 +1896,26 @@ export default function P2P() {
                   <span className="font-mono text-xs text-[var(--os-text-muted)]">
                     {formatBytes(new TextEncoder().encode(text).byteLength)} / {formatBytes(MAX_TEXT_SIZE)}
                   </span>
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    size="sm"
-                    disabled={!text.trim()}
-                    iconLeft={<Send size={15} />}
-                  >
-                    Gửi tin nhắn
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      iconLeft={<ImageIcon size={15} />}
+                      onClick={handlePasteClipboardImage}
+                    >
+                      Dán ảnh
+                    </Button>
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      size="sm"
+                      disabled={!text.trim()}
+                      iconLeft={<Send size={15} />}
+                    >
+                      Gửi tin nhắn
+                    </Button>
+                  </div>
                 </div>
               </form>
             </Card>
