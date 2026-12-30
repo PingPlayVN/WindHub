@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Activity,
+  Archive,
   Check,
   Copy,
   Download,
   Edit3,
   Eye,
   FileUp,
+  FolderUp,
   Globe,
   Laptop,
   Lock,
@@ -30,6 +32,8 @@ import SignalingClient from './pairing/SignalingClient.js';
 import TextTransfer from './transfers/TextTransfer.js';
 import FileTransfer from './transfers/FileTransfer.js';
 import { MAX_FILE_SIZE, MAX_TEXT_SIZE } from './transfers/protocol.js';
+import { generateQrSvgDataUrl } from './utils/qrSvg.js';
+import { buildStoreZipFile } from './utils/zipStore.js';
 
 const connectionLabels = {
   idle: 'Sẵn sàng ghép nối',
@@ -140,10 +144,51 @@ function getInitialRoomCode() {
   }
 }
 
+const TEXT_PREVIEW_EXTS = new Set([
+  'txt', 'json', 'csv', 'log', 'md', 'js', 'jsx', 'ts', 'tsx', 'rs', 'py', 'html', 'css', 'xml', 'svg', 'yaml', 'yml', 'toml', 'sql',
+]);
+
+function isTextPreviewable(fileName = '', mimeType = '') {
+  if (String(mimeType).startsWith('text/') || mimeType === 'application/json') return true;
+  const ext = String(fileName).split('.').pop()?.toLowerCase() || '';
+  return TEXT_PREVIEW_EXTS.has(ext);
+}
+
+async function readDirectoryEntryFiles(entry, prefix = '') {
+  if (!entry) return [];
+  if (entry.isFile) {
+    return new Promise((resolve) => {
+      entry.file(
+        (file) => resolve([{ file, relativePath: prefix ? `${prefix}/${file.name}` : file.name }]),
+        () => resolve([]),
+      );
+    });
+  }
+  if (entry.isDirectory) {
+    const reader = entry.createReader();
+    const allEntries = [];
+    const readBatch = () => new Promise((resolve) => {
+      reader.readEntries((batch) => resolve(batch || []), () => resolve([]));
+    });
+    let batch = await readBatch();
+    while (batch.length > 0) {
+      allEntries.push(...batch);
+      batch = await readBatch();
+    }
+    const nextPrefix = prefix ? `${prefix}/${entry.name}` : entry.name;
+    const nested = await Promise.all(allEntries.map((child) => readDirectoryEntryFiles(child, nextPrefix)));
+    return nested.flat();
+  }
+  return [];
+}
+
 export default function P2P() {
   const sessionRef = useRef(null);
   const fileInputRef = useRef(null);
+  const folderInputRef = useRef(null);
   const objectUrlsRef = useRef([]);
+  const lastPeerRef = useRef(null);
+  const wakeLockRef = useRef(null);
   const signalingRef = useRef(null);
   const activePeerIdRef = useRef(null);
   const sessionIdRef = useRef(null);
@@ -185,6 +230,7 @@ export default function P2P() {
   const [fileQueue, setFileQueue] = useState([]);
   const [enableCompression, setEnableCompression] = useState(true);
   const [previewFileId, setPreviewFileId] = useState(null);
+  const [previewTextMap, setPreviewTextMap] = useState({});
   const [isDragging, setIsDragging] = useState(false);
   const [transfers, setTransfers] = useState([]);
   const [receivedFiles, setReceivedFiles] = useState([]);
@@ -785,6 +831,40 @@ export default function P2P() {
     return () => window.removeEventListener('paste', onPaste);
   }, [status]);
 
+  // Ghi nhớ peer gần nhất trong phòng riêng để hỗ trợ kết nối lại 1 chạm khi rớt mạng/chuyển Wi-Fi
+  useEffect(() => {
+    if (status === 'connected' && activePeer?.id) {
+      lastPeerRef.current = activePeer;
+    }
+  }, [status, activePeer]);
+
+  // Giữ màn hình sáng trên điện thoại trong lúc đang truyền/nhận file lớn
+  const hasActiveTransfer = transfers.some((t) => ['preparing', 'sending', 'receiving'].includes(t.status));
+  useEffect(() => {
+    if (!hasActiveTransfer) {
+      wakeLockRef.current?.release?.().catch(() => {});
+      wakeLockRef.current = null;
+      return undefined;
+    }
+    let cancelled = false;
+    if (typeof navigator !== 'undefined' && typeof navigator.wakeLock?.request === 'function') {
+      navigator.wakeLock.request('screen')
+        .then((sentinel) => {
+          if (cancelled) {
+            sentinel.release?.().catch(() => {});
+          } else {
+            wakeLockRef.current = sentinel;
+          }
+        })
+        .catch(() => {});
+    }
+    return () => {
+      cancelled = true;
+      wakeLockRef.current?.release?.().catch(() => {});
+      wakeLockRef.current = null;
+    };
+  }, [hasActiveTransfer]);
+
   const runAction = async (action) => {
     setError('');
     setBusy(true);
@@ -959,11 +1039,26 @@ export default function P2P() {
   };
 
   const enqueueFiles = (filesLike) => {
-    const incoming = Array.from(filesLike || []).filter((f) => f instanceof File);
+    const incoming = Array.from(filesLike || [])
+      .map((item) => {
+        if (item instanceof File) {
+          return { file: item, relativePath: item.webkitRelativePath || '' };
+        }
+        if (item?.file instanceof File) {
+          return { file: item.file, relativePath: item.relativePath || '' };
+        }
+        return null;
+      })
+      .filter(Boolean);
     if (incoming.length === 0) return;
     setFileQueue((prev) => [
       ...prev,
-      ...incoming.map((file) => ({ id: crypto.randomUUID(), file, status: 'pending' })),
+      ...incoming.map(({ file, relativePath }) => ({
+        id: crypto.randomUUID(),
+        file,
+        relativePath,
+        status: 'pending',
+      })),
     ]);
   };
 
@@ -974,7 +1069,7 @@ export default function P2P() {
       for (const item of pendingItems) {
         setFileQueue((prev) => prev.map((x) => (x.id === item.id ? { ...x, status: 'sending' } : x)));
         try {
-          await sessionRef.current.fileTransfer.sendFile(item.file);
+          await sessionRef.current.fileTransfer.sendFile(item.file, { relativePath: item.relativePath || '' });
           setFileQueue((prev) => prev.filter((x) => x.id !== item.id));
         } catch (err) {
           setFileQueue((prev) => prev.map((x) => (x.id === item.id ? { ...x, status: 'failed' } : x)));
@@ -982,14 +1077,70 @@ export default function P2P() {
         }
       }
       if (fileInputRef.current) fileInputRef.current.value = '';
+      if (folderInputRef.current) folderInputRef.current.value = '';
     });
   };
 
-  const handleFileDrop = (event) => {
+  const handleSendAsZip = () => {
+    const pendingItems = fileQueue.filter((item) => item.status === 'pending' || item.status === 'failed');
+    if (pendingItems.length === 0) return;
+    runAction(async () => {
+      const zipFile = await buildStoreZipFile(pendingItems);
+      await sessionRef.current.fileTransfer.sendFile(zipFile);
+      setFileQueue((prev) => prev.filter((item) => item.status === 'sending'));
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      if (folderInputRef.current) folderInputRef.current.value = '';
+    });
+  };
+
+  const handleFileDrop = async (event) => {
     event.preventDefault();
     setIsDragging(false);
     if (busy) return;
+    const items = Array.from(event.dataTransfer?.items || []);
+    const entries = items
+      .map((item) => (typeof item.webkitGetAsEntry === 'function' ? item.webkitGetAsEntry() : null))
+      .filter(Boolean);
+    if (entries.some((e) => e.isDirectory)) {
+      const nested = await Promise.all(entries.map((entry) => readDirectoryEntryFiles(entry)));
+      enqueueFiles(nested.flat());
+      return;
+    }
     enqueueFiles(event.dataTransfer.files);
+  };
+
+  const handleDownloadAll = () => {
+    receivedFiles.forEach((file, idx) => {
+      setTimeout(() => handleDownload(file), idx * 180);
+    });
+  };
+
+  const handleClearReceived = () => {
+    for (const f of receivedFiles) {
+      if (f?.url) URL.revokeObjectURL(f.url);
+    }
+    setReceivedFiles([]);
+    setPreviewFileId(null);
+    setPreviewTextMap({});
+  };
+
+  const handleTogglePreview = async (file) => {
+    if (previewFileId === file.fileId) {
+      setPreviewFileId(null);
+      return;
+    }
+    setPreviewFileId(file.fileId);
+    if (isTextPreviewable(file.fileName, file.mimeType) && !previewTextMap[file.fileId] && file.blob) {
+      try {
+        const snippet = await file.blob.slice(0, 128 * 1024).text();
+        setPreviewTextMap((prev) => ({
+          ...prev,
+          [file.fileId]: snippet + (file.blob.size > 128 * 1024 ? '\n\n... (đã cắt bớt để xem nhanh)' : ''),
+        }));
+      } catch {
+        setPreviewTextMap((prev) => ({ ...prev, [file.fileId]: 'Không thể đọc nội dung tệp văn bản.' }));
+      }
+    }
   };
 
   const handleApplyRoom = (nextRaw) => {
@@ -1144,6 +1295,52 @@ export default function P2P() {
         </GlassCard>
       </AnimatedContent>
 
+      {/* Priority Incoming Request / 1-Tap Room Reconnect Banner (visible immediately on Mobile) */}
+      {!connected && incomingRequest && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-lg)] border border-[var(--os-accent-border)] bg-[var(--os-accent-soft)] p-4 shadow-lg"
+        >
+          <div className="space-y-0.5">
+            <p className="text-xs font-bold uppercase tracking-wider text-[var(--os-accent)]">
+              Yêu cầu ghép nối đến
+            </p>
+            <p className="text-sm text-[var(--os-text-primary)]">
+              <strong>{incomingRequest.from.name}</strong> muốn kết nối trực tiếp với thiết bị này.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button type="button" variant="secondary" size="sm" onClick={() => handleRespondToRequest(false)}>
+              Từ chối
+            </Button>
+            <Button type="button" variant="primary" size="sm" onClick={() => handleRespondToRequest(true)}>
+              Chấp nhận
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {!connected && !incomingRequest && !outgoingRequest && roomCode && lastPeerRef.current && (() => {
+        const matchedPeer = devices.find((d) => d.id === lastPeerRef.current?.id);
+        if (!matchedPeer) return null;
+        return (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--os-accent-border)] bg-[var(--os-surface-2)] px-4 py-3">
+            <p className="text-xs sm:text-sm text-[var(--os-text-secondary)]">
+              Thiết bị cũ <strong className="text-[var(--os-text-primary)]">{matchedPeer.name}</strong> đang trực tuyến trong phòng <strong>{roomCode}</strong>.
+            </p>
+            <Button
+              type="button"
+              variant="primary"
+              size="xs"
+              iconLeft={<RefreshCw size={13} />}
+              onClick={() => handleRequestConnection(matchedPeer)}
+            >
+              Kết nối lại ngay
+            </Button>
+          </div>
+        );
+      })()}
+
       {/* Discovery & Pairing Radar (when not connected) */}
       {!connected && (
         <AnimatedContent
@@ -1293,7 +1490,7 @@ export default function P2P() {
                 {roomCode && showQrRoom && (
                   <div className="flex items-center gap-3 rounded-[var(--radius-sm)] border border-[var(--os-border)] bg-white p-2.5 text-neutral-900">
                     <img
-                      src={`https://api.qrserver.com/v1/create-qr-code/?size=120x120&margin=4&data=${encodeURIComponent(`${window.location.origin}/p2p?room=${roomCode}`)}`}
+                      src={generateQrSvgDataUrl(`${window.location.origin}/p2p?room=${roomCode}`)}
                       alt={`QR phòng ${roomCode}`}
                       width={88}
                       height={88}
@@ -1301,7 +1498,7 @@ export default function P2P() {
                     />
                     <div className="min-w-0 text-[11px] leading-snug">
                       <p className="font-bold">Quét trên điện thoại để vào thẳng phòng {roomCode}</p>
-                      <p className="mt-1 text-neutral-600">Chỉ các thiết bị cùng mã phòng mới nhìn thấy nhau.</p>
+                      <p className="mt-1 text-neutral-600">QR tạo nội bộ (không cần mạng ngoài). Chỉ thiết bị cùng mã phòng mới thấy nhau.</p>
                     </div>
                   </div>
                 )}
@@ -1340,40 +1537,6 @@ export default function P2P() {
                 {devices.length} thiết bị
               </span>
             </div>
-
-            {incomingRequest && (
-              <div
-                role="alert"
-                className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-lg)] border border-[var(--os-accent-border)] bg-[var(--os-accent-soft)] p-4"
-              >
-                <div className="space-y-0.5">
-                  <p className="text-xs font-bold uppercase tracking-wider text-[var(--os-accent)]">
-                    Yêu cầu ghép nối đến
-                  </p>
-                  <p className="text-sm text-[var(--os-text-primary)]">
-                    <strong>{incomingRequest.from.name}</strong> muốn kết nối trực tiếp với thiết bị này.
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => handleRespondToRequest(false)}
-                  >
-                    Từ chối
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="sm"
-                    onClick={() => handleRespondToRequest(true)}
-                  >
-                    Chấp nhận
-                  </Button>
-                </div>
-              </div>
-            )}
 
             {outgoingRequest && (
               <div
@@ -1593,7 +1756,7 @@ export default function P2P() {
                   <FileUp size={26} />
                 </div>
                 <p className="text-base font-bold text-[var(--os-text-primary)]">
-                  Kéo thả nhiều tệp, chọn từ máy hoặc dán ảnh (Ctrl+V)
+                  Kéo thả tệp/thư mục, chọn từ máy hoặc dán ảnh (Ctrl+V)
                 </p>
                 <p className="mt-1 text-xs text-[var(--os-text-muted)]">
                   Tối đa {formatBytes(MAX_FILE_SIZE)}/tệp · Ghi đĩa trực tiếp (OPFS) không tràn RAM · PC ↔ Mobile tối ưu.
@@ -1606,15 +1769,36 @@ export default function P2P() {
                   className="sr-only"
                   onChange={(event) => enqueueFiles(event.target.files)}
                 />
-                <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+                <input
+                  ref={folderInputRef}
+                  type="file"
+                  webkitdirectory=""
+                  directory=""
+                  multiple
+                  disabled={busy}
+                  className="sr-only"
+                  onChange={(event) => enqueueFiles(event.target.files)}
+                />
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
                   <Button
                     type="button"
                     variant="secondary"
                     size="sm"
                     disabled={busy}
+                    iconLeft={<FileUp size={14} />}
                     onClick={() => fileInputRef.current?.click()}
                   >
-                    Chọn nhiều tệp từ máy
+                    Chọn nhiều tệp
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={busy}
+                    iconLeft={<FolderUp size={14} />}
+                    onClick={() => folderInputRef.current?.click()}
+                  >
+                    Chọn thư mục
                   </Button>
                   <label className="inline-flex cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--os-border)] bg-[var(--os-surface-2)] px-3 py-1.5 text-xs font-medium text-[var(--os-text-secondary)]">
                     <input
@@ -1633,7 +1817,7 @@ export default function P2P() {
                       <p className="text-xs font-bold uppercase tracking-wider text-[var(--os-text-secondary)]">
                         Hàng đợi gửi ({fileQueue.length} tệp · {formatBytes(fileQueue.reduce((acc, i) => acc + i.file.size, 0))})
                       </p>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <Button
                           type="button"
                           variant="primary"
@@ -1645,6 +1829,18 @@ export default function P2P() {
                         >
                           {fileQueue.length > 1 ? `Gửi tất cả (${fileQueue.length})` : 'Gửi tệp ngay'}
                         </Button>
+                        {fileQueue.length > 1 && (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            disabled={busy}
+                            iconLeft={<Archive size={14} />}
+                            onClick={handleSendAsZip}
+                          >
+                            Gửi 1 gói .zip
+                          </Button>
+                        )}
                         <Button
                           type="button"
                           variant="ghost"
@@ -1653,6 +1849,7 @@ export default function P2P() {
                           onClick={() => {
                             setFileQueue([]);
                             if (fileInputRef.current) fileInputRef.current.value = '';
+                            if (folderInputRef.current) folderInputRef.current.value = '';
                           }}
                         >
                           Xóa hết
@@ -1667,7 +1864,9 @@ export default function P2P() {
                           className="flex items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-[var(--os-border)] bg-[var(--os-surface-2)] px-3 py-2"
                         >
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-xs font-bold text-[var(--os-text-primary)]">{item.file.name}</p>
+                            <p className="truncate text-xs font-bold text-[var(--os-text-primary)]">
+                              {item.relativePath || item.file.name}
+                            </p>
                             <p className="font-mono text-[11px] text-[var(--os-text-muted)]">
                               {formatBytes(item.file.size)}
                               {item.status === 'sending' ? ' · Đang gửi...' : item.status === 'failed' ? ' · Thất bại' : ''}
@@ -1759,9 +1958,36 @@ export default function P2P() {
               })}
 
               {/* Completed Received Files */}
+              {receivedFiles.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 px-1 pt-1">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[var(--os-text-secondary)]">
+                    Đã nhận ({receivedFiles.length} tệp)
+                  </p>
+                  <div className="flex items-center gap-2">
+                    {receivedFiles.length > 1 && (
+                      <Button
+                        type="button"
+                        variant="primary"
+                        size="xs"
+                        iconLeft={<Download size={13} />}
+                        onClick={handleDownloadAll}
+                      >
+                        Tải tất cả ({receivedFiles.length})
+                      </Button>
+                    )}
+                    <Button type="button" variant="ghost" size="xs" onClick={handleClearReceived}>
+                      Xóa danh sách
+                    </Button>
+                  </div>
+                </div>
+              )}
+
               {receivedFiles.map((file) => {
                 const mime = String(file.mimeType || '');
-                const canPreview = mime.startsWith('image/') || mime.startsWith('video/') || mime.startsWith('audio/');
+                const isMedia = mime.startsWith('image/') || mime.startsWith('video/') || mime.startsWith('audio/');
+                const isPdf = mime === 'application/pdf' || file.fileName.toLowerCase().endsWith('.pdf');
+                const isText = isTextPreviewable(file.fileName, mime);
+                const canPreview = isMedia || isPdf || isText;
                 const isPreviewOpen = previewFileId === file.fileId;
                 return (
                   <Card
@@ -1785,7 +2011,7 @@ export default function P2P() {
                             variant="outline"
                             size="sm"
                             iconLeft={<Eye size={15} />}
-                            onClick={() => setPreviewFileId(isPreviewOpen ? null : file.fileId)}
+                            onClick={() => handleTogglePreview(file)}
                           >
                             {isPreviewOpen ? 'Ẩn xem trước' : 'Xem trước'}
                           </Button>
@@ -1803,7 +2029,7 @@ export default function P2P() {
                     </div>
 
                     {canPreview && isPreviewOpen && (
-                      <div className="overflow-hidden rounded-[var(--radius-md)] border border-[var(--os-border)] bg-black/60 p-2">
+                      <div className="overflow-hidden rounded-[var(--radius-md)] border border-[var(--os-border)] bg-black/70 p-2">
                         {mime.startsWith('image/') && (
                           <img src={file.url} alt={file.fileName} className="mx-auto max-h-80 rounded object-contain" />
                         )}
@@ -1812,6 +2038,14 @@ export default function P2P() {
                         )}
                         {mime.startsWith('audio/') && (
                           <audio src={file.url} controls className="w-full" />
+                        )}
+                        {isPdf && (
+                          <iframe src={file.url} title={file.fileName} className="h-96 w-full rounded bg-white" />
+                        )}
+                        {isText && !isPdf && (
+                          <pre className="max-h-72 overflow-auto rounded bg-neutral-950 p-3 font-mono text-xs text-neutral-200 whitespace-pre-wrap break-words">
+                            {previewTextMap[file.fileId] || 'Đang đọc nội dung...'}
+                          </pre>
                         )}
                       </div>
                     )}

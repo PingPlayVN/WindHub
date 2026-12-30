@@ -5,6 +5,8 @@ import { File } from 'node:buffer';
 import FileTransfer from '../src/modules/P2P/transfers/FileTransfer.js';
 import TextTransfer from '../src/modules/P2P/transfers/TextTransfer.js';
 import { ICE_SERVERS } from '../src/modules/P2P/config/iceServers.js';
+import { generateQrMatrix, generateQrSvgDataUrl } from '../src/modules/P2P/utils/qrSvg.js';
+import { buildStoreZipFile, crc32 } from '../src/modules/P2P/utils/zipStore.js';
 import {
   DEFAULT_CHUNK_SIZE,
   OPFS_STREAM_THRESHOLD_BYTES,
@@ -751,4 +753,36 @@ test('TextTransfer validates outgoing and incoming messages and ICE_SERVERS has 
 
   textTransfer.receive(JSON.stringify({ type: 'TEXT', id: 'bad', timestamp: 'NaN', text: 123 }));
   assert.equal(errors.length, 1);
+});
+
+test('offline QR SVG generator produces valid finder patterns and SVG data URL', () => {
+  const url = 'https://windhub.vercel.app/p2p?room=WIND99';
+  const { size, grid } = generateQrMatrix(url);
+  assert.ok(size >= 25 && size <= 41);
+  // Top-left finder pattern corner must be dark (1) and separator (7,0..7) must be light (0)
+  assert.equal(grid[0][0], 1);
+  assert.equal(grid[6][6], 1);
+  assert.equal(grid[7][0], 0);
+  const dataUrl = generateQrSvgDataUrl(url);
+  assert.ok(dataUrl.startsWith('data:image/svg+xml;utf8,'));
+  assert.ok(decodeURIComponent(dataUrl).includes('<svg'));
+});
+
+test('buildStoreZipFile packages multiple folder entries into a valid ZIP archive', async () => {
+  assert.equal(crc32(new TextEncoder().encode('123456789')), 0xcbf43926);
+  const f1 = new File(['hello'], 'a.txt', { type: 'text/plain' });
+  const f2 = new File(['world'], 'b.txt', { type: 'text/plain' });
+  const zipFile = await buildStoreZipFile([
+    { file: f1, relativePath: 'docs/a.txt' },
+    { file: f2, relativePath: 'docs/sub/b.txt' },
+  ], 'bundle.zip');
+
+  assert.equal(zipFile.name, 'bundle.zip');
+  assert.equal(zipFile.type, 'application/zip');
+  const bytes = new Uint8Array(await zipFile.arrayBuffer());
+  // Local file header signature PK\x03\x04 at 0
+  assert.deepEqual(Array.from(bytes.subarray(0, 4)), [0x50, 0x4b, 0x03, 0x04]);
+  // End of central directory signature PK\x05\x06 near end
+  const eocdOffset = bytes.length - 22;
+  assert.deepEqual(Array.from(bytes.subarray(eocdOffset, eocdOffset + 4)), [0x50, 0x4b, 0x05, 0x06]);
 });
