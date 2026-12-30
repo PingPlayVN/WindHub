@@ -5,14 +5,19 @@ import {
   Copy,
   Download,
   Edit3,
+  Eye,
   FileUp,
+  Globe,
   Laptop,
+  Lock,
   MessageSquare,
+  QrCode,
   Radio,
   RefreshCw,
   Send,
   ShieldCheck,
   Sparkles,
+  Trash2,
   Wifi,
   X,
 } from 'lucide-react';
@@ -116,6 +121,25 @@ function getStableDeviceId() {
   return nextId;
 }
 
+function cleanRoomCode(raw) {
+  return String(raw || '').replace(/[^a-zA-Z0-9_-]/g, '').trim().toUpperCase().slice(0, 24);
+}
+
+function generateRoomPin() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const rnd = crypto.getRandomValues(new Uint8Array(6));
+  return Array.from(rnd, (b) => chars[b % chars.length]).join('');
+}
+
+function getInitialRoomCode() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    return cleanRoomCode(params.get('room') || '');
+  } catch {
+    return '';
+  }
+}
+
 export default function P2P() {
   const sessionRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -143,6 +167,10 @@ export default function P2P() {
   const [deviceName, setDeviceName] = useState(() => window.localStorage.getItem('windhub-p2p-device-name') || '');
   const [deviceNameInput, setDeviceNameInput] = useState(() => window.localStorage.getItem('windhub-p2p-device-name') || '');
   const [editingDeviceName, setEditingDeviceName] = useState(!window.localStorage.getItem('windhub-p2p-device-name'));
+  const [roomCode, setRoomCode] = useState(getInitialRoomCode);
+  const [roomInput, setRoomInput] = useState(getInitialRoomCode);
+  const [showQrRoom, setShowQrRoom] = useState(false);
+  const [roomCopied, setRoomCopied] = useState(false);
   const [signalingState, setSignalingState] = useState('offline');
   const [devices, setDevices] = useState([]);
   const [incomingRequest, setIncomingRequest] = useState(null);
@@ -154,7 +182,9 @@ export default function P2P() {
   const [text, setText] = useState('');
   const [messages, setMessages] = useState([]);
   const [copiedMessageId, setCopiedMessageId] = useState(null);
-  const [selectedFile, setSelectedFile] = useState(null);
+  const [fileQueue, setFileQueue] = useState([]);
+  const [enableCompression, setEnableCompression] = useState(true);
+  const [previewFileId, setPreviewFileId] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
   const [transfers, setTransfers] = useState([]);
   const [receivedFiles, setReceivedFiles] = useState([]);
@@ -430,8 +460,11 @@ export default function P2P() {
   useEffect(() => {
     if (!deviceName) return undefined;
     const endpoint = import.meta.env.VITE_P2P_SIGNALING_URL || 'https://windhub-p2p-signaling.onrender.com';
+    // Pre-warm signaling server (Render free tier) sớm
+    fetch(`${endpoint.replace(/\/+$/, '')}/health`).catch(() => {});
     const client = new SignalingClient(endpoint, {
       name: deviceName,
+      room: roomCode,
       deviceId,
       onStateChange: (nextState, message) => {
         setSignalingState(nextState);
@@ -714,7 +747,43 @@ export default function P2P() {
       client.close();
       if (signalingRef.current === client) signalingRef.current = null;
     };
-  }, [deviceId, deviceName, flushQueuedLocalCandidates, setPairingStage, terminatePairing]);
+  }, [deviceId, deviceName, roomCode, flushQueuedLocalCandidates, setPairingStage, terminatePairing]);
+
+  useEffect(() => {
+    if (sessionRef.current?.fileTransfer) {
+      sessionRef.current.fileTransfer.enableCompression = enableCompression;
+    }
+  }, [enableCompression]);
+
+  useEffect(() => {
+    if (status !== 'connected') return undefined;
+    const onPaste = (event) => {
+      const clipboard = event.clipboardData;
+      if (!clipboard) return;
+      const files = [];
+      for (const item of clipboard.items || []) {
+        if (item.kind === 'file') {
+          const f = item.getAsFile();
+          if (f) {
+            const name = f.name && f.name !== 'image.png'
+              ? f.name
+              : `pasted-${Date.now()}.${(f.type || 'image/png').split('/')[1] || 'png'}`;
+            files.push(new File([f], name, { type: f.type || 'application/octet-stream' }));
+          }
+        }
+      }
+      if (files.length > 0) {
+        event.preventDefault();
+        setFileQueue((prev) => [
+          ...prev,
+          ...files.map((file) => ({ id: crypto.randomUUID(), file, status: 'pending' })),
+        ]);
+        setActiveTab('file');
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [status]);
 
   const runAction = async (action) => {
     setError('');
@@ -845,7 +914,8 @@ export default function P2P() {
     terminatePairing('IDLE', '');
     setMessages([]);
     setText('');
-    setSelectedFile(null);
+    setFileQueue([]);
+    setPreviewFileId(null);
     setTransfers([]);
     setReceivedFiles([]);
   };
@@ -888,11 +958,29 @@ export default function P2P() {
     }
   };
 
+  const enqueueFiles = (filesLike) => {
+    const incoming = Array.from(filesLike || []).filter((f) => f instanceof File);
+    if (incoming.length === 0) return;
+    setFileQueue((prev) => [
+      ...prev,
+      ...incoming.map((file) => ({ id: crypto.randomUUID(), file, status: 'pending' })),
+    ]);
+  };
+
   const handleSendFile = () => {
-    if (!selectedFile) return;
+    const pendingItems = fileQueue.filter((item) => item.status === 'pending' || item.status === 'failed');
+    if (pendingItems.length === 0) return;
     runAction(async () => {
-      await sessionRef.current.fileTransfer.sendFile(selectedFile);
-      setSelectedFile(null);
+      for (const item of pendingItems) {
+        setFileQueue((prev) => prev.map((x) => (x.id === item.id ? { ...x, status: 'sending' } : x)));
+        try {
+          await sessionRef.current.fileTransfer.sendFile(item.file);
+          setFileQueue((prev) => prev.filter((x) => x.id !== item.id));
+        } catch (err) {
+          setFileQueue((prev) => prev.map((x) => (x.id === item.id ? { ...x, status: 'failed' } : x)));
+          throw err;
+        }
+      }
       if (fileInputRef.current) fileInputRef.current.value = '';
     });
   };
@@ -901,8 +989,34 @@ export default function P2P() {
     event.preventDefault();
     setIsDragging(false);
     if (busy) return;
-    const [file] = event.dataTransfer.files;
-    if (file) setSelectedFile(file);
+    enqueueFiles(event.dataTransfer.files);
+  };
+
+  const handleApplyRoom = (nextRaw) => {
+    const cleaned = cleanRoomCode(nextRaw);
+    setRoomInput(cleaned);
+    setRoomCode(cleaned);
+    setShowQrRoom(Boolean(cleaned));
+    try {
+      const url = new URL(window.location.href);
+      if (cleaned) url.searchParams.set('room', cleaned);
+      else url.searchParams.delete('room');
+      window.history.replaceState({}, '', url.toString());
+    } catch {
+      // ignore history errors
+    }
+  };
+
+  const handleCopyRoomLink = async () => {
+    if (!roomCode) return;
+    const shareUrl = `${window.location.origin}/p2p?room=${encodeURIComponent(roomCode)}`;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setRoomCopied(true);
+      setTimeout(() => setRoomCopied(false), 2000);
+    } catch {
+      setError('Không thể sao chép liên kết phòng.');
+    }
   };
 
   const handleDownload = (file) => {
@@ -1101,6 +1215,94 @@ export default function P2P() {
                   </Button>
                 </div>
               )}
+
+              {/* Private Room PIN / QR Pairing */}
+              <div className="mt-4 rounded-[var(--radius-md)] border border-[var(--os-border)] bg-[var(--os-surface-2)]/50 p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--os-text-primary)]">
+                    {roomCode ? <Lock size={13} className="text-[var(--os-accent)]" /> : <Globe size={13} className="text-[var(--os-text-muted)]" />}
+                    {roomCode ? `Phòng riêng: ${roomCode}` : 'Sảnh chung (Mọi thiết bị)'}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      onClick={() => handleApplyRoom(generateRoomPin())}
+                    >
+                      Tạo mã PIN
+                    </Button>
+                    {roomCode && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="xs"
+                        onClick={() => handleApplyRoom('')}
+                      >
+                        Sảnh chung
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    handleApplyRoom(roomInput);
+                  }}
+                  className="flex items-center gap-2"
+                >
+                  <input
+                    maxLength={24}
+                    value={roomInput}
+                    onChange={(e) => setRoomInput(e.target.value.toUpperCase())}
+                    placeholder="Nhập mã phòng (VD: WIND99)"
+                    className="os-focus-ring h-9 flex-1 rounded-[var(--radius-sm)] border border-[var(--os-border)] bg-[var(--os-surface-1)] px-2.5 font-mono text-xs uppercase text-[var(--os-text-primary)] placeholder:text-[var(--os-text-muted)]"
+                  />
+                  <Button type="submit" variant="secondary" size="xs">
+                    Vào phòng
+                  </Button>
+                </form>
+
+                {roomCode && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      iconLeft={roomCopied ? <Check size={12} /> : <Copy size={12} />}
+                      onClick={handleCopyRoomLink}
+                    >
+                      {roomCopied ? 'Đã copy link phòng' : 'Copy link mời'}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      iconLeft={<QrCode size={12} />}
+                      onClick={() => setShowQrRoom((v) => !v)}
+                    >
+                      {showQrRoom ? 'Ẩn mã QR' : 'Hiện mã QR'}
+                    </Button>
+                  </div>
+                )}
+
+                {roomCode && showQrRoom && (
+                  <div className="flex items-center gap-3 rounded-[var(--radius-sm)] border border-[var(--os-border)] bg-white p-2.5 text-neutral-900">
+                    <img
+                      src={`https://api.qrserver.com/v1/create-qr-code/?size=120x120&margin=4&data=${encodeURIComponent(`${window.location.origin}/p2p?room=${roomCode}`)}`}
+                      alt={`QR phòng ${roomCode}`}
+                      width={88}
+                      height={88}
+                      className="shrink-0 rounded"
+                    />
+                    <div className="min-w-0 text-[11px] leading-snug">
+                      <p className="font-bold">Quét trên điện thoại để vào thẳng phòng {roomCode}</p>
+                      <p className="mt-1 text-neutral-600">Chỉ các thiết bị cùng mã phòng mới nhìn thấy nhau.</p>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
 
             {signalingState !== 'online' && deviceName && (
@@ -1388,19 +1590,20 @@ export default function P2P() {
                   <FileUp size={26} />
                 </div>
                 <p className="text-base font-bold text-[var(--os-text-primary)]">
-                  Kéo thả tệp vào đây hoặc chọn từ thiết bị
+                  Kéo thả nhiều tệp, chọn từ máy hoặc dán ảnh (Ctrl+V)
                 </p>
                 <p className="mt-1 text-xs text-[var(--os-text-muted)]">
-                  Giới hạn mỗi tệp: {formatBytes(MAX_FILE_SIZE)} · Truyền trực tiếp từ bộ nhớ thiết bị, không qua đám mây.
+                  Tối đa {formatBytes(MAX_FILE_SIZE)}/tệp · Ghi đĩa trực tiếp (OPFS) không tràn RAM · PC ↔ Mobile tối ưu.
                 </p>
                 <input
                   ref={fileInputRef}
                   type="file"
+                  multiple
                   disabled={busy}
                   className="sr-only"
-                  onChange={(event) => setSelectedFile(event.target.files?.[0] || null)}
+                  onChange={(event) => enqueueFiles(event.target.files)}
                 />
-                <div className="mt-4 flex justify-center">
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
                   <Button
                     type="button"
                     variant="secondary"
@@ -1408,44 +1611,76 @@ export default function P2P() {
                     disabled={busy}
                     onClick={() => fileInputRef.current?.click()}
                   >
-                    Chọn tệp từ máy
+                    Chọn nhiều tệp từ máy
                   </Button>
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--os-border)] bg-[var(--os-surface-2)] px-3 py-1.5 text-xs font-medium text-[var(--os-text-secondary)]">
+                    <input
+                      type="checkbox"
+                      checked={enableCompression}
+                      onChange={(e) => setEnableCompression(e.target.checked)}
+                      className="accent-[var(--os-accent)]"
+                    />
+                    <span>Nén Gzip tự động (file chữ/code)</span>
+                  </label>
                 </div>
 
-                {selectedFile && (
-                  <div className="mx-auto mt-5 flex max-w-xl flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--os-border)] bg-[var(--os-surface-2)] px-4 py-3 text-left">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-bold text-[var(--os-text-primary)]">
-                        {selectedFile.name}
+                {fileQueue.length > 0 && (
+                  <div className="mx-auto mt-5 max-w-2xl space-y-2 text-left">
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                      <p className="text-xs font-bold uppercase tracking-wider text-[var(--os-text-secondary)]">
+                        Hàng đợi gửi ({fileQueue.length} tệp · {formatBytes(fileQueue.reduce((acc, i) => acc + i.file.size, 0))})
                       </p>
-                      <p className="font-mono text-xs text-[var(--os-text-muted)]">
-                        {formatBytes(selectedFile.size)}
-                      </p>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="primary"
+                          size="sm"
+                          disabled={busy}
+                          loading={busy}
+                          iconLeft={<Send size={14} />}
+                          onClick={handleSendFile}
+                        >
+                          {fileQueue.length > 1 ? `Gửi tất cả (${fileQueue.length})` : 'Gửi tệp ngay'}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          disabled={busy}
+                          onClick={() => {
+                            setFileQueue([]);
+                            if (fileInputRef.current) fileInputRef.current.value = '';
+                          }}
+                        >
+                          Xóa hết
+                        </Button>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Button
-                        type="button"
-                        variant="primary"
-                        size="sm"
-                        disabled={busy}
-                        loading={busy}
-                        iconLeft={<Send size={14} />}
-                        onClick={handleSendFile}
-                      >
-                        Gửi tệp ngay
-                      </Button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        aria-label="Bỏ chọn file"
-                        onClick={() => {
-                          setSelectedFile(null);
-                          if (fileInputRef.current) fileInputRef.current.value = '';
-                        }}
-                        className="os-focus-ring rounded-lg p-1.5 text-[var(--os-text-muted)] hover:bg-[var(--os-surface-hover)] hover:text-[var(--os-text-primary)] disabled:opacity-50"
-                      >
-                        <X size={16} />
-                      </button>
+
+                    <div className="max-h-48 space-y-1.5 overflow-y-auto pr-1">
+                      {fileQueue.map((item) => (
+                        <div
+                          key={item.id}
+                          className="flex items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-[var(--os-border)] bg-[var(--os-surface-2)] px-3 py-2"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-xs font-bold text-[var(--os-text-primary)]">{item.file.name}</p>
+                            <p className="font-mono text-[11px] text-[var(--os-text-muted)]">
+                              {formatBytes(item.file.size)}
+                              {item.status === 'sending' ? ' · Đang gửi...' : item.status === 'failed' ? ' · Thất bại' : ''}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={busy && item.status === 'sending'}
+                            aria-label={`Bỏ ${item.file.name}`}
+                            onClick={() => setFileQueue((prev) => prev.filter((x) => x.id !== item.id))}
+                            className="os-focus-ring rounded-md p-1 text-[var(--os-text-muted)] hover:bg-[var(--os-surface-hover)] hover:text-red-400 disabled:opacity-40"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      ))}
                     </div>
                   </div>
                 )}
@@ -1521,30 +1756,65 @@ export default function P2P() {
               })}
 
               {/* Completed Received Files */}
-              {receivedFiles.map((file) => (
-                <Card
-                  key={file.fileId}
-                  className="flex flex-wrap items-center justify-between gap-3 border-emerald-500/30 bg-[var(--os-success-soft)] p-4"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-bold text-[var(--os-text-primary)]">
-                      {file.fileName}
-                    </p>
-                    <p className="mt-0.5 text-xs text-[var(--os-text-secondary)]">
-                      Đã nhận hoàn tất · <span className="font-mono">{formatBytes(file.fileSize)}</span>
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="sm"
-                    iconLeft={<Download size={15} />}
-                    onClick={() => handleDownload(file)}
+              {receivedFiles.map((file) => {
+                const mime = String(file.mimeType || '');
+                const canPreview = mime.startsWith('image/') || mime.startsWith('video/') || mime.startsWith('audio/');
+                const isPreviewOpen = previewFileId === file.fileId;
+                return (
+                  <Card
+                    key={file.fileId}
+                    className="space-y-3 border-emerald-500/30 bg-[var(--os-success-soft)] p-4"
                   >
-                    Tải xuống máy
-                  </Button>
-                </Card>
-              ))}
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold text-[var(--os-text-primary)]">
+                          {file.fileName}
+                        </p>
+                        <p className="mt-0.5 text-xs text-[var(--os-text-secondary)]">
+                          Đã nhận hoàn tất · <span className="font-mono">{formatBytes(file.fileSize)}</span>
+                          {file.compressed ? ' · Đã giải nén Gzip' : ''}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {canPreview && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            iconLeft={<Eye size={15} />}
+                            onClick={() => setPreviewFileId(isPreviewOpen ? null : file.fileId)}
+                          >
+                            {isPreviewOpen ? 'Ẩn xem trước' : 'Xem trước'}
+                          </Button>
+                        )}
+                        <Button
+                          type="button"
+                          variant="primary"
+                          size="sm"
+                          iconLeft={<Download size={15} />}
+                          onClick={() => handleDownload(file)}
+                        >
+                          Tải xuống máy
+                        </Button>
+                      </div>
+                    </div>
+
+                    {canPreview && isPreviewOpen && (
+                      <div className="overflow-hidden rounded-[var(--radius-md)] border border-[var(--os-border)] bg-black/60 p-2">
+                        {mime.startsWith('image/') && (
+                          <img src={file.url} alt={file.fileName} className="mx-auto max-h-80 rounded object-contain" />
+                        )}
+                        {mime.startsWith('video/') && (
+                          <video src={file.url} controls className="mx-auto max-h-80 w-full rounded" />
+                        )}
+                        {mime.startsWith('audio/') && (
+                          <audio src={file.url} controls className="w-full" />
+                        )}
+                      </div>
+                    )}
+                  </Card>
+                );
+              })}
             </div>
           )}
         </AnimatedContent>

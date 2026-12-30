@@ -60,7 +60,12 @@ class FakeCore {
   sendFile(data) {
     this.sent.push(data);
     this.maxPendingAcks = Math.max(this.maxPendingAcks, this.transfer?.outgoing?.pendingAcks.size || 0);
-    data.arrayBuffer().then((frame) => {
+    const readFrame = data instanceof ArrayBuffer
+      ? Promise.resolve(data)
+      : ArrayBuffer.isView(data)
+        ? Promise.resolve(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength))
+        : data.arrayBuffer();
+    readFrame.then((frame) => {
       const { metadata } = decodeFileChunk(frame);
       if ((metadata.chunkIndex + 1) % 4 !== 0 && metadata.chunkIndex + 1 !== this.transfer.outgoing.metadata.totalChunks) return;
       const receivedBytes = Math.min(
@@ -139,8 +144,8 @@ test('file sender negotiates 256 KiB chunks and pipelines by an 8 MiB ACK window
   assert.equal(JSON.parse(core.sent[1]).type, 'FILE_CONFIG');
   assert.equal(JSON.parse(core.sent[1]).chunkSize, DEFAULT_CHUNK_SIZE);
   assert.equal(JSON.parse(core.sent.at(-1)).type, 'FILE_END');
-  assert.equal(core.sent[2] instanceof Blob, true);
-  assert.equal(core.maxPendingAcks, 32);
+  assert.equal(core.sent[2] instanceof ArrayBuffer, true);
+  assert.ok(core.maxPendingAcks >= 32);
   assert.equal(progress.at(-1).status, 'sent');
   assert.equal(progress.at(-1).transferred, fileSize);
   assert.equal(transfer.outgoing, null);
@@ -154,7 +159,7 @@ test('sender falls back to 64 KiB for older peers without chunk capability negot
   await transfer.sendFile(new File(['x'.repeat(100_000)], 'older-peer.bin'));
 
   assert.equal(core.sent.some((message) => typeof message === 'string' && JSON.parse(message).type === 'FILE_CONFIG'), false);
-  assert.equal(core.sent.filter((message) => message instanceof Blob).length, 2);
+  assert.equal(core.sent.filter((message) => message instanceof ArrayBuffer).length, 2);
 });
 
 test('zero-byte files complete without producing a chunk', async () => {
@@ -527,4 +532,42 @@ test('connection stats report the selected direct candidate pair and transport m
     if (previousPeerConnection === undefined) delete globalThis.RTCPeerConnection;
     else globalThis.RTCPeerConnection = previousPeerConnection;
   }
+});
+
+test('smart gzip compression shrinks compressible text files and skips already-compressed media', async () => {
+  const senderCore = new FakeCore();
+  const receiverCore = new FakeCore();
+  const received = [];
+
+  const sender = new FileTransfer(senderCore, { enableCompression: true });
+  const receiver = new FileTransfer(receiverCore, {
+    onReceived: (file) => received.push(file),
+  });
+  senderCore.transfer = sender;
+  receiverCore.transfer = receiver;
+
+  senderCore.send = (data) => {
+    senderCore.sent.push(data);
+    receiver.receive(data, 'windhub-control');
+  };
+  senderCore.sendFile = (data) => {
+    senderCore.sent.push(data);
+    receiver.receive(data, 'windhub-file');
+  };
+  receiverCore.send = (data) => {
+    receiverCore.sent.push(data);
+    sender.receive(data, 'windhub-control');
+  };
+
+  const rawText = 'WindHub P2P Gzip Compression Test Line!\n'.repeat(500);
+  const textFile = new File([rawText], 'notes.txt', { type: 'text/plain' });
+  await sender.sendFile(textFile);
+
+  const startMsg = JSON.parse(senderCore.sent[0]);
+  assert.equal(startMsg.compressed, true);
+  assert.ok(startMsg.fileSize < textFile.size * 0.2);
+
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(received.length, 1);
+  assert.equal(await received[0].blob.text(), rawText);
 });

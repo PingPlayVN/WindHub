@@ -26,6 +26,11 @@ function cleanName(value) {
   return value.replace(/\p{Cc}/gu, '').trim().slice(0, MAX_NAME_LENGTH);
 }
 
+function cleanRoom(value) {
+  if (typeof value !== 'string') return '';
+  return value.replace(/[^a-zA-Z0-9_-]/g, '').trim().toUpperCase().slice(0, 24);
+}
+
 function send(socket, message) {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
 }
@@ -96,16 +101,19 @@ export function createSignalingServer({ allowedOrigins = process.env.ALLOWED_ORI
   const sendDeviceSnapshot = (socket) => {
     const ownPeer = peers.get(socket);
     if (!ownPeer) return;
+    const ownRoom = ownPeer.room || '';
     const devices = [...peers.values()]
-      .filter((device) => device.id !== ownPeer.id)
-      .map(({ id, name, connectionId }) => ({ id, name, connectionId }));
+      .filter((device) => device.id !== ownPeer.id && (device.room || '') === ownRoom)
+      .map(({ id, name, connectionId, room }) => ({ id, name, connectionId, room: room || '' }));
     send(socket, { type: 'devices', devices });
   };
 
-  const broadcastDeviceChange = (message, exceptSocket = null) => {
+  const broadcastDeviceChange = (message, exceptSocket = null, room = '') => {
+    const targetRoom = room || '';
     for (const socket of peers.keys()) {
       if (socket === exceptSocket) continue;
       const peer = peers.get(socket);
+      if ((peer.room || '') !== targetRoom) continue;
       if (peer.protocolVersion >= 2) send(socket, message);
       else sendDeviceSnapshot(socket);
     }
@@ -190,7 +198,7 @@ export function createSignalingServer({ allowedOrigins = process.env.ALLOWED_ORI
       }
     }
     if (isCurrentConnection && broadcastLeave) {
-      broadcastDeviceChange({ type: 'device-left', deviceId: peer.id, connectionId: peer.connectionId }, socket);
+      broadcastDeviceChange({ type: 'device-left', deviceId: peer.id, connectionId: peer.connectionId }, socket, peer.room || '');
     }
   };
 
@@ -229,6 +237,10 @@ export function createSignalingServer({ allowedOrigins = process.env.ALLOWED_ORI
         send(socket, { type: 'error', message: 'Thông điệp không hợp lệ.' });
         return;
       }
+      if (message.type === 'ping') {
+        send(socket, { type: 'pong', ts: message.ts || now });
+        return;
+      }
       const rateLimitKey = Object.hasOwn(RATE_LIMITS, message.type) ? message.type : '__other__';
       const limit = RATE_LIMITS[rateLimitKey] || 30;
       const timestamps = (messageTimes.get(rateLimitKey) || []).filter((timestamp) => now - timestamp < 60_000);
@@ -265,17 +277,18 @@ export function createSignalingServer({ allowedOrigins = process.env.ALLOWED_ORI
         peer = {
           id: deviceId,
           name,
+          room: cleanRoom(message.room),
           connectionId: randomUUID(),
           protocolVersion: message.protocolVersion === 2 ? 2 : 1,
         };
         peers.set(socket, peer);
         peersById.set(peer.id, socket);
-        send(socket, { type: 'registered', deviceId: peer.id, connectionId: peer.connectionId });
+        send(socket, { type: 'registered', deviceId: peer.id, connectionId: peer.connectionId, room: peer.room });
         sendDeviceSnapshot(socket);
         broadcastDeviceChange({
           type: 'device-upsert',
-          device: { id: peer.id, name: peer.name, connectionId: peer.connectionId },
-        }, socket);
+          device: { id: peer.id, name: peer.name, connectionId: peer.connectionId, room: peer.room },
+        }, socket, peer.room);
         return;
       }
 
@@ -286,7 +299,7 @@ export function createSignalingServer({ allowedOrigins = process.env.ALLOWED_ORI
         }
         const targetSocket = peersById.get(message.targetId);
         const target = targetSocket && peers.get(targetSocket);
-        if (!target || target.id === peer.id) {
+        if (!target || target.id === peer.id || (target.room || '') !== (peer.room || '')) {
           send(socket, { type: 'error', message: 'Thiết bị đó không còn trực tuyến.' });
           return;
         }

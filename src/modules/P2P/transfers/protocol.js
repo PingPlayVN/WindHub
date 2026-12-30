@@ -2,17 +2,61 @@ export const MIN_CHUNK_SIZE = 16 * 1024;
 export const LEGACY_CHUNK_SIZE = 64 * 1024;
 export const DEFAULT_CHUNK_SIZE = 256 * 1024;
 export const MAX_CHUNK_SIZE = 256 * 1024;
-export const HIGH_WATERMARK = 4 * 1024 * 1024;
-export const LOW_WATERMARK = 1 * 1024 * 1024;
-export const MAX_IN_FLIGHT_BYTES = 8 * 1024 * 1024;
-export const ACK_BATCH_CHUNKS = 4;
-export const ACK_BATCH_BYTES = 1 * 1024 * 1024;
-export const ACK_BATCH_INTERVAL_MS = 100;
+export const HIGH_WATERMARK = 12 * 1024 * 1024;
+export const LOW_WATERMARK = 3 * 1024 * 1024;
+export const MAX_IN_FLIGHT_BYTES = 24 * 1024 * 1024;
+export const ACK_BATCH_CHUNKS = 8;
+export const ACK_BATCH_BYTES = 2 * 1024 * 1024;
+export const ACK_BATCH_INTERVAL_MS = 80;
 export const MAX_FRAME_HEADER_BYTES = 4096;
-export const PROGRESS_INTERVAL_MS = 150;
-export const MAX_FILE_SIZE = 1024 * 1024 * 1024;
+export const PROGRESS_INTERVAL_MS = 120;
+export const MAX_FILE_SIZE = 4 * 1024 * 1024 * 1024; // 4 GiB (OPFS streaming)
 export const MAX_TEXT_SIZE = 1024 * 1024;
 export const MAX_FILE_NAME_LENGTH = 255;
+export const OPFS_STREAM_THRESHOLD_BYTES = 32 * 1024 * 1024; // 32 MiB
+export const OPFS_FLUSH_BATCH_BYTES = 2 * 1024 * 1024; // 2 MiB
+export const COMPRESS_MAX_FILE_SIZE = 50 * 1024 * 1024; // 50 MiB
+
+const COMPRESSIBLE_EXTENSIONS = new Set([
+  'txt', 'json', 'csv', 'tsv', 'log', 'md', 'js', 'jsx', 'ts', 'tsx',
+  'rs', 'py', 'html', 'css', 'xml', 'svg', 'yaml', 'yml', 'toml', 'sql',
+]);
+
+export function isCompressibleFile(fileName = '', fileSize = 0) {
+  if (!fileName || fileSize < 4096 || fileSize > COMPRESS_MAX_FILE_SIZE) return false;
+  const ext = String(fileName).split('.').pop()?.toLowerCase() || '';
+  return COMPRESSIBLE_EXTENSIONS.has(ext);
+}
+
+export function getTransferProfile() {
+  const isMobile = typeof navigator !== 'undefined'
+    && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+  const lowMemory = typeof navigator !== 'undefined'
+    && Number.isFinite(navigator.deviceMemory)
+    && navigator.deviceMemory <= 4;
+
+  if (isMobile || lowMemory) {
+    return {
+      isMobile: true,
+      highWatermark: 8 * 1024 * 1024,
+      lowWatermark: 2 * 1024 * 1024,
+      maxInFlightBytes: 16 * 1024 * 1024,
+      ackBatchChunks: 8,
+      ackBatchBytes: 2 * 1024 * 1024,
+      prefetchCount: 3,
+    };
+  }
+
+  return {
+    isMobile: false,
+    highWatermark: 16 * 1024 * 1024,
+    lowWatermark: 4 * 1024 * 1024,
+    maxInFlightBytes: 32 * 1024 * 1024,
+    ackBatchChunks: 16,
+    ackBatchBytes: 4 * 1024 * 1024,
+    prefetchCount: 5,
+  };
+}
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -112,6 +156,6 @@ export function validateFileMetadata(metadata) {
     || metadata.chunkSize > MAX_CHUNK_SIZE
     || metadata.totalChunks !== Math.ceil(metadata.fileSize / metadata.chunkSize)
   ) {
-    throw new Error('Thông tin file nhận được không hợp lệ hoặc vượt giới hạn 1 GiB.');
+    throw new Error('Thông tin file nhận được không hợp lệ hoặc vượt giới hạn 4 GiB.');
   }
 }
