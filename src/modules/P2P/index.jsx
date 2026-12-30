@@ -1136,6 +1136,35 @@ export default function P2P() {
     }
   };
 
+  const handleCopyImage = async (message) => {
+    try {
+      if (!navigator.clipboard?.write || typeof ClipboardItem === 'undefined') {
+        throw new Error('Trình duyệt không hỗ trợ copy ảnh trực tiếp vào clipboard.');
+      }
+      const res = await fetch(message.imageDataUrl);
+      const rawBlob = await res.blob();
+      let pngBlob = rawBlob;
+      if (rawBlob.type !== 'image/png') {
+        const bitmap = await createImageBitmap(rawBlob);
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = bitmap.width;
+          canvas.height = bitmap.height;
+          canvas.getContext('2d').drawImage(bitmap, 0, 0);
+          pngBlob = await new Promise((resolve, reject) => {
+            canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Không chuyển đổi được ảnh PNG.'))), 'image/png');
+          });
+        } finally {
+          bitmap.close();
+        }
+      }
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+      setCopiedMessageId(message.id);
+    } catch (err) {
+      setError(err.message || 'Không thể sao chép ảnh vào clipboard.');
+    }
+  };
+
   const handleCopyMessage = async (message) => {
     try {
       try {
@@ -1838,14 +1867,24 @@ export default function P2P() {
                         <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--os-text-muted)]">
                           <div className="flex flex-wrap items-center gap-1.5">
                             {isImage ? (
-                              <a
-                                href={message.imageDataUrl}
-                                download={message.fileName || 'clipboard-image.webp'}
-                                className="os-focus-ring inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-[var(--os-text-secondary)] hover:bg-[var(--os-surface-hover)] hover:text-[var(--os-text-primary)] transition-colors"
-                              >
-                                <Download size={12} />
-                                <span>Tải ảnh</span>
-                              </a>
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopyImage(message)}
+                                  className="os-focus-ring inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-[var(--os-text-secondary)] hover:bg-[var(--os-surface-hover)] hover:text-[var(--os-text-primary)] transition-colors"
+                                >
+                                  {copiedMessageId === message.id ? <Check size={12} /> : <Copy size={12} />}
+                                  <span>{copiedMessageId === message.id ? 'Đã copy ảnh' : 'Copy ảnh'}</span>
+                                </button>
+                                <a
+                                  href={message.imageDataUrl}
+                                  download={message.fileName || 'clipboard-image.webp'}
+                                  className="os-focus-ring inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-[var(--os-text-secondary)] hover:bg-[var(--os-surface-hover)] hover:text-[var(--os-text-primary)] transition-colors"
+                                >
+                                  <Download size={12} />
+                                  <span>Tải ảnh</span>
+                                </a>
+                              </>
                             ) : (
                               <button
                                 type="button"
