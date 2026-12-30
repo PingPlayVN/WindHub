@@ -737,7 +737,7 @@ html[data-glass='true'] .wh-topbar {
     width: calc((100% - 12px) / 6);
     padding: 2px;
     pointer-events: none;
-    z-index: 0;
+    z-index: 1;
     will-change: transform;
   }
 
@@ -753,7 +753,7 @@ html[data-glass='true'] .wh-topbar {
 
   .wh-mobile-dock-btn {
     position: relative;
-    z-index: 1;
+    z-index: 2;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1997,11 +1997,21 @@ html[data-glass='true'] .wh-btn:active::after {
 
 html[data-glass='true'] .wh-mobile-dock-pill-inner {
   position: relative;
-  background: linear-gradient(145deg, rgba(255, 106, 0, 0.22), rgba(255, 106, 0, 0.08));
-  border-color: rgba(255, 145, 77, 0.42);
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: linear-gradient(145deg, rgba(255, 122, 26, 0.24), rgba(255, 106, 0, 0.1));
+  border-color: rgba(255, 145, 77, 0.48);
   box-shadow:
     0 4px 16px rgba(255, 106, 0, 0.24),
     inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+html[data-glass='true'][data-theme='light'] .wh-mobile-dock-pill-inner {
+  background: linear-gradient(145deg, rgba(255, 106, 0, 0.16), rgba(255, 255, 255, 0.62));
+  border-color: rgba(234, 88, 12, 0.36);
+  box-shadow:
+    0 4px 14px rgba(234, 88, 12, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
 html[data-glass='true'] .wh-mobile-dock-pill[data-dragging='true'] .wh-mobile-dock-pill-inner {
