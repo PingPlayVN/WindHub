@@ -1,7 +1,5 @@
 const MAX_RECONNECT_DELAY_MS = 30_000;
 const REGISTRATION_TIMEOUT_MS = 15_000;
-const HEARTBEAT_INTERVAL_MS = 25_000;
-const HEARTBEAT_TIMEOUT_MS = 10_000;
 
 function toWebSocketUrl(endpoint) {
   const url = new URL(endpoint);
@@ -15,10 +13,9 @@ function toWebSocketUrl(endpoint) {
 }
 
 export default class SignalingClient {
-  constructor(endpoint, { name, room = '', deviceId = null, onStateChange = () => {}, onMessage = () => {} }) {
+  constructor(endpoint, { name, deviceId = null, onStateChange = () => {}, onMessage = () => {} }) {
     this.url = toWebSocketUrl(endpoint);
     this.name = name;
-    this.room = String(room || '').replace(/[^a-zA-Z0-9_-]/g, '').trim().toUpperCase().slice(0, 24);
     this.deviceId = deviceId || this.resolveDeviceId();
     this.onStateChange = onStateChange;
     this.onMessage = onMessage;
@@ -29,38 +26,7 @@ export default class SignalingClient {
     this.retryDelay = 1000;
     this.retryTimer = null;
     this.registrationTimer = null;
-    this.heartbeatInterval = null;
-    this.heartbeatTimeout = null;
     this.connectionAttempt = 0;
-  }
-
-  clearHeartbeat() {
-    clearInterval(this.heartbeatInterval);
-    clearTimeout(this.heartbeatTimeout);
-    this.heartbeatInterval = null;
-    this.heartbeatTimeout = null;
-  }
-
-  startHeartbeat(socket, attempt) {
-    this.clearHeartbeat();
-    this.heartbeatInterval = setInterval(() => {
-      if (this.closed || this.socket !== socket || attempt !== this.connectionAttempt) {
-        this.clearHeartbeat();
-        return;
-      }
-      if (socket.readyState !== WebSocket.OPEN) return;
-      try {
-        socket.send(JSON.stringify({ type: 'ping', ts: Date.now() }));
-        clearTimeout(this.heartbeatTimeout);
-        this.heartbeatTimeout = setTimeout(() => {
-          if (this.socket === socket && attempt === this.connectionAttempt && socket.readyState === WebSocket.OPEN) {
-            socket.close(4002, 'heartbeat timeout');
-          }
-        }, HEARTBEAT_TIMEOUT_MS);
-      } catch {
-        this.clearHeartbeat();
-      }
-    }, HEARTBEAT_INTERVAL_MS);
   }
 
   resolveDeviceId() {
@@ -111,14 +77,12 @@ export default class SignalingClient {
         return;
       }
       try {
-        const registerPayload = {
+        socket.send(JSON.stringify({
           type: 'register',
           name: this.name,
           deviceId: this.deviceId,
           protocolVersion: 2,
-        };
-        if (this.room) registerPayload.room = this.room;
-        socket.send(JSON.stringify(registerPayload));
+        }));
         this.registrationTimer = setTimeout(() => {
           if (this.socket === socket && socket.readyState === WebSocket.OPEN) {
             socket.close(4000, 'registration timeout');
@@ -138,17 +102,11 @@ export default class SignalingClient {
         this.onStateChange('error', 'Máy chủ gửi dữ liệu không hợp lệ.');
         return;
       }
-      if (message.type === 'pong') {
-        clearTimeout(this.heartbeatTimeout);
-        this.heartbeatTimeout = null;
-        return;
-      }
       if (message.type === 'registered') {
         clearTimeout(this.registrationTimer);
         this.registrationTimer = null;
         this.connectionId = message.connectionId || null;
         this.retryDelay = 1000;
-        this.startHeartbeat(socket, attempt);
         this.onStateChange('online');
       }
       Promise.resolve(this.onMessage(message)).catch((error) => {
@@ -165,7 +123,6 @@ export default class SignalingClient {
       if (this.socket !== socket || attempt !== this.connectionAttempt) return;
       clearTimeout(this.registrationTimer);
       this.registrationTimer = null;
-      this.clearHeartbeat();
       this.socket = null;
       this.connectionId = null;
       if (this.closed) return;
@@ -200,7 +157,6 @@ export default class SignalingClient {
     this.closed = true;
     clearTimeout(this.retryTimer);
     clearTimeout(this.registrationTimer);
-    this.clearHeartbeat();
     this.retryTimer = null;
     this.registrationTimer = null;
     if (this.socket && this.socket.readyState < WebSocket.CLOSING) this.socket.close();

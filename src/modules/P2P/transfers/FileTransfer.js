@@ -254,7 +254,9 @@ export default class FileTransfer {
           inFlightBytes -= acknowledged.byteLength;
         }
         const packet = await sendPreparedChunk(prepared);
-        inFlight.push(packet.acknowledgement.then(() => packet));
+        const ackPromise = packet.acknowledgement.then(() => packet);
+        ackPromise.catch(() => {});
+        inFlight.push(ackPromise);
         inFlightBytes += packet.byteLength;
       }
 

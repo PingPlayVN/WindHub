@@ -77,12 +77,20 @@ export function createSignalingServer({ allowedOrigins = process.env.ALLOWED_ORI
   const activeSessionsByPair = new Map();
   const server = createServer((request, response) => {
     if (request.url === '/health') {
-      response.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+      response.writeHead(200, {
+        'content-type': 'application/json',
+        'cache-control': 'no-store',
+        'access-control-allow-origin': '*',
+      });
       response.end(JSON.stringify({ ok: true }));
       return;
     }
     if (request.url === '/') {
-      response.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+      response.writeHead(200, {
+        'content-type': 'application/json; charset=utf-8',
+        'cache-control': 'no-store',
+        'access-control-allow-origin': '*',
+      });
       response.end(JSON.stringify({
         ok: true,
         service: 'WindHub P2P WebRTC Signaling Server',

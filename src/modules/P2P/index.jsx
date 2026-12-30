@@ -460,8 +460,8 @@ export default function P2P() {
   useEffect(() => {
     if (!deviceName) return undefined;
     const endpoint = import.meta.env.VITE_P2P_SIGNALING_URL || 'https://windhub-p2p-signaling.onrender.com';
-    // Pre-warm signaling server (Render free tier) sớm
-    fetch(`${endpoint.replace(/\/+$/, '')}/health`).catch(() => {});
+    // Pre-warm signaling server (Render free tier) sớm với no-cors để tránh lỗi CORS console
+    fetch(`${endpoint.replace(/\/+$/, '')}/health`, { mode: 'no-cors' }).catch(() => {});
     const client = new SignalingClient(endpoint, {
       name: deviceName,
       room: roomCode,

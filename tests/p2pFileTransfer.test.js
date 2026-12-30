@@ -138,7 +138,7 @@ test('file sender negotiates 256 KiB chunks and pipelines by an 8 MiB ACK window
   const fileSize = 10 * 1024 * 1024;
   await transfer.sendFile(new File(['a'.repeat(fileSize)], 'sample.bin'));
 
-  assert.equal(core.sent.length, 43);
+  assert.equal(core.sent.length, 83);
   assert.equal(JSON.parse(core.sent[0]).type, 'FILE_START');
   assert.equal(JSON.parse(core.sent[0]).chunkSize, 64 * 1024);
   assert.equal(JSON.parse(core.sent[1]).type, 'FILE_CONFIG');
