@@ -746,6 +746,29 @@ export async function mountIsolatedReactRoute(containerId, routeKey) {
   return true;
 }
 
+const prefetchedRouteKeys = new Set();
+
+export function prefetchIsolatedReactRoute(routeKey) {
+  if (typeof window === 'undefined' || !routeKey || prefetchedRouteKeys.has(routeKey)) {
+    return;
+  }
+  prefetchedRouteKeys.add(routeKey);
+  const run = () => {
+    if (routeKey === 'files') {
+      import('@/modules/FileManager').catch(() => {});
+    } else if (routeKey === 'p2p') {
+      import('@/modules/P2P').catch(() => {});
+    } else if (routeKey === 'entertainment') {
+      import('@/modules/Entertainment').catch(() => {});
+    }
+  };
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(run, { timeout: 900 });
+  } else {
+    window.setTimeout(run, 180);
+  }
+}
+
 export function unmountIsolatedReactRoute(containerId) {
   const existing = activeReactRoots.get(containerId);
   if (existing) {
@@ -1709,6 +1732,7 @@ window.__WINDHUB_BRIDGE__ = {
   exportAsciiSvgOrHtml,
   mountIsolatedReactRoute,
   unmountIsolatedReactRoute,
+  prefetchIsolatedReactRoute,
   adminListUsersJson,
   adminExecuteCommandJson,
   getWebPushStateJson,

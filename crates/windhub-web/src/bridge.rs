@@ -91,6 +91,9 @@ extern "C" {
     #[wasm_bindgen(js_namespace = ["window", "__WINDHUB_BRIDGE__"], js_name = unmountIsolatedReactRoute)]
     pub fn unmount_isolated_react_route(container_id: &str);
 
+    #[wasm_bindgen(js_namespace = ["window", "__WINDHUB_BRIDGE__"], js_name = prefetchIsolatedReactRoute)]
+    pub fn prefetch_isolated_react_route(route_key: &str);
+
     #[wasm_bindgen(js_namespace = ["window", "__WINDHUB_BRIDGE__"], js_name = adminListUsersJson, catch)]
     fn js_admin_list_users_json() -> Result<js_sys::Promise, JsValue>;
 

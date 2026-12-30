@@ -8,8 +8,8 @@ pub mod state;
 
 use crate::{
     bridge::{
-        current_path_and_query, read_auth_snapshot, read_files_stats_snapshot,
-        read_pwa_state_snapshot, read_theme_snapshot,
+        current_path_and_query, prefetch_isolated_react_route, read_auth_snapshot,
+        read_files_stats_snapshot, read_pwa_state_snapshot, read_theme_snapshot,
     },
     pages::{
         admin::AdminManagementPage, dashboard::DashboardPage, extensions::ExtensionsPage,
@@ -47,6 +47,22 @@ fn current_mobile_tab_index(route: &str) -> Option<usize> {
         Some(4)
     } else if route == "/entertainment" {
         Some(5)
+    } else {
+        None
+    }
+}
+
+fn is_light_leptos_tab(route: &str) -> bool {
+    route == "/" || route.starts_with("/tools") || route.starts_with("/extensions")
+}
+
+fn route_prefetch_key(route: &str) -> Option<&'static str> {
+    if route.starts_with("/files") {
+        Some("files")
+    } else if route.starts_with("/p2p") {
+        Some("p2p")
+    } else if route.starts_with("/entertainment") {
+        Some("entertainment")
     } else {
         None
     }
@@ -226,6 +242,30 @@ pub fn WindHubApp() -> impl IntoView {
 
     let swipe_gesture: RwSignal<Option<(f64, f64, f64, bool)>> = RwSignal::new(None);
     let swipe_dir: RwSignal<&'static str> = RwSignal::new("");
+
+    // Prefetch JS chunks of adjacent heavy React tabs on mobile so swiping feels instant
+    Effect::new(move |_| {
+        let route = ctx.path.get();
+        let vw = web_sys::window()
+            .and_then(|w| w.inner_width().ok())
+            .and_then(|v| v.as_f64())
+            .unwrap_or(1024.0);
+        if vw > 960.0 {
+            return;
+        }
+        if let Some(idx) = current_mobile_tab_index(&route) {
+            if idx > 0 {
+                if let Some(key) = route_prefetch_key(MOBILE_TAB_ROUTES[idx - 1]) {
+                    prefetch_isolated_react_route(key);
+                }
+            }
+            if idx + 1 < MOBILE_TAB_ROUTES.len() {
+                if let Some(key) = route_prefetch_key(MOBILE_TAB_ROUTES[idx + 1]) {
+                    prefetch_isolated_react_route(key);
+                }
+            }
+        }
+    });
     let shell_mode = Memo::new(move |_| {
         let p = ctx.path.get();
         if p.starts_with("/entertainment/tai-xiu") || p == "/tai-xiu" || p == "/lottery" {
@@ -413,45 +453,122 @@ pub fn WindHubApp() -> impl IntoView {
                 )
             };
 
-            let adjacent_swipe_pane = move || {
-                let progress = ctx.swipe_progress.get();
-                if progress.abs() <= 0.015 {
+            let is_mobile_viewport = || {
+                web_sys::window()
+                    .and_then(|w| w.inner_width().ok())
+                    .and_then(|v| v.as_f64())
+                    .unwrap_or(1024.0)
+                    <= 960.0
+            };
+
+            let prev_keepalive_pane = move || {
+                if !is_mobile_viewport() {
                     return None;
                 }
                 let route = ctx.path.get();
                 let idx = current_mobile_tab_index(&route)?;
-                let target_idx = if progress > 0.0 {
-                    if idx + 1 < MOBILE_TAB_ROUTES.len() {
-                        idx + 1
-                    } else {
-                        return None;
-                    }
-                } else if idx > 0 {
-                    idx - 1
-                } else {
+                if idx == 0 {
                     return None;
+                }
+                let target_route = MOBILE_TAB_ROUTES[idx - 1];
+                let light = is_light_leptos_tab(target_route);
+                let show_heavy = move || ctx.swipe_progress.get() < -0.015;
+                let style = move || {
+                    let progress = ctx.swipe_progress.get();
+                    let dragging = ctx.swipe_dragging.get();
+                    let active_swipe = progress < -0.005 || (dragging && progress <= 0.0);
+                    let shift_pct = (-1.0 - progress) * 100.0;
+                    let transition = if dragging {
+                        "none"
+                    } else {
+                        "transform 260ms cubic-bezier(0.22, 1, 0.36, 1)"
+                    };
+                    if active_swipe {
+                        format!(
+                            "transform:translate3d({:.2}%,0,0);transition:{};will-change:transform;visibility:visible;height:auto;opacity:1;",
+                            shift_pct, transition
+                        )
+                    } else {
+                        "transform:translate3d(-100%,0,0);visibility:hidden;height:0;overflow:hidden;opacity:0;".to_string()
+                    }
                 };
-                let target_route = MOBILE_TAB_ROUTES[target_idx];
-                let dragging = ctx.swipe_dragging.get();
-                let shift_pct = if progress > 0.0 {
-                    (1.0 - progress) * 100.0
+
+                if light {
+                    Some(
+                        view! {
+                            <div class="wh-swipe-pane-adjacent" style=style aria-hidden="true">
+                                {render_route_body(target_route)}
+                            </div>
+                        }
+                        .into_any(),
+                    )
                 } else {
-                    (-1.0 - progress) * 100.0
+                    Some(
+                        view! {
+                            <Show when=show_heavy>
+                                <div class="wh-swipe-pane-adjacent" style=style aria-hidden="true">
+                                    {render_route_body(target_route)}
+                                </div>
+                            </Show>
+                        }
+                        .into_any(),
+                    )
+                }
+            };
+
+            let next_keepalive_pane = move || {
+                if !is_mobile_viewport() {
+                    return None;
+                }
+                let route = ctx.path.get();
+                let idx = current_mobile_tab_index(&route)?;
+                if idx + 1 >= MOBILE_TAB_ROUTES.len() {
+                    return None;
+                }
+                let target_route = MOBILE_TAB_ROUTES[idx + 1];
+                let light = is_light_leptos_tab(target_route);
+                let show_heavy = move || ctx.swipe_progress.get() > 0.015;
+                let style = move || {
+                    let progress = ctx.swipe_progress.get();
+                    let dragging = ctx.swipe_dragging.get();
+                    let active_swipe = progress > 0.005 || (dragging && progress >= 0.0);
+                    let shift_pct = (1.0 - progress) * 100.0;
+                    let transition = if dragging {
+                        "none"
+                    } else {
+                        "transform 260ms cubic-bezier(0.22, 1, 0.36, 1)"
+                    };
+                    if active_swipe {
+                        format!(
+                            "transform:translate3d({:.2}%,0,0);transition:{};will-change:transform;visibility:visible;height:auto;opacity:1;",
+                            shift_pct, transition
+                        )
+                    } else {
+                        "transform:translate3d(100%,0,0);visibility:hidden;height:0;overflow:hidden;opacity:0;".to_string()
+                    }
                 };
-                let transition = if dragging {
-                    "none"
+
+                if light {
+                    Some(
+                        view! {
+                            <div class="wh-swipe-pane-adjacent" style=style aria-hidden="true">
+                                {render_route_body(target_route)}
+                            </div>
+                        }
+                        .into_any(),
+                    )
                 } else {
-                    "transform 260ms cubic-bezier(0.22, 1, 0.36, 1)"
-                };
-                let style = format!(
-                    "transform:translate3d({:.2}%,0,0);transition:{};will-change:transform;",
-                    shift_pct, transition
-                );
-                Some(view! {
-                    <div class="wh-swipe-pane-adjacent" style=style aria-hidden="true">
-                        {render_route_body(target_route)}
-                    </div>
-                })
+                    Some(
+                        view! {
+                            <Show when=show_heavy>
+                                <div class="wh-swipe-pane-adjacent" style=style aria-hidden="true">
+                                    {render_route_body(target_route)}
+                                </div>
+                            </Show>
+                        }
+                        .into_any(),
+                    )
+                }
             };
 
             view! {
@@ -480,7 +597,8 @@ pub fn WindHubApp() -> impl IntoView {
                                     }
                                 }}
                                 </div>
-                                {adjacent_swipe_pane}
+                                {prev_keepalive_pane}
+                                {next_keepalive_pane}
                             </div>
                         </main>
                         <MobileBottomDock />
