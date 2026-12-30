@@ -1095,6 +1095,9 @@ export default function P2P() {
                     <span className="inline-flex items-center gap-1 rounded-md border border-[var(--os-border)] bg-[var(--os-surface-1)] px-2 py-0.5">
                       <Activity size={11} className="text-[var(--os-accent)]" />
                       {connectionStats.path === 'direct' ? 'P2P Trực tiếp' : 'Đang Relay'}
+                      {connectionStats.localCandidateType && connectionStats.remoteCandidateType
+                        ? ` (${connectionStats.localCandidateType} → ${connectionStats.remoteCandidateType})`
+                        : ''}
                     </span>
                     {connectionStats.protocol && (
                       <span className="rounded-md border border-[var(--os-border)] bg-[var(--os-surface-1)] px-2 py-0.5">

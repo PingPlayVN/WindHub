@@ -1,5 +1,5 @@
 import { ICE_SERVERS } from '../config/iceServers.js';
-import { LOW_WATERMARK, MAX_CHUNK_SIZE, MAX_FRAME_HEADER_BYTES, MIN_CHUNK_SIZE } from '../transfers/protocol.js';
+import { getTransferProfile, MAX_CHUNK_SIZE, MAX_FRAME_HEADER_BYTES, MIN_CHUNK_SIZE } from '../transfers/protocol.js';
 
 const MAX_SIGNAL_SIZE = 64 * 1024;
 export function encodeSignalToken(description) {
@@ -107,7 +107,11 @@ export default class WebRTCCore {
     this.negotiationStartedAt = null;
     this.controlChannel = null;
     this.fileChannel = null;
-    this.peerConnection = new RTCPeerConnection({ iceServers });
+    this.peerConnection = new RTCPeerConnection({
+      iceServers,
+      iceCandidatePoolSize: 4,
+      bundlePolicy: 'max-bundle',
+    });
     this.peerConnection.addEventListener('icecandidate', (event) => {
       if (this.closed) return;
       if (!event.candidate) {
@@ -390,7 +394,7 @@ export default class WebRTCCore {
     }
 
     channel.binaryType = 'arraybuffer';
-    channel.bufferedAmountLowThreshold = LOW_WATERMARK;
+    channel.bufferedAmountLowThreshold = getTransferProfile().lowWatermark;
     channel.addEventListener('open', () => {
       if (!this.closed) {
         this.onTiming(`DataChannel open (${channel.label})`);

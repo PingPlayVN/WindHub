@@ -184,7 +184,9 @@ export default class FileTransfer {
 
     const sendPreparedChunk = async (prepared) => {
       if (transfer.cancelled) throw new DOMException('Đã hủy gửi file.', 'AbortError');
-      await this.waitForBufferSpace(fileChannel, transfer, this.profile.highWatermark);
+      if (fileChannel.bufferedAmount > this.profile.highWatermark) {
+        await this.waitForBufferSpace(fileChannel, transfer, this.profile.highWatermark);
+      }
       if (transfer.cancelled) throw new DOMException('Đã hủy gửi file.', 'AbortError');
       const chunkMeta = {
         type: 'FILE_CHUNK',

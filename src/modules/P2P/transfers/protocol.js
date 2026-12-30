@@ -2,12 +2,12 @@ export const MIN_CHUNK_SIZE = 16 * 1024;
 export const LEGACY_CHUNK_SIZE = 64 * 1024;
 export const DEFAULT_CHUNK_SIZE = 128 * 1024;
 export const MAX_CHUNK_SIZE = 128 * 1024;
-export const HIGH_WATERMARK = 6 * 1024 * 1024;
-export const LOW_WATERMARK = 1536 * 1024;
-export const MAX_IN_FLIGHT_BYTES = 12 * 1024 * 1024;
-export const ACK_BATCH_CHUNKS = 8;
-export const ACK_BATCH_BYTES = 1 * 1024 * 1024;
-export const ACK_BATCH_INTERVAL_MS = 50;
+export const HIGH_WATERMARK = 10 * 1024 * 1024;
+export const LOW_WATERMARK = 6 * 1024 * 1024;
+export const MAX_IN_FLIGHT_BYTES = 20 * 1024 * 1024;
+export const ACK_BATCH_CHUNKS = 16;
+export const ACK_BATCH_BYTES = 2 * 1024 * 1024;
+export const ACK_BATCH_INTERVAL_MS = 40;
 export const MAX_FRAME_HEADER_BYTES = 4096;
 export const PROGRESS_INTERVAL_MS = 120;
 export const MAX_FILE_SIZE = 4 * 1024 * 1024 * 1024; // 4 GiB (OPFS streaming)
@@ -35,27 +35,27 @@ export function getTransferProfile() {
     && Number.isFinite(navigator.deviceMemory)
     && navigator.deviceMemory <= 4;
 
-  // Giữ highWatermark dưới ngưỡng ~16MB của Chromium SCTP để tránh nghẽn/đứt kênh DataChannel
+  // Giữ lowWatermark cao (~60% highWatermark) để SCTP buffer trên Mobile không bị cạn trống khi chờ bufferedamountlow
   if (isMobile || lowMemory) {
     return {
       isMobile: true,
-      highWatermark: 4 * 1024 * 1024,
-      lowWatermark: 1 * 1024 * 1024,
-      maxInFlightBytes: 8 * 1024 * 1024,
-      ackBatchChunks: 8,
-      ackBatchBytes: 1 * 1024 * 1024,
-      prefetchCount: 3,
+      highWatermark: 8 * 1024 * 1024,
+      lowWatermark: 5 * 1024 * 1024,
+      maxInFlightBytes: 16 * 1024 * 1024,
+      ackBatchChunks: 16,
+      ackBatchBytes: 2 * 1024 * 1024,
+      prefetchCount: 6,
     };
   }
 
   return {
     isMobile: false,
-    highWatermark: 6 * 1024 * 1024,
-    lowWatermark: 2 * 1024 * 1024,
-    maxInFlightBytes: 12 * 1024 * 1024,
-    ackBatchChunks: 8,
-    ackBatchBytes: 1 * 1024 * 1024,
-    prefetchCount: 4,
+    highWatermark: 10 * 1024 * 1024,
+    lowWatermark: 6 * 1024 * 1024,
+    maxInFlightBytes: 20 * 1024 * 1024,
+    ackBatchChunks: 16,
+    ackBatchBytes: 2 * 1024 * 1024,
+    prefetchCount: 6,
   };
 }
 
