@@ -164,6 +164,28 @@ html[data-theme='light'] {
   }
 }
 
+@keyframes wh-swipe-in-next {
+  from {
+    opacity: 0.35;
+    transform: translate3d(28px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes wh-swipe-in-prev {
+  from {
+    opacity: 0.35;
+    transform: translate3d(-28px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 @keyframes wh-card-stagger-in {
   from {
     opacity: 0;
@@ -633,6 +655,14 @@ html[data-glass='true'] .wh-topbar {
   min-width: 0;
   max-width: 100%;
   animation: wh-page-in var(--wh-dur-page) var(--wh-ease-out) both;
+}
+
+.wh-page-enter[data-swipe='next'] {
+  animation: wh-swipe-in-next 220ms var(--wh-ease-out) both;
+}
+
+.wh-page-enter[data-swipe='prev'] {
+  animation: wh-swipe-in-prev 220ms var(--wh-ease-out) both;
 }
 
 .wh-hero-actions {

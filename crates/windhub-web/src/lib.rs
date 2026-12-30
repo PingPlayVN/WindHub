@@ -25,6 +25,65 @@ use crate::{
 use leptos::prelude::*;
 use wasm_bindgen::{closure::Closure, prelude::*, JsCast};
 
+const MOBILE_TAB_ROUTES: &[&str] = &[
+    "/",
+    "/files",
+    "/tools",
+    "/extensions",
+    "/p2p",
+    "/entertainment",
+];
+
+fn current_mobile_tab_index(route: &str) -> Option<usize> {
+    if route == "/" {
+        Some(0)
+    } else if route == "/files" || route.starts_with("/files?") {
+        Some(1)
+    } else if route == "/tools" || route.starts_with("/tools?") {
+        Some(2)
+    } else if route == "/extensions" || route.starts_with("/extensions?") {
+        Some(3)
+    } else if route == "/p2p" || route.starts_with("/p2p?") {
+        Some(4)
+    } else if route == "/entertainment" {
+        Some(5)
+    } else {
+        None
+    }
+}
+
+fn should_ignore_horizontal_swipe(ev: &web_sys::TouchEvent) -> bool {
+    let Some(target) = ev.target() else {
+        return false;
+    };
+    let mut current: Option<web_sys::Element> = target.dyn_into::<web_sys::Element>().ok();
+    let mut depth = 0;
+    while let Some(el) = current {
+        if depth > 10 {
+            break;
+        }
+        let tag = el.tag_name();
+        if matches!(
+            tag.as_str(),
+            "INPUT" | "TEXTAREA" | "SELECT" | "OPTION" | "CANVAS" | "VIDEO" | "AUDIO"
+        ) {
+            return true;
+        }
+        if let Ok(html_el) = el.clone().dyn_into::<web_sys::HtmlElement>() {
+            if html_el.is_content_editable() {
+                return true;
+            }
+        }
+        // Nhường cho vùng có thanh cuộn ngang riêng (bảng, code, chip bạn bè...)
+        if el.scroll_width() > el.client_width() + 6 {
+            return true;
+        }
+        current = el.parent_element();
+        depth += 1;
+    }
+    false
+}
+
 #[component]
 pub fn WindHubApp() -> impl IntoView {
     let ctx = AppContext::new();
@@ -163,6 +222,60 @@ pub fn WindHubApp() -> impl IntoView {
             }
 
             // Standard WindHub Playful Premium Application Shell (Leptos WASM)
+            let swipe_start: RwSignal<Option<(f64, f64)>> = RwSignal::new(None);
+            let swipe_dir: RwSignal<&'static str> = RwSignal::new("");
+
+            let on_touch_start = move |ev: web_sys::TouchEvent| {
+                if ev.touches().length() != 1 {
+                    swipe_start.set(None);
+                    return;
+                }
+                let is_mobile = web_sys::window()
+                    .and_then(|w| w.inner_width().ok())
+                    .and_then(|v| v.as_f64())
+                    .map(|w| w <= 960.0)
+                    .unwrap_or(false);
+                if !is_mobile
+                    || ctx.mobile_drawer_open.get_untracked()
+                    || ctx.cmd_open.get_untracked()
+                    || ctx.profile_modal_open.get_untracked()
+                    || ctx.share_modal.get_untracked().is_some()
+                    || current_mobile_tab_index(&ctx.path.get_untracked()).is_none()
+                    || should_ignore_horizontal_swipe(&ev)
+                {
+                    swipe_start.set(None);
+                    return;
+                }
+                if let Some(touch) = ev.touches().get(0) {
+                    swipe_start.set(Some((touch.client_x() as f64, touch.client_y() as f64)));
+                }
+            };
+
+            let on_touch_end = move |ev: web_sys::TouchEvent| {
+                let Some((sx, sy)) = swipe_start.get_untracked() else {
+                    return;
+                };
+                swipe_start.set(None);
+                let Some(touch) = ev.changed_touches().get(0) else {
+                    return;
+                };
+                let dx = (touch.client_x() as f64) - sx;
+                let dy = (touch.client_y() as f64) - sy;
+                if dx.abs() < 64.0 || dx.abs() <= dy.abs() * 1.4 {
+                    return;
+                }
+                let Some(idx) = current_mobile_tab_index(&ctx.path.get_untracked()) else {
+                    return;
+                };
+                if dx < 0.0 && idx + 1 < MOBILE_TAB_ROUTES.len() {
+                    swipe_dir.set("next");
+                    ctx.navigate(MOBILE_TAB_ROUTES[idx + 1]);
+                } else if dx > 0.0 && idx > 0 {
+                    swipe_dir.set("prev");
+                    ctx.navigate(MOBILE_TAB_ROUTES[idx - 1]);
+                }
+            };
+
             view! {
                 <div class="wh-shell">
                     <DesktopSidebar />
@@ -170,19 +283,24 @@ pub fn WindHubApp() -> impl IntoView {
                     <div class="wh-main-col">
                         <TopCommandBar />
                         <WebPushPromptBanner />
-                        <main class="wh-workspace">
+                        <main
+                            class="wh-workspace"
+                            on:touchstart=on_touch_start
+                            on:touchend=on_touch_end
+                        >
                             {move || {
                                 let route = ctx.path.get();
+                                let dir = swipe_dir.get_untracked();
                                 if route == "/" {
-                                    view! { <div class="wh-page-enter"><DashboardPage /></div> }.into_any()
+                                    view! { <div class="wh-page-enter" data-swipe=dir><DashboardPage /></div> }.into_any()
                                 } else if route.starts_with("/tools") {
-                                    view! { <div class="wh-page-enter"><ToolsHubPage /></div> }.into_any()
+                                    view! { <div class="wh-page-enter" data-swipe=dir><ToolsHubPage /></div> }.into_any()
                                 } else if route.starts_with("/extensions") {
-                                    view! { <div class="wh-page-enter"><ExtensionsPage /></div> }.into_any()
+                                    view! { <div class="wh-page-enter" data-swipe=dir><ExtensionsPage /></div> }.into_any()
                                 } else if route.starts_with("/settings") {
-                                    view! { <div class="wh-page-enter"><SettingsPage /></div> }.into_any()
+                                    view! { <div class="wh-page-enter" data-swipe=dir><SettingsPage /></div> }.into_any()
                                 } else if route.starts_with("/admin") {
-                                    view! { <div class="wh-page-enter"><AdminManagementPage /></div> }.into_any()
+                                    view! { <div class="wh-page-enter" data-swipe=dir><AdminManagementPage /></div> }.into_any()
                                 } else if route.starts_with("/entertainment") {
                                     // Protected Entertainment Hub mounted inside isolated boundary (untouched motion & styles)
                                     view! {
@@ -194,7 +312,7 @@ pub fn WindHubApp() -> impl IntoView {
                                     .into_any()
                                 } else if route.starts_with("/files") {
                                     view! {
-                                        <div class="wh-page-enter">
+                                        <div class="wh-page-enter" data-swipe=dir>
                                             <IsolatedLegacyIsland
                                                 container_id="windhub-files-sdk-slot"
                                                 route_key="files"
@@ -204,7 +322,7 @@ pub fn WindHubApp() -> impl IntoView {
                                     .into_any()
                                 } else if route.starts_with("/p2p") {
                                     view! {
-                                        <div class="wh-page-enter">
+                                        <div class="wh-page-enter" data-swipe=dir>
                                             <IsolatedLegacyIsland
                                                 container_id="windhub-p2p-sdk-slot"
                                                 route_key="p2p"
@@ -213,7 +331,7 @@ pub fn WindHubApp() -> impl IntoView {
                                     }
                                     .into_any()
                                 } else {
-                                    view! { <div class="wh-page-enter"><DashboardPage /></div> }.into_any()
+                                    view! { <div class="wh-page-enter" data-swipe=dir><DashboardPage /></div> }.into_any()
                                 }
                             }}
                         </main>
